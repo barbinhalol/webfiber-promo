@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Planta do apartamento</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=IBM+Plex+Sans:wght@400;500;600;700&amp;display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app" class="carregando" data-modo="ver" data-aba="croqui">
+
+  <header id="barra-topo" class="topo">
+    <div class="topo-linha">
+      <h1 id="titulo" class="topo-titulo">Planta do apartamento</h1>
+      <div id="estado-salvamento" class="estado" role="status" aria-live="polite" data-estado="abrindo" data-onde="aparelho">
+        <span class="estado-ico" aria-hidden="true">
+          <svg class="ico est est--gira" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.5-5.8"/><path d="M20 4.5v4h-4"/></svg>
+          <svg class="ico est est--nuvem" viewBox="0 0 24 24"><path d="M7 18.5h9.6a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 6.6 9.6 4.5 4.5 0 0 0 7 18.5z"/><path d="M9.4 13.6l2 2 3.4-3.6"/></svg>
+          <svg class="ico est est--aparelho" viewBox="0 0 24 24"><rect x="7" y="3.5" width="10" height="17" rx="2"/><path d="M10 12.2l1.5 1.5 2.5-2.8"/></svg>
+          <svg class="ico est est--sem" viewBox="0 0 24 24"><path d="M7 18.5h9.6a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 6.6 9.6 4.5 4.5 0 0 0 7 18.5z"/><path d="M4 4l16 16"/></svg>
+          <svg class="ico est est--erro" viewBox="0 0 24 24"><path d="M12 4.5l8.5 15h-17z"/><path d="M12 10.5v4M12 17v.4"/></svg>
+          <svg class="ico est est--leitura" viewBox="0 0 24 24"><rect x="5.5" y="11" width="13" height="9" rx="1.5"/><path d="M8.5 11V8.2a3.5 3.5 0 0 1 7 0V11"/></svg>
+        </span>
+        <span id="estado-texto">Abrindo…</span>
+      </div>
+    </div>
+    <div id="abas" class="abas" role="tablist" aria-label="Modo de ver a planta">
+      <button type="button" id="aba-croqui" class="aba ativa" role="tab" data-aba="croqui" aria-selected="true" aria-controls="painel-croqui">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="1"/><path d="M3.5 11h7M10.5 4.5V14M14.5 19.5v-6h6"/></svg>
+        <span>Croqui</span>
+      </button>
+      <button type="button" id="aba-3d" class="aba" role="tab" data-aba="3d" aria-selected="false" aria-controls="vista3d">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg>
+        <span>Croqui 3D</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Aba "Croqui": tudo do editor em 2D -->
+  <div id="painel-croqui" class="painel" role="tabpanel" aria-labelledby="aba-croqui">
+
+  <p id="faixa-leitura" class="faixa" hidden>
+    <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5.5" y="11" width="13" height="9" rx="1.5"/><path d="M8.5 11V8.2a3.5 3.5 0 0 1 7 0V11"/></svg>
+    <span>Você pode ver esta planta, mas não alterar.</span>
+  </p>
+
+  <main id="palco" class="palco">
+    <svg id="planta" class="planta" role="img" aria-label="Planta do andar"></svg>
+
+    <p id="carregando" class="veu">Abrindo a planta…</p>
+    <p id="falha" class="veu veu--falha" role="alert" hidden>Não foi possível abrir a planta. Recarregue a página.</p>
+
+    <div id="barra-andar" class="andar-barra">
+      <div id="abas-andar" class="andares" role="tablist" aria-label="Andar">
+        <button type="button" id="aba-a1" class="andar-btn ativa" role="tab" data-andar="a1" aria-selected="true" aria-controls="palco">
+          <svg class="ico ico--andar" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5.5" width="14" height="5" rx="1"/><rect class="cheio" x="5" y="13.5" width="14" height="5" rx="1"/></svg>
+          <span>1º andar</span>
+        </button>
+        <button type="button" id="aba-a2" class="andar-btn" role="tab" data-andar="a2" aria-selected="false" aria-controls="palco">
+          <svg class="ico ico--andar" viewBox="0 0 24 24" aria-hidden="true"><rect class="cheio" x="5" y="5.5" width="14" height="5" rx="1"/><rect x="5" y="13.5" width="14" height="5" rx="1"/></svg>
+          <span>2º andar</span>
+        </button>
+      </div>
+      <div class="zoom" role="group" aria-label="Aproximar ou afastar">
+        <button type="button" id="btn-zoom-menos" class="zoom-btn" aria-label="Afastar">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg>
+        </button>
+        <button type="button" id="btn-zoom-mais" class="zoom-btn" aria-label="Aproximar">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div id="aviso" class="aviso" role="status" aria-live="polite" data-tipo="info" hidden>
+      <p id="aviso-texto"></p>
+      <button type="button" id="btn-aviso-fechar" class="btn-x btn-x--claro" aria-label="Fechar aviso">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+      </button>
+    </div>
+
+    <aside id="dica" class="dica" aria-label="Dica" hidden>
+      <svg class="ico dica-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11"/><path d="M12 10.5V9a1.5 1.5 0 0 1 3 0v2M15 11a1.5 1.5 0 0 1 3 0v3.5a6 6 0 0 1-6 6h-.6a5 5 0 0 1-4-2L5 14.6a1.5 1.5 0 0 1 2.3-1.9L9 14.5"/></svg>
+      <p id="dica-texto">Segure o dedo num cômodo para anotar · toque numa medida para corrigir</p>
+      <button type="button" id="btn-dica-fechar" class="btn btn--cheio btn--baixo">Entendi</button>
+    </aside>
+
+    <!-- Telas largas: o lugar do painel lateral, enquanto nenhum cômodo foi escolhido -->
+    <aside id="painel-vazio" class="vazio" aria-label="Como usar">
+      <p class="rotulo">Nenhum cômodo escolhido</p>
+      <h2 id="vazio-titulo">Clique num cômodo da planta</h2>
+      <ul class="vazio-lista">
+        <li>
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7v10M20.5 7v10M3.5 12h17"/><path d="M7 9.5L4 12l3 2.5M17 9.5l3 2.5-3 2.5"/></svg>
+          <span id="vazio-1">Um clique mostra as medidas de cada parede. Clique numa medida para digitar o valor real.</span>
+        </li>
+        <li>
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5h14v10.5h-8.5L6 19.5V16H5z"/><path d="M8.5 9.3h7M8.5 12.3h4.5"/></svg>
+          <span id="vazio-2">Dois cliques abrem as observações daquele espaço.</span>
+        </li>
+        <li>
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="10.3" y="3.5" width="3.4" height="17" rx=".6"/><path d="M6.5 9.5L4 12l2.5 2.5M17.5 9.5L20 12l-2.5 2.5"/></svg>
+          <span id="vazio-3">No modo Paredes, arraste a alça ou use os botões de centímetros.</span>
+        </li>
+      </ul>
+    </aside>
+
+    <!-- Folha do cômodo -->
+    <section id="folha-comodo" class="folha" aria-labelledby="comodo-nome" hidden>
+      <header class="folha-cab">
+        <div class="folha-tit">
+          <p id="comodo-andar" class="rotulo">1º andar</p>
+          <h2 id="comodo-nome">Cômodo</h2>
+        </div>
+        <p id="comodo-area" class="num num--grande"></p>
+        <button type="button" id="btn-comodo-fechar" class="btn-x" aria-label="Fechar">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+        </button>
+      </header>
+      <div class="folha-corpo">
+        <button type="button" id="btn-comodo-obs" class="btn btn--linha btn--icone">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5h14v10.5h-8.5L6 19.5V16H5z"/><path d="M8.5 9.3h7M8.5 12.3h4.5"/></svg>
+          <span id="comodo-obs-texto">Observações (0)</span>
+          <svg class="ico ico--fim" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg>
+        </button>
+        <h3 class="rotulo">Medidas · toque numa para corrigir</h3>
+        <ul id="comodo-lados" class="lados"></ul>
+      </div>
+    </section>
+
+    <!-- Folha de paredes -->
+    <section id="folha-parede" class="folha folha--baixa" aria-labelledby="parede-titulo" hidden>
+      <header class="folha-cab">
+        <div class="folha-tit">
+          <p id="parede-comodo" class="rotulo">Paredes</p>
+          <h2 id="parede-titulo">Mover parede</h2>
+        </div>
+        <p id="parede-comp" class="num num--grande"></p>
+        <button type="button" id="btn-parede-fechar" class="btn-x" aria-label="Fechar">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+        </button>
+      </header>
+      <div class="folha-corpo">
+        <p id="parede-vazio" class="ajuda ajuda--forte">Toque numa parede da planta para escolher qual mexer.</p>
+        <div id="parede-escolha" hidden>
+          <h3 class="rotulo">Qual parede?</h3>
+          <div id="parede-lados" class="fichas"></div>
+        </div>
+        <div id="parede-inclinada" class="pilha" hidden>
+          <p class="ajuda ajuda--forte">Parede inclinada não se move por aqui. Você pode anotar a medida dela.</p>
+          <button type="button" id="btn-parede-anotar" class="btn btn--linha">Anotar medida</button>
+        </div>
+        <div id="parede-controles" class="pilha" hidden>
+          <div class="passos" role="group" aria-label="Mover a parede">
+            <button type="button" id="btn-parede-menos5" class="passo" data-delta="-0.05"><span class="num">−5</span> cm</button>
+            <button type="button" id="btn-parede-menos1" class="passo" data-delta="-0.01"><span class="num">−1</span> cm</button>
+            <button type="button" id="btn-parede-mais1" class="passo" data-delta="0.01"><span class="num">+1</span> cm</button>
+            <button type="button" id="btn-parede-mais5" class="passo" data-delta="0.05"><span class="num">+5</span> cm</button>
+          </div>
+          <p id="parede-ajuda" class="ajuda">+ aumenta o cômodo, − diminui. Também dá para arrastar a alça na planta.</p>
+          <p id="parede-erro" class="erro" role="alert" hidden></p>
+          <ul id="parede-vizinhos" class="vizinhos" aria-live="polite"></ul>
+          <fieldset id="parede-modo" class="escolha">
+            <legend class="rotulo">O que acompanha</legend>
+            <div class="trilho">
+              <label class="opcao"><input type="radio" name="parede-modo" id="parede-modo-empurrar" value="empurrar" checked><span>A planta toda acompanha</span></label>
+              <label class="opcao"><input type="radio" name="parede-modo" id="parede-modo-so-parede" value="so-parede"><span>Só esta parede</span></label>
+            </div>
+          </fieldset>
+          <label class="marca"><input type="checkbox" id="parede-ambos" checked><span>Aplicar nos dois andares</span></label>
+          <button type="button" id="btn-parede-trocar" class="btn btn--texto">Escolher outra parede deste cômodo</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Folha de observações de um espaço -->
+    <section id="folha-obs" class="folha folha--alta" aria-labelledby="obs-titulo" hidden>
+      <header class="folha-cab">
+        <div class="folha-tit">
+          <p id="obs-andar" class="rotulo">Observações · 1º andar</p>
+          <h2 id="obs-titulo">Cômodo</h2>
+        </div>
+        <button type="button" id="btn-obs-fechar" class="btn-x" aria-label="Fechar">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+        </button>
+      </header>
+      <div class="folha-corpo">
+        <div class="nova">
+          <label class="rotulo" for="obs-nova-texto">Nova observação</label>
+          <textarea id="obs-nova-texto" class="campo-texto" rows="3" maxlength="4000" placeholder="Escreva o que quer lembrar deste espaço"></textarea>
+          <button type="button" id="btn-obs-adicionar" class="btn btn--cheio" disabled>Guardar observação</button>
+        </div>
+        <p id="obs-vazio" class="ajuda">Ainda não há observações aqui.</p>
+        <ul id="obs-lista" class="notas"></ul>
+        <button type="button" id="btn-obs-comodo" class="btn btn--texto">Ver as medidas deste espaço</button>
+      </div>
+    </section>
+
+    <!-- Lista de todas as observações -->
+    <section id="folha-lista" class="folha folha--alta" aria-labelledby="lista-titulo" hidden>
+      <header class="folha-cab">
+        <div class="folha-tit">
+          <p class="rotulo">Os dois andares</p>
+          <h2 id="lista-titulo">Observações</h2>
+        </div>
+        <button type="button" id="btn-lista-fechar" class="btn-x" aria-label="Fechar">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+        </button>
+      </header>
+      <div class="folha-corpo">
+        <p id="lista-vazia" class="ajuda ajuda--forte" hidden>Nenhuma observação ainda. Segure o dedo num cômodo da planta para escrever a primeira.</p>
+        <div id="lista-obs" class="lista-obs"></div>
+      </div>
+    </section>
+  </main>
+
+  <nav id="barra-baixo" class="baixo" aria-label="Ferramentas">
+    <div class="ferramentas">
+      <button type="button" id="btn-desfazer" class="ferr" disabled>
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5.5L4.5 9.5l4 4"/><path d="M4.5 9.5H14a5 5 0 0 1 0 10H9.5"/></svg>
+        <span>Desfazer</span>
+      </button>
+      <button type="button" id="btn-refazer" class="ferr" disabled>
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 5.5l4 4-4 4"/><path d="M19.5 9.5H10a5 5 0 0 0 0 10h4.5"/></svg>
+        <span>Refazer</span>
+      </button>
+      <button type="button" id="btn-observacoes" class="ferr">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5h14v10.5h-8.5L6 19.5V16H5z"/><path d="M8.5 9.3h7M8.5 12.3h4.5"/></svg>
+        <span>Observações</span>
+        <span id="obs-total" class="conta" hidden>0</span>
+      </button>
+      <button type="button" id="btn-enquadrar" class="ferr">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 9V4.5H9M15 4.5h4.5V9M19.5 15v4.5H15M9 19.5H4.5V15"/><rect x="9" y="9" width="6" height="6" rx=".5"/></svg>
+        <span>Enquadrar</span>
+      </button>
+    </div>
+    <div class="modos" role="group" aria-label="Modo">
+      <button type="button" id="modo-ver" class="modo ativa" data-modo="ver" aria-pressed="true">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.8 12S6.2 5.8 12 5.8 21.2 12 21.2 12 17.8 18.2 12 18.2 2.8 12 2.8 12z"/><circle cx="12" cy="12" r="2.8"/></svg>
+        <span>Ver</span>
+      </button>
+      <button type="button" id="modo-medidas" class="modo" data-modo="medidas" aria-pressed="false">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7v10M20.5 7v10M3.5 12h17"/><path d="M7 9.5L4 12l3 2.5M17 9.5l3 2.5-3 2.5"/></svg>
+        <span>Medidas</span>
+      </button>
+      <button type="button" id="modo-paredes" class="modo" data-modo="paredes" aria-pressed="false">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="10.3" y="3.5" width="3.4" height="17" rx=".6"/><path d="M6.5 9.5L4 12l2.5 2.5M17.5 9.5L20 12l-2.5 2.5"/></svg>
+        <span>Paredes</span>
+      </button>
+    </div>
+  </nav>
+
+  </div><!-- /painel-croqui -->
+
+  <!-- Aba "Croqui 3D": contêiner vazio; quem desenha dentro é o Planta.tresd (js/tresd.js) -->
+  <div id="vista3d" class="painel painel--3d" role="tabpanel" aria-labelledby="aba-3d" hidden></div>
+
+  <!-- Diálogo de medida -->
+  <dialog id="dialogo-medida" class="dialogo" aria-labelledby="medida-titulo">
+    <form id="form-medida" class="dialogo-form" novalidate>
+      <header class="folha-cab folha-cab--dialogo">
+        <svg id="medida-mini" class="mini mini--grande" viewBox="0 0 48 48" aria-hidden="true"></svg>
+        <div class="folha-tit">
+          <p id="medida-comodo" class="rotulo">Cômodo</p>
+          <h2 id="medida-titulo">Medida</h2>
+        </div>
+        <button type="button" id="btn-medida-fechar" class="btn-x" aria-label="Fechar">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+        </button>
+      </header>
+      <p id="medida-atual" class="ajuda ajuda--forte"></p>
+      <div class="campo">
+        <label class="rotulo" for="medida-valor">Medida real</label>
+        <div class="campo-linha">
+          <input id="medida-valor" class="campo-num" type="text" inputmode="decimal" autofocus autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-describedby="medida-leitura medida-erro">
+          <span class="unidade" aria-hidden="true">m</span>
+        </div>
+        <p id="medida-leitura" class="ajuda">Em metros. Pode digitar 3,42 ou 342 (centímetros).</p>
+        <p id="medida-erro" class="erro" role="alert" hidden></p>
+      </div>
+      <p id="medida-inclinado" class="ajuda ajuda--caixa" hidden>Parede inclinada: a medida fica anotada, mas o desenho não muda.</p>
+      <div id="medida-oferta" class="oferta" role="alert" hidden>
+        <p id="medida-oferta-texto"></p>
+        <button type="button" id="btn-medida-trocar" class="btn btn--cheio">Ajustar só esta parede</button>
+        <button type="button" id="btn-medida-manter" class="btn btn--linha">Salvar do meu jeito</button>
+      </div>
+      <div id="medida-acoes" class="acoes">
+        <button type="submit" id="btn-medida-salvar" class="btn btn--cheio">Salvar medida</button>
+        <button type="button" id="btn-medida-cancelar" class="btn btn--linha">Cancelar</button>
+      </div>
+      <div id="medida-opcoes" class="ajustes">
+        <h3 class="ajustes-tit">Como a planta se ajusta</h3>
+        <fieldset id="medida-modo" class="escolha">
+          <legend class="rotulo">O que acompanha</legend>
+          <div class="trilho">
+            <label class="opcao"><input type="radio" name="medida-modo" id="medida-modo-empurrar" value="empurrar" checked><span>A planta toda acompanha</span></label>
+            <label class="opcao"><input type="radio" name="medida-modo" id="medida-modo-so-parede" value="so-parede"><span>Só esta parede</span></label>
+          </div>
+          <p id="medida-modo-ajuda" class="ajuda">Os outros cômodos mantêm o tamanho e se deslocam junto.</p>
+        </fieldset>
+        <fieldset id="medida-ponta" class="escolha">
+          <legend class="rotulo">Para que lado cresce</legend>
+          <div class="trilho trilho--tres">
+            <label class="opcao"><input type="radio" name="medida-ponta" id="medida-ponta-auto" value="auto" checked><span id="medida-ponta-auto-texto">Automático</span></label>
+            <label class="opcao"><input type="radio" name="medida-ponta" id="medida-ponta-a" value="a"><span id="medida-ponta-a-texto">Esquerda</span></label>
+            <label class="opcao"><input type="radio" name="medida-ponta" id="medida-ponta-b" value="b"><span id="medida-ponta-b-texto">Direita</span></label>
+          </div>
+          <p id="medida-ponta-ajuda" class="ajuda">Automático: cresce para o lado mais longe da entrada.</p>
+        </fieldset>
+        <label class="marca"><input type="checkbox" id="medida-ambos" checked><span>Aplicar nos dois andares</span></label>
+      </div>
+    </form>
+  </dialog>
+
+</div>
+<script src="js/dados.js"></script>
+<script src="js/modelo.js"></script>
+<script src="js/desenho.js"></script>
+<script src="js/armazenamento.js"></script>
+<script src="js/app.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="js/tresd.js"></script>
+</body>
+</html>

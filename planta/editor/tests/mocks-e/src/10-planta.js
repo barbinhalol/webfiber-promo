@@ -1,0 +1,250 @@
+
+/* =====================================================================================================
+   2. LEITURA DA PLANTA: de um Andar do estado -> faces de parede, vãos, colisão, barreiras de luz
+   Parede = faixa de espessura T por FORA do polígono de cada cômodo (igual ao croqui 2D).
+   ===================================================================================================== */
+function analisarAndar(andar, T) {
+  var comodos = [], areas = [], arestas = [];
+  (andar.comodos || []).forEach(function (c) {
+    if (!c || !c.pts || c.pts.length < 3) return;
+    comodos.push({ id: c.id, nome: c.nome || c.id, piso: c.piso, pts: c.pts, interno: !!c.interno, comodo: true, tipo: 'comodo',
+      fora: deslocar(c.pts, T), cx: caixaDe(c.pts), rotulo: c.rotulo && c.rotulo.pts && c.rotulo.pts[0] });
+  });
+  (andar.areas || []).forEach(function (a) {
+    if (!a || !a.pts || a.pts.length < 3) return;
+    areas.push({ id: a.id, nome: a.nome || a.id, pts: a.pts, comodo: false, tipo: a.tipo || 'varanda', cx: caixaDe(a.pts), rotulo: a.rotulo && a.rotulo.pts && a.rotulo.pts[0] });
+  });
+  var internos = comodos.filter(function (c) { return c.interno; }), normais = comodos.filter(function (c) { return !c.interno; });
+  comodos.forEach(function (c) {
+    [c.pts, c.fora].forEach(function (p) { for (var i = 0; i < p.length; i++) arestas.push([p[i][0], p[i][1], p[(i + 1) % p.length][0], p[(i + 1) % p.length][1]]); });
+    c.fcx = caixaDe(c.fora);
+  });
+  function comodoEm(x, y) {
+    var i, c, banda = false;
+    for (i = 0; i < internos.length; i++) { c = internos[i]; if (noRet(c.fcx, x, y) && pontoEmPoli(c.pts, x, y)) return c; }
+    for (i = 0; i < internos.length; i++) { c = internos[i]; if (noRet(c.fcx, x, y) && pontoEmPoli(c.fora, x, y)) { banda = true; break; } }
+    for (i = 0; i < normais.length; i++) { c = normais[i]; if (noRet(c.cx, x, y) && pontoEmPoli(c.pts, x, y)) return banda ? null : c; }
+    return null;
+  }
+  function solido(x, y) {
+    if (comodoEm(x, y)) return false;
+    for (var i = 0; i < comodos.length; i++) if (noRet(comodos[i].fcx, x, y) && pontoEmPoli(comodos[i].fora, x, y)) return true;
+    return false;
+  }
+  function areaEm(x, y) { for (var i = 0; i < areas.length; i++) if (noRet(areas[i].cx, x, y) && pontoEmPoli(areas[i].pts, x, y)) return areas[i]; return null; }
+  function regiaoEm(x, y) { return comodoEm(x, y) || (solido(x, y) ? null : areaEm(x, y)); }
+
+  /* --- faces candidatas: a aresta de dentro de cada cômodo e a aresta de fora (deslocada em T) --- */
+  var cand = [];
+  comodos.forEach(function (c) {
+    [[c.pts, true], [c.fora, false]].forEach(function (par) {
+      var p = par[0], s = sinalArea(p) >= 0 ? 1 : -1, n = p.length, i, a, b, ex, ey, l, sg = par[1] ? -1 : 1;
+      for (i = 0; i < n; i++) {
+        a = p[i]; b = p[(i + 1) % n]; ex = b[0] - a[0]; ey = b[1] - a[1]; l = hyp(ex, ey);
+        if (l < 1e-4) continue;
+        cand.push({ a: a, b: b, nx: sg * s * ey / l, ny: -sg * s * ex / l, dono: c, dentro: par[1] });
+      }
+    });
+  });
+  var grupos = {}, e = 0.012;
+  cand.forEach(function (f) {
+    var ax = f.a[0], ay = f.a[1], dx = f.b[0] - ax, dy = f.b[1] - ay, L = hyp(dx, dy), tx = dx / L, ty = dy / L, ts = [0, 1], i, k;
+    for (i = 0; i < arestas.length; i++) {
+      var q = arestas[i], ux = q[2] - q[0], uy = q[3] - q[1], ul = hyp(ux, uy), cr = dx * uy - dy * ux, wx = q[0] - ax, wy = q[1] - ay;
+      if (ul < 1e-6) continue;
+      if (Math.abs(cr) > 1e-4 * L * ul) {
+        var t = (wx * uy - wy * ux) / cr, u = (wx * dy - wy * dx) / cr, tol = 0.02 / ul;
+        if (u >= -tol && u <= 1 + tol && t > 0 && t < 1) ts.push(t);
+      } else if (Math.abs(wx * ty - wy * tx) < 0.05) {
+        ts.push((wx * tx + wy * ty) / L, ((q[2] - ax) * tx + (q[3] - ay) * ty) / L);
+      }
+    }
+    ts = ts.filter(function (v) { return v >= 0 && v <= 1; }).sort(function (p, q2) { return p - q2; });
+    for (k = 0; k + 1 < ts.length; k++) {
+      if ((ts[k + 1] - ts[k]) * L < 0.003) continue;
+      var tm = (ts[k] + ts[k + 1]) / 2, mx = ax + dx * tm, my = ay + dy * tm;
+      if (!solido(mx - f.nx * e, my - f.ny * e) || solido(mx + f.nx * e, my + f.ny * e)) continue;
+      var rf = comodoEm(mx + f.nx * e, my + f.ny * e);
+      if (!f.dentro && rf && distPoli(rf.pts, mx, my) < 0.02) continue;      // a face de dentro desse cômodo já cobre
+      var nxr = Math.round(f.nx * 1000) / 1000, nyr = Math.round(f.ny * 1000) / 1000, cc = Math.round((ax * f.nx + ay * f.ny) * 500);
+      var ch = nxr + '|' + nyr + '|' + cc + '|' + (rf ? rf.id : '');
+      var g = grupos[ch] || (grupos[ch] = { nx: f.nx, ny: f.ny, c: ax * f.nx + ay * f.ny, frente: rf, ints: [] });
+      var s0 = -f.ny * (ax + dx * ts[k]) + f.nx * (ay + dy * ts[k]), s1 = -f.ny * (ax + dx * ts[k + 1]) + f.nx * (ay + dy * ts[k + 1]);
+      g.ints.push(s0 < s1 ? [s0, s1] : [s1, s0]);
+    }
+  });
+  var faces = [];
+  Object.keys(grupos).forEach(function (ch) {
+    var g = grupos[ch], cur = null;
+    g.ints.sort(function (p, q) { return p[0] - q[0]; });
+    function fecha() {
+      if (!cur || cur[1] - cur[0] < 0.004) return;
+      var tx = -g.ny, ty = g.nx;
+      faces.push({ a: [g.nx * g.c + tx * cur[0], g.ny * g.c + ty * cur[0]], b: [g.nx * g.c + tx * cur[1], g.ny * g.c + ty * cur[1]],
+        nx: g.nx, ny: g.ny, tx: tx, ty: ty, comp: cur[1] - cur[0], frente: g.frente, vaos: [] });
+    }
+    g.ints.forEach(function (it) { if (cur && it[0] <= cur[1] + 0.002) cur[1] = Math.max(cur[1], it[1]); else { fecha(); cur = [it[0], it[1]]; } });
+    fecha();
+  });
+
+  /* --- vãos (aberturas) e em quais faces cada um recorta --- */
+  var vaos = [];
+  (andar.aberturas || []).forEach(function (ab) {
+    if (!ab || !ab.pts || ab.pts.length < 2) return;
+    var a = ab.pts[0], b = ab.pts[1], dx = b[0] - a[0], dy = b[1] - a[1], L = hyp(dx, dy);
+    if (L < 0.05) return;
+    var v = { ab: ab, id: ab.id, tipo: ab.tipo, nome: ab.nome || '', a: a, b: b, tx: dx / L, ty: dy / L, nx: -dy / L, ny: dx / L, larg: L,
+      mx: (a[0] + b[0]) / 2, my: (a[1] + b[1]) / 2, z0: 0, z1: ALT.porta, d0: -T / 2, d1: T / 2, faces: [] };
+    if (ab.tipo === 'janela') { v.z0 = L < ALT.janelinhaLarg ? ALT.janelinha0 : ALT.janela0; v.z1 = ALT.janela1; }
+    vaos.push(v);
+  });
+  faces.forEach(function (f) {
+    vaos.forEach(function (v) {
+      if (Math.abs(f.tx * v.ty - f.ty * v.tx) > 0.03) return;
+      var d = (v.mx - f.a[0]) * f.nx + (v.my - f.a[1]) * f.ny;                 // eixo do vão em relação à face (negativo = dentro da parede)
+      if (d > 0.04 || d < -(T + 0.06)) return;
+      var s0 = (v.a[0] - f.a[0]) * f.tx + (v.a[1] - f.a[1]) * f.ty, s1 = (v.b[0] - f.a[0]) * f.tx + (v.b[1] - f.a[1]) * f.ty, inv = s0 > s1, t;
+      if (inv) { t = s0; s0 = s1; s1 = t; }
+      var c0 = Math.max(0, s0), c1 = Math.min(f.comp, s1);
+      if (c1 - c0 < 0.05) return;
+      f.vaos.push({ v: v, s0: c0, s1: c1, sa: inv ? s1 : s0, sinal: inv ? -1 : 1 });
+      v.faces.push({ f: f, d: (f.a[0] - v.mx) * v.nx + (f.a[1] - v.my) * v.ny });
+    });
+    f.vaos.sort(function (p, q) { return p.s0 - q.s0; });
+  });
+  vaos.forEach(function (v) {
+    var mn = 0, mx = 0;
+    v.faces.forEach(function (o) { mn = Math.min(mn, o.d); mx = Math.max(mx, o.d); });
+    if (mn < -0.01 && mx > 0.01) { v.d0 = mn; v.d1 = mx; } else if (mx > 0.01) { v.d1 = mx; v.d0 = -mx; } else if (mn < -0.01) { v.d0 = mn; v.d1 = -mn; }
+    v.ladoP = regiaoEm(v.mx + v.nx * (v.d1 + 0.12), v.my + v.ny * (v.d1 + 0.12));
+    v.ladoN = regiaoEm(v.mx + v.nx * (v.d0 - 0.12), v.my + v.ny * (v.d0 - 0.12));
+    v.externa = !(v.ladoP && v.ladoP.comodo && v.ladoN && v.ladoN.comodo);       // dá para fora (varanda, terraço ou rua)
+    v.trancada = v.tipo === 'porta' && (!v.ladoP || !v.ladoN);                    // porta para fora do apartamento (entrada): fica fechada
+    v.passa = (v.tipo === 'porta' && !v.trancada) || v.tipo === 'correr';
+    /* porta de correr: duas folhas; a metade do lado "b" fica aberta (passagem), a do lado "a" guarda as duas folhas */
+    v.q0 = 0; v.q1 = v.larg;
+    if (v.tipo === 'correr') { v.q0 = v.larg / 2 + 0.02; v.q1 = v.larg - 0.04; }
+  });
+
+  /* --- segmentos de colisão (faces menos os vãos por onde se passa) e barreiras de luz (faces menos todo vão) --- */
+  var colisao = [], luz = [];
+  function fatiar(f, cortes, dest) {
+    var s = 0;
+    cortes.sort(function (p, q) { return p[0] - q[0]; }).forEach(function (c) {
+      if (c[0] - s > 0.004) dest.push([f.a[0] + f.tx * s, f.a[1] + f.ty * s, f.a[0] + f.tx * c[0], f.a[1] + f.ty * c[0]]);
+      s = Math.max(s, c[1]);
+    });
+    if (f.comp - s > 0.004) dest.push([f.a[0] + f.tx * s, f.a[1] + f.ty * s, f.b[0], f.b[1]]);
+  }
+  faces.forEach(function (f) {
+    var cc = [], cl = [];
+    f.vaos.forEach(function (o) {
+      if (!o.v.trancada) cl.push([o.s0, o.s1]);                                  // porta de entrada fechada não deixa passar luz
+      if (!o.v.passa) return;
+      var p0 = o.sa + o.sinal * o.v.q0, p1 = o.sa + o.sinal * o.v.q1, t;
+      if (p0 > p1) { t = p0; p0 = p1; p1 = t; }
+      p0 = Math.max(p0, o.s0); p1 = Math.min(p1, o.s1);
+      if (p1 - p0 > 0.05) cc.push([p0, p1]);
+    });
+    fatiar(f, cc, colisao); fatiar(f, cl, luz);
+  });
+  vaos.forEach(function (v) {
+    function atravessa(q) { return [v.a[0] + v.tx * q + v.nx * v.d0, v.a[1] + v.ty * q + v.ny * v.d0, v.a[0] + v.tx * q + v.nx * v.d1, v.a[1] + v.ty * q + v.ny * v.d1]; }
+    if (!v.trancada) luz.push(atravessa(0), atravessa(v.larg));
+    if (v.passa) colisao.push(atravessa(v.q0), atravessa(v.q1));
+  });
+
+  var cx = { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 };
+  function soma(pts) { (pts || []).forEach(function (p) { cx.x0 = Math.min(cx.x0, p[0]); cx.y0 = Math.min(cx.y0, p[1]); cx.x1 = Math.max(cx.x1, p[0]); cx.y1 = Math.max(cx.y1, p[1]); }); }
+  comodos.forEach(function (c) { soma(c.fora); }); areas.forEach(function (a) { soma(a.pts); });
+  (andar.guardas || []).forEach(function (g) { soma(g.pts); }); (andar.moveis || []).forEach(function (m) { soma(m.pts); });
+  if (cx.x0 > cx.x1) cx = { x0: -1, y0: -1, x1: 1, y1: 1 };
+  return { andar: andar, id: andar.id, nome: andar.nome || andar.id, T: T, comodos: comodos, areas: areas, regioes: comodos.concat(areas), faces: faces, vaos: vaos,
+    colisao: colisao, luz: luz, comodoEm: comodoEm, solido: solido, areaEm: areaEm, regiaoEm: regiaoEm, caixa: cx };
+}
+
+/* ---------- escada em L: 1º lance (do 1º andar), canto em leque e 2º lance (até a borda do vão do 2º andar) ----------
+   Referencial: pivô = canto de dentro do L; u1 = do pivô ao longo da entrada do canto (largura do 1º lance);
+   u2 = d1 = sentido de subida do 1º lance (largura do 2º lance); d2 = -u1 = sentido de subida do 2º lance.
+   O lado do pivô é o lado aberto: no 1º lance leva um guarda-corpo inclinado; no 2º, uma parede (a do lavabo, que sobe). */
+function analisarEscada(a1, a2, an1, an2) {
+  var e1 = a1 && a1.escadas && a1.escadas[0], e2 = a2 && a2.escadas && a2.escadas[0];
+  if (!e1 || !e2 || !e1.caixas || e1.caixas.length < 2 || !e2.caixas || !e2.caixas.length) return null;
+  var xs = [], ys = [], r0 = ret2(e1.caixas[1].pts), T2 = an1.T;
+  [an1, an2].forEach(function (an) {
+    var c = an && an.comodoEm((r0.x0 + r0.x1) / 2, (r0.y0 + r0.y1) / 2);
+    if (c) c.pts.forEach(function (p) { xs.push(p[0]); ys.push(p[1]); });
+  });
+  function gruda(v, lista) { var b = v, bd = 0.045, i; for (i = 0; i < lista.length; i++) if (Math.abs(lista[i] - v) < bd) { bd = Math.abs(lista[i] - v); b = lista[i]; } return b; }
+  function cx(c) { var r = ret2(c.pts); return { x0: gruda(r.x0, xs), y0: gruda(r.y0, ys), x1: gruda(r.x1, xs), y1: gruda(r.y1, ys) }; }
+  var B1 = cx(e1.caixas[0]), C = cx(e1.caixas[1]), B2 = cx(e2.caixas[0]), vao = e2.caixas.map(cx), d1, d2, piv = [0, 0];
+  function perto(a, b) { return Math.abs(a - b) < 0.08; }
+  if (perto(B1.y0, C.y1)) { d1 = [0, -1]; piv[1] = C.y1; } else if (perto(B1.y1, C.y0)) { d1 = [0, 1]; piv[1] = C.y0; }
+  else if (perto(B1.x0, C.x1)) { d1 = [-1, 0]; piv[0] = C.x1; } else if (perto(B1.x1, C.x0)) { d1 = [1, 0]; piv[0] = C.x0; } else return null;
+  if (d1[1] && perto(B2.x1, C.x0)) { d2 = [-1, 0]; piv[0] = C.x0; } else if (d1[1] && perto(B2.x0, C.x1)) { d2 = [1, 0]; piv[0] = C.x1; }
+  else if (d1[0] && perto(B2.y1, C.y0)) { d2 = [0, -1]; piv[1] = C.y0; } else if (d1[0] && perto(B2.y0, C.y1)) { d2 = [0, 1]; piv[1] = C.y1; } else return null;
+  var u1 = [-d2[0], -d2[1]], u2 = [d1[0], d1[1]];
+  var len1 = d1[0] ? B1.x1 - B1.x0 : B1.y1 - B1.y0, len2 = d2[0] ? B2.x1 - B2.x0 : B2.y1 - B2.y0;
+  var W1 = d1[0] ? C.y1 - C.y0 : C.x1 - C.x0, W2 = d2[0] ? C.y1 - C.y0 : C.x1 - C.x0;
+  if (len1 < 0.5 || len2 < 0.5 || W1 < 0.5 || W2 < 0.5) return null;
+  function conta(linhas, cxa, d) {                                                // linhas de degrau dentro da caixa, atravessando o lance
+    var n = 0;
+    (linhas || []).forEach(function (l) {
+      if (!l || !l.pts || l.pts.length < 2) return;
+      var a = l.pts[0], b = l.pts[1], mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, ao = Math.abs((b[0] - a[0]) * d[0] + (b[1] - a[1]) * d[1]);
+      if (ao < 0.05 && mx > cxa.x0 + 0.03 && mx < cxa.x1 - 0.03 && my > cxa.y0 + 0.03 && my < cxa.y1 - 0.03) n++;
+    });
+    return n;
+  }
+  var n1 = conta(e1.linhas, B1, d1) + 1, n2 = conta(e2.linhas, B2, d2) + 1, leq = [];
+  if (n1 < 2) n1 = Math.max(2, Math.round(len1 / 0.3));
+  if (n2 < 2) n2 = Math.max(2, Math.round(len2 / 0.3));
+  (e1.linhas || []).concat(e2.linhas || []).forEach(function (l) {                // diagonais do leque que saem do pivô
+    if (!l || !l.pts || l.pts.length < 2) return;
+    var a = l.pts[0], b = l.pts[1], o = null;
+    if (hyp(a[0] - piv[0], a[1] - piv[1]) < 0.08) o = b; else if (hyp(b[0] - piv[0], b[1] - piv[1]) < 0.08) o = a;
+    if (!o) return;
+    var vx = o[0] - piv[0], vy = o[1] - piv[1], ang = Math.atan2(vx * u2[0] + vy * u2[1], vx * u1[0] + vy * u1[1]);
+    if (ang > 0.12 && ang < Math.PI / 2 - 0.12 && !leq.some(function (q) { return Math.abs(q - ang) < 0.08; })) leq.push(ang);
+  });
+  leq.sort(function (p, q) { return p - q; });
+  if (!leq.length) leq = [Math.PI / 6, Math.PI / 3];
+  var nw = leq.length + 1, h = ALT.andar / (n1 + nw + n2 + 1), g1 = 0.10;
+  function P(ka, kb, kc) { return [piv[0] + u1[0] * ka + u2[0] * kb + d2[0] * (kc || 0), piv[1] + u1[1] * ka + u2[1] * kb + d2[1] * (kc || 0)]; }
+  function sg(a, b) { return [a[0], a[1], b[0], b[1]]; }
+  var e = { B1: B1, C: C, B2: B2, vao: vao, d1: d1, d2: d2, u1: u1, u2: u2, piv: piv, len1: len1, len2: len2, W1: W1, W2: W2, n1: n1, nw: nw, n2: n2, h: h, leq: leq,
+    g1: g1, T2: T2, P: P, corrimao: e2.corrimao && e2.corrimao.pts && e2.corrimao.pts.length > 1 ? e2.corrimao.pts : null };
+  e.s1 = function (x, y) { return len1 + (x - piv[0]) * d1[0] + (y - piv[1]) * d1[1]; };      // andado no 1º lance (0 na entrada)
+  e.s2 = function (x, y) { return (x - piv[0]) * d2[0] + (y - piv[1]) * d2[1]; };             // andado no 2º lance (0 no canto)
+  e.zona = function (x, y) { return noRet(B1, x, y) ? 1 : noRet(C, x, y) ? 2 : noRet(B2, x, y) ? 3 : 0; };
+  e.altura = function (x, y) {                                                    // rampa que acompanha os degraus
+    var z = e.zona(x, y), vx, vy, a;
+    if (z === 1) return clamp(e.s1(x, y) / len1, 0, 1) * n1 * h;
+    if (z === 2) { vx = x - piv[0]; vy = y - piv[1]; a = Math.atan2(vx * u2[0] + vy * u2[1], vx * u1[0] + vy * u1[1]); return (n1 + clamp(a / (Math.PI / 2), 0, 1) * nw) * h; }
+    if (z === 3) return (n1 + nw) * h + clamp(e.s2(x, y) / len2, 0, 1) * (n2 + 1) * h;
+    return null;
+  };
+  e.forro = function (s2) { return (n1 + nw) * h + (s2 / (len2 / n2)) * h - 0.14; };          // lado de baixo do 2º lance
+  /* corredor de quem está na escada: tudo fechado, menos a entrada (embaixo) e a saída (em cima) */
+  var eA = P(g1, -len1), eB = P(W1, -len1), jA = P(g1, 0), inB = P(0, T2), inT = P(0, T2, len2), exT = P(0, W2, len2), exJ = P(0, W2), cF = P(W1, W2), topo0 = P(0, 0, len2);
+  e.pt = { eA: eA, eB: eB, jA: jA, inB: inB, inT: inT, exT: exT, exJ: exJ, cF: cF, topo0: topo0, gA: P(0, -len1) };
+  e.poli = [eA, jA, piv, inB, inT, exT, exJ, cF, eB];
+  e.corredor = [sg(eA, jA), sg(jA, piv), sg(piv, inB), sg(inB, inT), sg(exT, exJ), sg(exJ, cF), sg(cF, eB)];
+  e.dentro = function (x, y) { return pontoEmPoli(e.poli, x, y); };
+  e.barra1 = [sg(e.pt.gA, piv), sg(e.pt.gA, eA), sg(piv, topo0)];                  // 1º andar: guarda-corpo do 1º lance e parede sob o 2º
+  e.barra2 = [];                                                                  // 2º andar: borda do vão, menos a saída da escada
+  vao.forEach(function (r, k) {
+    retPts(r).forEach(function (p, i, arr) {
+      var b = arr[(i + 1) % 4], mx = (p[0] + b[0]) / 2, my = (p[1] + b[1]) / 2, nx = b[1] - p[1], ny = -(b[0] - p[0]), nl = hyp(nx, ny) || 1, outra = false;
+      vao.forEach(function (o, j) { if (j !== k && noRet(o, mx + nx / nl * 0.03, my + ny / nl * 0.03)) outra = true; });
+      if (outra) return;
+      if (distSeg(mx, my, exT[0], exT[1], topo0[0], topo0[1]) < 0.05 && Math.abs((b[0] - p[0]) * d2[0] + (b[1] - p[1]) * d2[1]) < 0.05) { e.barra2.push(sg(inT, topo0)); return; }
+      e.barra2.push(sg(p, b));
+    });
+  });
+  /* caminho pelo meio (patamar de baixo -> patamar de cima), para subir e descer sozinho */
+  var c1 = (g1 + W1) / 2, c2 = (T2 + W2) / 2;
+  e.baixo = P(c1, -len1 - 0.7); e.cima = P(0, c2, len2 + 0.45);
+  e.caminho = [e.baixo, P(c1, -len1), P(c1, -0.15), P(W1 * 0.55, W2 * 0.55), P(0, c2, 0.15), P(0, c2, len2), e.cima];
+  return e;
+}

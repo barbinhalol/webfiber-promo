@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Teste do desenho (B)</title>
+<style>
+  html, body { height: 100%; margin: 0; }
+  body { background: #e3e8ed; font-family: system-ui, sans-serif; overflow: hidden; }
+  #planta { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #barra { position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: 6px; padding: 8px; flex-wrap: wrap; background: rgba(255,255,255,.92); border-top: 1px solid #ddd; }
+  #barra button { font: 600 13px system-ui, sans-serif; padding: 9px 10px; border-radius: 8px; border: 1px solid #bbb; background: #fff; min-height: 40px; }
+  #barra button[aria-pressed="true"] { background: #1d1d22; color: #fff; }
+  #log { position: absolute; left: 8px; top: 6px; right: 8px; font: 11px ui-monospace, monospace; color: #555; pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* tema escuro de teste: confere que TODAS as cores vêm das variáveis */
+  body.escuro { background: #15161a;
+    --pl-parede: #d6d6de; --pl-piso: #23242b; --pl-grade: #3a3c47; --pl-banho: #2a3038; --pl-ext: #2b2a22; --pl-ext-grade: #45422f;
+    --pl-tinta: #f1f1f4; --pl-apagado: #a0a0ad; --pl-azul: #62b0e6; --pl-ocre: #d8b45e; --pl-pedra: #b08a64; --pl-madeira: #8a6f5a;
+    --pl-agua: #3f8f82; --pl-sel: #ff8a4c; --pl-chip-bg: #2e3039; --pl-chip-fg: #f1f1f4; --pl-chip-borda: #5a5d6b; --pl-ok: #4cc38a; --pl-alca: #ff8a4c; }
+  body.escuro #barra { background: rgba(30,31,36,.92); border-color: #333; }
+</style>
+</head>
+<body>
+<svg id="planta" xmlns="http://www.w3.org/2000/svg"></svg>
+<div id="log">—</div>
+<div id="barra">
+  <button id="b-ver" data-modo="ver">Ver</button><button id="b-medidas" data-modo="medidas">Medidas</button><button id="b-paredes" data-modo="paredes">Paredes</button>
+  <button id="b-a1" data-andar="a1">1º</button><button id="b-a2" data-andar="a2">2º</button>
+  <button id="b-mais">+</button><button id="b-menos">−</button><button id="b-enq">Enquadrar</button>
+</div>
+<script>
+/* parâmetros: ?dados=mock|real  &modelo=mock|real|nenhum  &andar=a1|a2  &modo=ver|medidas|paredes  &tema=escuro  &demo=1  &barra=0
+   &css=real = usa as variáveis de ../../style.css (tema de verdade, do agente C); com &tema=escuro liga o data-theme="dark" dele */
+(function () {
+  var q = new URLSearchParams(location.search);
+  var P = window.PARAM = { dados: q.get('dados') || 'mock', modelo: q.get('modelo') || 'mock', andar: q.get('andar') || 'a1', modo: q.get('modo') || 'ver', demo: q.get('demo') === '1' };
+  if (q.get('css') === 'real') {
+    var lk = document.createElement('link'); lk.rel = 'stylesheet'; lk.href = '../../style.css'; document.head.insertBefore(lk, document.head.querySelector('style'));
+    /* as mesmas fontes do index.html (só o pedido das fontes sai da máquina; nenhum dado da planta) */
+    var gf = document.createElement('link'); gf.rel = 'stylesheet'; gf.href = 'https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap'; document.head.appendChild(gf);
+    document.documentElement.setAttribute('data-theme', q.get('tema') === 'escuro' ? 'dark' : 'light');
+    document.body.style.background = 'var(--pl-mesa, #e3e8ed)';
+  } else if (q.get('tema') === 'escuro') { document.body.classList.add('escuro'); }
+  if (q.get('barra') === '0') { document.getElementById('barra').style.display = 'none'; document.getElementById('log').style.display = 'none'; }
+  var lista = [P.dados === 'real' ? '../../js/dados.js' : 'dados-mock.js'];
+  if (P.modelo === 'real') { lista.push('../../js/modelo.js'); } else if (P.modelo === 'mock') { lista.push('modelo-mock.js'); }
+  lista.push('../../js/desenho.js');
+  (function prox(i) {
+    if (i >= lista.length) { iniciar(); return; }
+    var s = document.createElement('script'); s.src = lista[i]; s.onload = function () { prox(i + 1); };
+    s.onerror = function () { document.getElementById('log').textContent = 'ERRO ao carregar ' + lista[i]; window.ERRO_CARGA = lista[i]; };
+    document.head.appendChild(s);
+  })(0);
+
+  function iniciar() {
+    var M = Planta.modelo || {};
+    var estado = M.novoEstado ? M.novoEstado(Planta.BASE) : { versaoBase: 1, andares: JSON.parse(JSON.stringify(Planta.BASE.andares)), medidas: {}, obs: {} };
+    var andarId = P.andar, eventos = window.eventos = [];
+    var svg = document.getElementById('planta');
+    var semBarra = q.get('barra') === '0';
+    var vista = window.vista = Planta.desenho.criar(svg, { T: Planta.BASE.T, margem: semBarra ? 12 : { topo: 24, base: 66, esq: 10, dir: 10 } });
+    window.estado = estado;
+    function andarDe(est, id) { return est.andares.filter(function (a) { return a.id === id; })[0]; }
+    function chave(a, r, i) { return a + ':' + r + ':' + i; }
+
+    if (P.demo) {
+      /* algumas medidas confirmadas e observações, para ver o ✓ e os selos */
+      if (andarId === 'a1') {
+        estado.medidas[chave('a1', 'suite', 0)] = { valor: 3.4, confirmada: true };
+        estado.medidas[chave('a1', 'quarto2', 1)] = { valor: 3.4, confirmada: true };
+        estado.medidas[chave('a1', 'sala', 9)] = { valor: 2.75, confirmada: true };
+        estado.medidas[chave('a1', 'cozinha', 0)] = { valor: 9.99, confirmada: true };          // confirmada mas não bate com o desenho: aparece com "!"
+        estado.medidas[chave('a1', 'sala', 1)] = { valor: 1.25, confirmada: false, desatualizada: true };   // desatualizada: "!" na cor de aviso
+        estado.medidas[chave('a1', 'suite', 2)] = { valor: 1.4, confirmada: true };              // lado inclinado com medida anotada: mostra 1,40 (o desenho tem 1,34)
+        estado.obs['a1:sala'] = [{ id: 'n1', texto: 'Trocar o piso <b>aqui</b>', criada: '2026-01-01T00:00:00Z', editada: null }, { id: 'n2', texto: 'x', criada: '2026-01-02T00:00:00Z', editada: null }];
+        estado.obs['a1:lavabo'] = [{ id: 'n3', texto: 'y', criada: '2026-01-02T00:00:00Z', editada: null }];
+        estado.obs['a1:varanda'] = new Array(12).fill(0).map(function (_, k) { return { id: 'v' + k, texto: 'z', criada: '2026-01-02T00:00:00Z', editada: null }; });
+      } else {
+        estado.medidas[chave('a2', 'sala_sup', 1)] = { valor: 3.6, confirmada: true };
+        estado.medidas[chave('a2', 'quarto_sup', 0)] = { valor: 2.75, confirmada: true };
+        estado.obs['a2:terraco'] = [{ id: 'n4', texto: 'piscina', criada: '2026-01-02T00:00:00Z', editada: null }];
+      }
+    }
+
+    var log = document.getElementById('log');
+    function anota(ev, d) { eventos.push({ ev: ev, d: d, t: Date.now() }); log.textContent = ev + ' ' + JSON.stringify(d); }
+    vista.on('toque', function (d) {
+      anota('toque', d);
+      vista.selecionar(d.regiaoId);
+      vista.selecionarLado(d.regiaoId !== null && d.i !== null ? d.regiaoId : null, d.i);
+    });
+    vista.on('segurar', function (d) { anota('segurar', d); vista.selecionar(d.regiaoId); });
+    vista.on('medida', function (d) { anota('medida', d); });
+    vista.on('arrastar', function (d) {
+      anota('arrastar', d);
+      if (window.SEM_PREVIA || !M.moverParede) { return; }
+      var copia = JSON.parse(JSON.stringify(estado));
+      var r = M.moverParede(copia, andarId, d.regiaoId, d.i, d.delta, { modo: 'empurrar', ambos: false });
+      if (!d.fim) { if (r && r.ok) { vista.previa(andarDe(copia, andarId)); } return; }
+      if (r && r.ok && d.delta) { estado = window.estado = copia; }
+      vista.definir(estado, andarId);
+    });
+
+    function marcar() {
+      document.querySelectorAll('#barra [data-modo]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.modo === vista.modo()); });
+      document.querySelectorAll('#barra [data-andar]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.andar === andarId); });
+    }
+    document.getElementById('barra').addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) { return; }
+      if (b.dataset.modo) { vista.modo(b.dataset.modo); }
+      else if (b.dataset.andar) { andarId = b.dataset.andar; vista.selecionar(null); vista.selecionarLado(null); vista.definir(estado, andarId); }
+      else if (b.id === 'b-mais') { vista.zoom(1.4); }
+      else if (b.id === 'b-menos') { vista.zoom(1 / 1.4); }
+      else if (b.id === 'b-enq') { vista.enquadrar(); }
+      marcar();
+    });
+    window.trocarAndar = function (id) { andarId = id; vista.definir(estado, andarId); marcar(); };
+    window.redefinir = function () { vista.definir(estado, andarId); };
+
+    vista.definir(estado, andarId);
+    vista.modo(P.modo);
+    marcar();
+    window.PRONTO = true;
+  }
+})();
+</script>
+</body>
+</html>
