@@ -101,13 +101,13 @@ def seg(x0, y0, x1, y1, dash=None, op=1.0, w=1.3, cor=ST):
 
 # vão da escada (visto de cima): lance encostado na parede do fundo, canto em leque e começo do 1º lance
 box(0.3, -0.23, 2.1, 0.85, '#f1efe9', ST, None, 0)
-for k in range(1, 6): seg(0.3 + k * 0.3, -0.23, 0.3 + k * 0.3, 0.85)
+for k in range(1, 8): seg(0.3 + k * 0.225, -0.23, 0.3 + k * 0.225, 0.85)
 box(2.1, -0.23, 2.98, 0.85, '#f1efe9', ST, None, 0)
-seg(2.1, 0.85, 2.98, 0.3); seg(2.1, 0.85, 2.55, -0.23)
-box(2.1, 0.85, 2.98, 1.3, '#e9e7e0', ST, None, 0)
-seg(2.1, 1.08, 2.98, 1.08)
-linha([(0.3, 0.85), (2.1, 0.85), (2.1, 1.3), (2.98, 1.3)], '#5d6d7e', 4)       # guarda-corpo branco
-A('<path d="M %s %s L %s %s L %s %s" fill="none" stroke="%s" stroke-width="2" marker-end="url(#seta)"/>' % (X(0.45), Y(0.31), X(2.55), Y(0.31), X(2.55), Y(1.2), INK))
+seg(2.1, 0.85, 2.98, 0.486); seg(2.1, 0.85, 2.98, -0.03); seg(2.1, 0.85, 2.547, -0.23)
+box(2.1, 0.85, 2.98, 1.39, '#e9e7e0', ST, None, 0)
+seg(2.1, 1.12, 2.98, 1.12)
+linha([(0.3, 0.85), (2.1, 0.85), (2.1, 1.39), (2.98, 1.39)], '#5d6d7e', 4)       # guarda-corpo branco
+A('<path d="M %s %s L %s %s L %s %s" fill="none" stroke="%s" stroke-width="2" marker-end="url(#seta)"/>' % (X(0.45), Y(0.31), X(2.55), Y(0.31), X(2.55), Y(1.3), INK))
 txt(0.95, 1.12, 'ESCADA · desce para o 1º andar', 11, INK, 700)
 txt(1.15, 0.5, 'guarda-corpo', 10, MUTED, 500)
 
