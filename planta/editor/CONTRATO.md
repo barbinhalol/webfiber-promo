@@ -211,3 +211,29 @@ Planta.tresd.aoEvento(fn)                             // fn({ tipo: 'pronto'|'er
 Pé-direito 2,60 m; laje 0,15 m; piso do 2º andar em z = 2,75 m. Portas 2,10 m; portas de correr 2,10 m com vidro; janelas comuns de 1,10 a 2,10 m;
 janelinhas altas (largura < 0,7 m) de 1,60 a 2,10 m. Mureta 1,10 m; guarda de vidro 1,10 m; parede de pedra e "parede" alta 2,40 m.
 Deck da piscina 0,90 m de altura com a água 0,10 m abaixo da borda. O 2º andar fechado (sala, quarto, hall e banheiro de cima) tem teto; o terraço é a céu aberto.
+
+---
+
+## ADENDO 2 — colunas, mínimo de 5 cm, nomes e decoração do 3D
+
+Mudanças feitas depois da primeira publicação. Onde este adendo contradiz o texto acima, vale o adendo.
+
+- **Mínimo de lado**: `Planta.modelo.MIN_LADO` passou de 0,30 m para 0,05 m. Lados curtos (dente de pilar) são normais.
+- **Colunas**: `Planta.modelo.inserirColuna(estado, andarId, regiaoId, i, { larg, prof, dist, de })` insere um dente
+  retangular para dentro do cômodo no lado `i` (reto). Número = metros; texto sem unidade = centímetros. `dist` é medida
+  a partir do canto `de` (`'a'` = começo do lado, `'b'` = fim); 0 encosta no canto. Devolve `{ ok, face, lados }` ou
+  `{ ok: false, motivo, detalhe, texto }` sem mexer em nada. As medidas dos lados que mudam de índice acompanham.
+  Consequência para todos os módulos: **o número de pontos de um cômodo pode mudar**; nada pode depender do índice de um
+  lado continuar o mesmo depois de uma edição.
+- **Nomes**: `restaurar()` copia os nomes de andares e cômodos de `Planta.BASE` por cima do que estava salvo.
+- **Versão da base**: `Planta.BASE.versao` é 2 (escada corrigida). Geometria salva com outra versão é descartada ao abrir;
+  medidas anotadas e observações ficam.
+- **Desenho**: `vista.focar(regiaoId)` aproxima a planta numa região e `vista.desfocar()` volta ao enquadramento; no modo
+  `medidas` todo lado tem etiqueta ou, quando ela não cabe, um ponto de toque (`.pl-etq-ponto`) que emite o mesmo evento
+  `medida`. No modo `ver`, as etiquetas da região selecionada aparecem e respondem ao toque.
+- **Decoração do 3D** (`estado.deco`): objeto JSON opaco para o app, definido pelo `Planta.tresd` (cores de parede, móveis),
+  com no máximo `Planta.modelo.MAX_DECO` caracteres. Vai salvo dentro do documento das anotações (`anotacoes.deco`, só
+  quando existe). O `Planta.tresd` recebe `estado.deco` em `abrir`/`atualizar` e avisa mudanças com o evento
+  `{ tipo: 'deco', deco }`; o app guarda e salva sem chamar `atualizar` de volta. O Desfazer do croqui não mexe na decoração,
+  e o Reiniciar também não.
+

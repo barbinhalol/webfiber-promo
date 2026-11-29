@@ -165,6 +165,7 @@ window.Planta = window.Planta || {};
     cancelarArraste();
     var outro = passo < 0 ? hist.desfazer(estado) : hist.refazer(estado);
     if (!outro) { atualizarBarra(); return; }
+    outro.deco = estado.deco || null;        // desfazer é das paredes e medidas: a decoração do 3D fica como está
     estado = outro;
     validarSelecao();
     redesenhar();
@@ -320,6 +321,17 @@ window.Planta = window.Planta || {};
     else tresd.sujo = true;
   }
 
+  // O passeio 3D avisa quando a pessoa pinta uma parede ou mexe num móvel. O app só guarda (o formato é do Planta.tresd):
+  // não entra no desfazer do croqui, não redesenha a planta e não chama atualizar() de volta.
+  function guardarDeco(deco) {
+    if (!pronto || !podeEscrever) return;
+    var novo = typeof M.lerDeco === 'function' ? M.lerDeco(deco) : null;
+    if (!novo) { if (deco) relatar(new Error('decoração do 3D recusada (não é um objeto JSON ou passou do tamanho)')); return; }
+    try { if (JSON.stringify(estado.deco || null) === JSON.stringify(novo)) return; } catch (e) { /* guarda assim mesmo */ }
+    estado.deco = novo;
+    salvar();
+  }
+
   function aviso3d(titulo, texto) {
     var cx = $('vista3d'), el = $('vista3d-indisponivel');
     if (!titulo) { if (el && el.parentNode) el.parentNode.removeChild(el); return; }
@@ -351,6 +363,7 @@ window.Planta = window.Planta || {};
           tresd.ouvindo = true;
           T.aoEvento(function (ev) {            // o passeio avisa em que andar a pessoa está; ao voltar, o croqui abre nele
             if (ev && ev.tipo === 'andar' && typeof ev.andarId === 'string') tresd.andar = ev.andarId;
+            else if (ev && ev.tipo === 'deco') guardarDeco(ev.deco);
             else if (ev && ev.tipo === 'erro') relatar(ev);
           });
         }

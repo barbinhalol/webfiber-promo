@@ -69,8 +69,15 @@
       ancora: ehPonto(base.ancora) ? [r3(base.ancora[0]), r3(base.ancora[1])] : [0, 0],
       andares: arredondarAndares(clonar(base.andares || [])),
       medidas: {},
-      obs: {}
+      obs: {},
+      deco: null          // decoração do passeio 3D (cores de parede, móveis): quem define o formato é o Planta.tresd
     };
+  }
+  // A decoração é guardada como veio (JSON puro), com um limite de tamanho para caber no documento das anotações.
+  var MAX_DECO = 150000;
+  function lerDeco(d) {
+    if (!d || typeof d !== 'object' || Array.isArray(d)) return null;
+    try { var t = JSON.stringify(d); return t && t.length <= MAX_DECO ? JSON.parse(t) : null; } catch (e) { return null; }
   }
   function tDe(estado) { return estado && typeof estado.T === 'number' ? estado.T : (Planta.BASE && typeof Planta.BASE.T === 'number' ? Planta.BASE.T : T_PADRAO); }
   function ancoraDe(estado) {
@@ -1021,8 +1028,13 @@
   function serializar(estado) {
     return {
       geometria: { versaoBase: estado.versaoBase, andares: clonar(estado.andares || []), ancora: clonar(ancoraDe(estado)) },
-      anotacoes: { medidas: clonar(estado.medidas || {}), obs: clonar(estado.obs || {}) }
+      anotacoes: anotacoesDe(estado)
     };
+  }
+  function anotacoesDe(estado) {
+    var a = { medidas: clonar(estado.medidas || {}), obs: clonar(estado.obs || {}) }, d = lerDeco(estado.deco);
+    if (d) a.deco = d;                  // só aparece quando existe: quem nunca decorou continua com o documento de antes
+    return a;
   }
   function geometriaServe(base, g) {
     if (!g || typeof g !== 'object' || g.versaoBase !== base.versao || !Array.isArray(g.andares)) return false;
@@ -1070,6 +1082,7 @@
       });
       if (boas.length) e.obs[k] = boas;
     }
+    e.deco = lerDeco(an.deco);
     // medida confirmada só continua confirmada se o desenho bate com ela (lados retos; os inclinados são só anotação)
     for (k in e.medidas) {
       if (!e.medidas[k].confirmada) continue;
@@ -1119,7 +1132,7 @@
     esticar: esticar, moverParede: moverParede, inserirColuna: inserirColuna, MIN_COLUNA: MIN_COLUNA, pontaAuto: pontaAuto, alternativas: alternativas, motivoTexto: motivoTexto,
     definirMedida: definirMedida, medida: medida,
     obsAdicionar: obsAdicionar, obsEditar: obsEditar, obsRemover: obsRemover, obsListar: obsListar, obsContar: obsContar,
-    Historico: Historico, serializar: serializar, restaurar: restaurar,
+    Historico: Historico, serializar: serializar, restaurar: restaurar, lerDeco: lerDeco, MAX_DECO: MAX_DECO,
     formatar: formatar, formatarArea: formatarArea, ler: ler
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Planta.modelo;

@@ -17,7 +17,7 @@ function exige(c, m) { if (!c) throw new Error(m); }
 async function passo(nome, fn) { try { const d = await fn(); passou++; console.log('  ok      ' + nome + (d ? ' — ' + d : '')); } catch (e) { falhou++; console.log('  FALHOU  ' + nome + ' — ' + String(e.message).split('\n')[0]); } }
 (async () => {
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
-  const nav = await chromium.launch();
+  const nav = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const ctx = await nav.newContext({ viewport: { width: 400, height: 820 }, hasTouch: true, isMobile: true });
   await ctx.route('**/*', (r) => { const u = r.request().url(); if (u.includes('three.min.js') && fs.existsSync(THREE)) return r.fulfill({ body: fs.readFileSync(THREE), contentType: 'text/javascript' }); if (u.startsWith('http://127.0.0.1')) return r.continue(); return r.abort(); });
   const p = await ctx.newPage(); const erros = [];
@@ -95,7 +95,25 @@ async function passo(nome, fn) { try { const d = await fn(); passou++; console.l
     await p.tap('#btn-reiniciar'); await p.waitForTimeout(300); await p.tap('#btn-reiniciar-sim'); await p.waitForTimeout(600);
     exige(/já está no desenho original/.test(await p.textContent('#aviso')), 'aviso de planta já original');
   });
-  await passo('nenhum erro de console', async () => { exige(!erros.length, erros.slice(0, 4).join(' || ')); });
+  await passo('decoração do 3D: o evento "deco" é guardado, sobrevive ao Desfazer das paredes e volta ao recarregar', async () => {
+    await p.evaluate(() => { const T = window.Planta.tresd, orig = T.aoEvento; T.aoEvento = function (fn) { window.__ouvinte3d = fn; return orig.call(T, fn); }; });
+    await p.tap('#aba-3d'); await p.waitForTimeout(1200); await p.tap('#aba-croqui'); await p.waitForTimeout(600);
+    exige(await p.evaluate(() => typeof window.__ouvinte3d === 'function'), 'o app não registrou ouvinte no Planta.tresd');
+    const deco = { v: 1, cores: { 'a1:sala:3': '#aabbcc' }, moveis: [{ id: 'm1', peca: 'sofa3', andar: 'a1', x: 1.2, y: 3.4, giro: 90 }] };
+    await p.evaluate((d) => window.__ouvinte3d({ tipo: 'deco', deco: d }), deco); await p.waitForTimeout(300);
+    exige(JSON.stringify(await p.evaluate(() => window.Planta.app.estado().deco)) === JSON.stringify(deco), 'o estado não guardou a decoração');
+    await p.evaluate(() => window.__ouvinte3d({ tipo: 'deco', deco: [1, 2, 3] })); await p.evaluate(() => window.__ouvinte3d({ tipo: 'deco', deco: { x: 'a'.repeat(200000) } }));
+    exige(JSON.stringify(await p.evaluate(() => window.Planta.app.estado().deco)) === JSON.stringify(deco), 'aceitou decoração inválida');
+    // muda uma parede, pinta de novo "no 3D" e desfaz a parede: a pintura nova fica
+    await tocarRegiao('quarto2'); await p.tap('#lado-1'); await p.waitForTimeout(400); await p.fill('#medida-valor', '3,50'); await p.tap('#btn-medida-salvar'); await p.waitForTimeout(700);
+    const deco2 = { v: 1, cores: { 'a1:sala:3': '#112233' }, moveis: [] };
+    await p.evaluate((d) => window.__ouvinte3d({ tipo: 'deco', deco: d }), deco2); await p.waitForTimeout(200);
+    await p.tap('#btn-desfazer'); await p.waitForTimeout(500);
+    exige(JSON.stringify(await p.evaluate(() => window.Planta.app.estado().deco)) === JSON.stringify(deco2), 'o Desfazer levou a decoração junto');
+    await p.waitForTimeout(1600); await p.reload({ waitUntil: 'load' }); await p.waitForFunction(() => window.Planta && window.Planta.app && window.Planta.app.situacao().pronto); await p.waitForTimeout(500);
+    exige(JSON.stringify(await p.evaluate(() => window.Planta.app.estado().deco)) === JSON.stringify(deco2), 'a decoração não voltou ao recarregar');
+  });
+  await passo('nenhum erro de console (fora o registro esperado da decoração inválida)', async () => { const ruins = erros.filter((e) => !/decoração do 3D recusada/.test(e)); exige(!ruins.length, ruins.slice(0, 4).join(' || ')); exige(erros.length - ruins.length === 2, 'esperava 2 registros de decoração recusada, vieram ' + (erros.length - ruins.length)); });
   console.log('\nRESULTADO: ' + passou + ' passaram, ' + falhou + ' falharam');
   await nav.close(); srv.close(); process.exit(falhou ? 1 : 0);
 })();
