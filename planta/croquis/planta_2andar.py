@@ -22,7 +22,7 @@ ROOMS = {
     'sala_sup': dict(nome='SALA DE CIMA', piso=40, poly=rect(-0.6, -0.25, 3.0, 4.2)),
     'hall_sup': dict(nome='HALL', piso=40, poly=rect(-1.55, -0.25, -0.75, 1.3)),
     'banho_sup': dict(nome='BANHEIRO', piso=0, poly=rect(-3.35, -0.25, -1.7, 1.3)),
-    'quarto_sup': dict(nome='QUARTO DE CIMA', piso=40, poly=rect(-3.35, 1.45, -0.75, 4.2)),
+    'quarto_sup': dict(nome='QUARTO PAI E MÃE', piso=40, poly=rect(-3.35, 1.45, -0.75, 4.2)),
 }
 # terraço em L (foto aérea): faixa na frente do bloco + área do lado da avenida, com um canto chanfrado a 45°
 TERRACO = [(-2.3, 4.35), (-2.3, 6.45), (-0.8, 6.45), (-0.8, 7.25), (5.3, 7.25), (8.5, 4.05), (8.5, -0.25), (3.15, -0.25), (3.15, 4.35)]
@@ -137,7 +137,7 @@ def nome(x, y, a, b, size=17):
     txt(x, y, a, size, INK, 700)
     if b: txt(x, y - 0.24 * (a.count('\n') + 1) - 0.02, b, 13, MUTED, 500)
 nome(1.45, 2.95, 'SALA DE CIMA', '≈ 3,6 × 3,35 m + vão da escada', 17)
-nome(-2.1, 3.1, 'QUARTO\nDE CIMA', '≈ 2,6 × 2,75 m', 14)
+nome(-2.1, 3.1, 'QUARTO\nPAI E MÃE', '≈ 2,6 × 2,75 m', 13)
 txt(-2.75, 0.75, 'BANHEIRO', 9, INK, 700, 'middle'); txt(-1.15, 0.62, 'HALL', 10, INK, 700)
 nome(1.6, 5.9, 'TERRAÇO', 'piso de pedra · descoberto', 20)
 txt(5.6, 4.3, 'TERRAÇO', 15, INK, 700)
@@ -161,7 +161,7 @@ txt(bx + 1.5, by + 0.14, 'escala aproximada', 11)
 ly = MT + PLAN_H + 26
 A('<line x1="%d" y1="%d" x2="%d" y2="%d" stroke="#d9d6cd" stroke-width="1.5"/>' % (MX, ly - 16, W - MX, ly - 16))
 A('<text x="%d" y="%d" font-size="19" font-weight="700" fill="%s">Pontos a confirmar</text>' % (MX, ly + 14, INK))
-dv = ['Quarto de cima ao lado da sala de cima, com a porta de correr na mesma parede da janelinha; banheiro e hall entre o quarto e o fundo. É assim?',
+dv = ['Quarto Pai e Mãe ao lado da sala de cima, com a porta de correr na mesma parede da janelinha; banheiro e hall entre o quarto e o fundo. É assim?',
       'Fim do terraço, depois da porta do quarto: parede alta com a torneira. Na foto aérea aparece um telhadinho logo depois dela. Ele é de vocês? O que tem ali?',
       'Piscina e deck medidos na foto aérea: deck ≈ 3,1 × 2,6 m, piscina ≈ 2,5 × 1,9 m, a uns 3 pisos da porta da sala de cima.']
 for k, t in enumerate(dv):
@@ -170,7 +170,7 @@ for k, t in enumerate(dv):
     A('<text x="%d" y="%d" font-size="15.5" fill="%s">%s</text>' % (MX + 38, yy, INK, t))
 ty = ly + 50 + 3 * 34 + 26
 A('<text x="%d" y="%d" font-size="19" font-weight="700" fill="%s">Medidas estimadas pelas lajotas</text>' % (MX, ty, INK))
-tab = [('Sala de cima', '≈ 9 × 8½ lajotas de 40', '≈ 3,6 × 3,35 m, mais o vão da escada'), ('Quarto de cima', '≈ 6½ × 7 de 40', '≈ 2,6 × 2,75 m'),
+tab = [('Sala de cima', '≈ 9 × 8½ lajotas de 40', '≈ 3,6 × 3,35 m, mais o vão da escada'), ('Quarto Pai e Mãe', '≈ 6½ × 7 de 40', '≈ 2,6 × 2,75 m'),
        ('Banheiro e hall', 'estimado', 'banheiro ≈ 1,65 × 1,55 m · hall ≈ 0,8 × 1,55 m'), ('Terraço', 'foto aérea', 'faixa da frente ≈ 2,9 m de fundo · lado da avenida ≈ 5,3 × 7,5 m'),
        ('Deck e piscina', 'foto aérea', 'deck ≈ 3,1 × 2,6 m · piscina ≈ 2,5 × 1,9 m'), ('Bloco fechado', 'foto aérea', '≈ 6,5 × 4,7 m por fora')]
 colw = (W - 2 * MX) / 2

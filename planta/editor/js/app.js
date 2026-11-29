@@ -36,6 +36,7 @@ window.Planta = window.Planta || {};
   var rascunhos = {};             // 'a1:sala' -> texto ainda não guardado
   var tresd = { abriu: false, sujo: false, ouvindo: false, andar: null };
   var avisoTimer = 0, ultimaMargem = '', margemTimer = 0, dicaMedidas = false;
+  var coluna = null;                // diálogo de coluna aberto: { andarId, regiaoId, i }
   var dedoNaPlanta = { naPlanta: false, tipo: 'mouse', desceu: 0, soltou: 0, evento: 0 };   // último aperto: começou na planta? (barra o "clique fantasma")
 
   /* ---------------------------------------------------------------- utilidades */
@@ -111,8 +112,8 @@ window.Planta = window.Planta || {};
     if (t) return t;
     return ({
       'inclinado': 'Esta parede é inclinada: não dá para mexer nela por aqui. A medida pode ficar só anotada.',
-      'muito-curto': 'Com essa mudança, alguma parede ficaria com menos de 30 cm.',
-      'curto': 'Com essa mudança, alguma parede ficaria com menos de 30 cm.',
+      'muito-curto': 'Com essa mudança, alguma parede ficaria com menos de 5 cm.',
+      'curto': 'Com essa mudança, alguma parede ficaria com menos de 5 cm.',
       'invalido': 'Não deu para aplicar: a planta ficaria com um formato impossível. Confira o valor.',
       'nao-encontrado': 'Não encontrei essa parede na planta.',
       'abrindo': 'A planta ainda está abrindo. Tente de novo em um instante.'
@@ -260,7 +261,7 @@ window.Planta = window.Planta || {};
   }
 
   function mostrarDica() {
-    if (!dedo()) $('dica-texto').textContent = 'Dê dois cliques num cômodo para anotar · clique numa medida para corrigir';
+    if (!dedo()) $('dica-texto').textContent = 'Clique numa medida para digitar o valor real. Parede pequena aparece como uma bolinha: clique nela ou aproxime a planta. Dois cliques num cômodo abrem as observações.';
     $('dica').hidden = false;
     ajustarMargem();
   }
@@ -398,6 +399,7 @@ window.Planta = window.Planta || {};
     prefs.andar = id; gravarJSON(CHAVE_PREFS, prefs);
     sel = null; refParede = null;
     if (folha === 'comodo' || folha === 'obs') fecharFolha();
+    v('desfocar');
     redesenhar();
     v('enquadrar');
     marcarAndar();
@@ -416,7 +418,7 @@ window.Planta = window.Planta || {};
     else if (folha === 'parede') { if (sel) abrirFolha('comodo'); else fecharFolha(); }
     if (m === 'medidas' && !dicaMedidas && !folha) {
       dicaMedidas = true;
-      aviso(dedo() ? 'Toque numa medida da planta para digitar o valor real.' : 'Clique numa medida da planta para digitar o valor real.', 'info', 4200);
+      aviso(dedo() ? 'Toque numa medida para digitar o valor real. Bolinha = parede pequena: toque nela ou aproxime a planta.' : 'Clique numa medida para digitar o valor real. Bolinha = parede pequena: clique nela ou aproxime a planta.', 'info', 5200);
     }
   }
 
@@ -424,6 +426,7 @@ window.Planta = window.Planta || {};
     var ok = pronto && podeEscrever && hist;
     $('btn-desfazer').disabled = !(ok && hist.podeDesfazer());
     $('btn-refazer').disabled = !(ok && hist.podeRefazer());
+    $('btn-reiniciar').disabled = !ok;
     var n = 0;
     if (pronto) { try { n = M.obsListar(estado).length; } catch (e) { n = 0; } }
     var c = $('obs-total');
@@ -462,6 +465,12 @@ window.Planta = window.Planta || {};
     if (c === ultimaMargem) return;
     ultimaMargem = c;
     v('margem', m);
+    focarSelecao();
+  }
+  // Com a folha de um cômodo aberta, a planta chega perto dele: assim as medidas de todas as paredes aparecem.
+  function focarSelecao() {
+    if (arraste || !sel || folha !== 'comodo' || modo === 'paredes') return;
+    v('focar', sel.regiaoId);
   }
 
   function abrirFolha(nome) {
@@ -481,6 +490,7 @@ window.Planta = window.Planta || {};
     if (mudou && folha === nome) { var corpo = alvo.querySelector('.folha-corpo'); if (corpo) corpo.scrollTop = 0; }
     marcar($('btn-observacoes'), folha === 'lista', 'aria-pressed');
     ajustarMargem();
+    focarSelecao();
   }
 
   function fecharFolha() {
@@ -490,6 +500,7 @@ window.Planta = window.Planta || {};
     delete app.dataset.folha;
     marcar($('btn-observacoes'), false, 'aria-pressed');
     ajustarMargem();
+    v('desfocar');
   }
 
   function fecharPeloUsuario() {
@@ -911,12 +922,25 @@ window.Planta = window.Planta || {};
     leituraDaMedida();
   }
 
+  // Número sem unidade até 20: pode ser metros ("3,4") ou centímetros ("15" numa parede de 15 cm). Vale o que ficar
+  // mais perto do comprimento que o desenho tem; com unidade escrita ("15 cm", "0,15 m") vale o que está escrito.
+  function lerMedida(bruto, comp) {
+    var val = M.ler(bruto);
+    if (val == null) return null;
+    var t = String(bruto).trim().toLowerCase().replace(/^[≈~]\s*/, '');
+    if (/^(\d+(?:[.,]\d+)?|[.,]\d+)$/.test(t) && comp > 0) {
+      var n = parseFloat(t.replace(',', '.')), cm = n / 100;
+      if (n > 0 && n <= 20 && cm >= 0.01 && Math.abs(Math.log(cm / comp)) < Math.abs(Math.log(n / comp))) val = Math.round(cm * 1000) / 1000;
+    }
+    return val;
+  }
+
   function leituraDaMedida() {
     if (!medida) return;
     var reg = regiaoDe(medida.regiaoId, medida.andarId), l = ladoDe(reg, medida.i), bruto = $('medida-valor').value, t;
     if (!l) return;
-    var val = M.ler(bruto);
-    if (!bruto.trim()) t = 'Em metros. Pode digitar 3,42 ou 342 (centímetros).';
+    var val = lerMedida(bruto, l.comp);
+    if (!bruto.trim()) t = l.comp < 1 ? 'Pode digitar em centímetros (15) ou em metros (0,15).' : 'Em metros. Pode digitar 3,42 ou 342 (centímetros).';
     else if (val == null) t = 'Digite só o número, como 3,42 ou 342.';
     else {
       var d = val - l.comp;
@@ -944,7 +968,9 @@ window.Planta = window.Planta || {};
     $('medida-titulo').textContent = nomesDosLados(reg)[i];
     campo.value = fmt(info.conf ? info.valor : (info.desatualizada ? info.anotada : l.comp)).replace(/\s*m$/, '');
     erroMedida(null);
-    $('medida-modo-empurrar').checked = !reg.interno; $('medida-modo-so-parede').checked = !!reg.interno;   // cômodo dentro de outro: só a parede
+    var soEla = !!reg.interno || l.comp < 0.6;                // cômodo dentro de outro, ou parede pequena (dente, coluna): só a parede anda
+    $('medida-modo-empurrar').checked = !soEla; $('medida-modo-so-parede').checked = soEla;
+    $('btn-medida-coluna').hidden = !l.eixo || !podeEscrever;
     ofertaDaMedida(null);
     $('medida-ponta-auto').checked = true; $('medida-ponta-a').checked = false; $('medida-ponta-b').checked = false;
     $('medida-ambos').checked = true;
@@ -1028,7 +1054,7 @@ window.Planta = window.Planta || {};
     var reg = regiaoDe(ctx.regiaoId, ctx.andarId), l = ladoDe(reg, ctx.i), bruto = $('medida-valor').value;
     if (!l) { fecharMedida(); return; }
     if (!podeEscrever) { erroMedida(TXT_LEITURA); return; }
-    var val = M.ler(bruto);
+    var val = lerMedida(bruto, l.comp);
     if (val == null) { erroMedida('Não entendi esse número. Digite algo como 3,42 (metros) ou 342 (centímetros).'); return; }
     if (val > 60) { erroMedida('Essa medida parece grande demais para uma parede (' + fmt(val) + '). Confira o número.'); return; }
     var razao = val / Math.max(l.comp, 0.01);
@@ -1055,6 +1081,93 @@ window.Planta = window.Planta || {};
     if (!r || r.ok === false) { ofertaDaMedida(null); erroMedida(textoMotivo(r)); return; }
     fecharMedida();
     if (!avisarDesconfirmadas(r)) aviso(l.eixo ? 'Medida salva: ' + fmt(val) : 'Medida anotada: ' + fmt(val), 'info', 2200);
+  }
+
+  /* ---------------------------------------------------------------- coluna (pilar que sai de uma parede) */
+
+  function abrirDialogo(dlg) { try { if (!dlg.open) { if (typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', ''); } } catch (e) { dlg.setAttribute('open', ''); } }
+  function fecharDialogo(dlg) { if (!dlg || !dlg.open) return; try { if (typeof dlg.close === 'function') dlg.close(); else dlg.removeAttribute('open'); } catch (e) { dlg.removeAttribute('open'); } }
+  function dialogoAberto() { return ['dialogo-medida', 'dialogo-coluna', 'dialogo-reiniciar'].some(function (id) { var d = $(id); return !!(d && d.open); }); }
+
+  function erroColuna(texto) { var el = $('coluna-erro'); el.hidden = !texto; el.textContent = texto || ''; }
+  function opcoesDaColuna() {
+    return { larg: $('coluna-larg').value, prof: $('coluna-prof').value, dist: $('coluna-dist').value, de: $('coluna-de-b').checked ? 'b' : 'a' };
+  }
+  // Mostra no desenho pequeno como o cômodo fica com a coluna (sem mexer na planta) e diz o tamanho lido.
+  function previaDaColuna() {
+    if (!coluna) return;
+    var reg = regiaoDe(coluna.regiaoId, coluna.andarId), l = ladoDe(reg, coluna.i), svg = $('coluna-previa'), t = $('coluna-leitura');
+    if (!l) { fecharColuna(); return; }
+    var op = opcoesDaColuna(), r = null, copia;
+    if (!op.larg.trim() || !op.prof.trim()) { mini(reg, coluna.i, 120, svg); t.textContent = 'Em centímetros. Exemplo: largura 30, saliência 20.'; return; }
+    try { copia = M.clonar(estado); r = M.inserirColuna(copia, coluna.andarId, coluna.regiaoId, coluna.i, op); } catch (e) { r = null; }
+    if (!r || r.ok === false) { mini(reg, coluna.i, 120, svg); t.textContent = textoMotivo(r); return; }
+    var reg2 = M.regiao(M.andar(copia, coluna.andarId), coluna.regiaoId), face = M.lados(reg2)[r.face];
+    var prof = face && face.comp > 0 ? (M.area(reg) - M.area(reg2)) / face.comp : 0;
+    mini(reg2, r.face, 120, svg);
+    t.textContent = 'Vai ficar uma coluna de ' + fmt(face.comp) + ' de largura, saindo ' + fmt(prof) + ' da parede.';
+  }
+  function abrirColuna(regiaoId, i) {
+    if (!pronto) return;
+    var reg = regiaoDe(regiaoId), l = ladoDe(reg, i);
+    if (!l || !l.eixo) return;
+    if (!podeEscrever) { aviso(TXT_LEITURA, 'erro'); return; }
+    cancelarArraste();
+    fecharMedida();
+    coluna = { andarId: andarId, regiaoId: regiaoId, i: i };
+    $('coluna-comodo').textContent = nomeBonito(reg.nome);
+    $('coluna-parede').textContent = nomesDosLados(reg)[i] + ' · ' + fmt(l.comp);
+    $('coluna-larg').value = ''; $('coluna-prof').value = ''; $('coluna-dist').value = '0';
+    var k = l.eixo === 'x' ? 0 : 1, aMenor = l.a[k] <= l.b[k];
+    var menor = l.eixo === 'x' ? 'Canto da esquerda' : 'Canto de baixo', maior = l.eixo === 'x' ? 'Canto da direita' : 'Canto de cima';
+    $('coluna-de-a-texto').textContent = aMenor ? menor : maior;
+    $('coluna-de-b-texto').textContent = aMenor ? maior : menor;
+    var primeiro = l.eixo === 'x' ? (aMenor ? 'a' : 'b') : (aMenor ? 'b' : 'a');        // esquerda antes da direita; cima antes de baixo
+    $('coluna-de-a').parentNode.style.order = primeiro === 'a' ? '1' : '2';
+    $('coluna-de-b').parentNode.style.order = primeiro === 'b' ? '1' : '2';
+    $('coluna-de-' + primeiro).checked = true; $('coluna-de-' + (primeiro === 'a' ? 'b' : 'a')).checked = false;
+    erroColuna(null);
+    previaDaColuna();
+    abrirDialogo($('dialogo-coluna'));
+    try { $('coluna-larg').focus({ preventScroll: true }); } catch (e) { /* nada */ }
+  }
+  function fecharColuna() { coluna = null; fecharDialogo($('dialogo-coluna')); }
+  function salvarColuna() {
+    var ctx = coluna;
+    if (!ctx) return;
+    if (!podeEscrever) { erroColuna(TXT_LEITURA); return; }
+    var op = opcoesDaColuna();
+    var r = aplicar(function (c) { return M.inserirColuna(c, ctx.andarId, ctx.regiaoId, ctx.i, op); });
+    if (!r || r.ok === false) { erroColuna(textoMotivo(r)); $('coluna-leitura').textContent = ''; return; }
+    fecharColuna();
+    selecionar(ctx.regiaoId, typeof r.face === 'number' ? r.face : null);
+    atualizarTela();
+    aviso('Coluna criada. Toque nas medidas dela para ajustar. Se não era isso, use Desfazer.', 'info', 4500);
+  }
+
+  /* ---------------------------------------------------------------- reiniciar (voltar à planta original) */
+
+  function abrirReiniciar() {
+    if (!pronto) return;
+    if (!podeEscrever) { aviso(TXT_LEITURA, 'erro'); return; }
+    cancelarArraste();
+    abrirDialogo($('dialogo-reiniciar'));
+  }
+  function reiniciarPlanta() {
+    fecharDialogo($('dialogo-reiniciar'));
+    var antes = assinatura(estado);
+    var r = aplicar(function (c) {
+      var novo = M.novoEstado(BASE);
+      c.andares = novo.andares; c.ancora = novo.ancora; c.medidas = {};        // as observações (c.obs) ficam
+      return { ok: true };
+    });
+    if (!r || r.ok === false) { aviso(textoMotivo(r), 'erro'); return; }
+    if (assinatura(estado) === antes) { aviso('A planta já está no desenho original.', 'info', 3200); return; }
+    selecionar(null);
+    if (folha === 'comodo' || folha === 'parede') { if (modo === 'paredes') renderParede(); else fecharFolha(); }
+    v('desfocar'); v('enquadrar');
+    atualizarTela();
+    aviso('Planta de volta ao desenho original. As observações continuam. Para voltar atrás, toque em Desfazer.', 'info', 7000);
   }
 
   /* ---------------------------------------------------------------- mudança vinda de outro aparelho */
@@ -1144,6 +1257,22 @@ window.Planta = window.Planta || {};
     ligar('btn-refazer', 'click', function () { trocarHistorico(1, 'Refeito.'); });
     ligar('btn-observacoes', 'click', function () { if (!pronto) return; if (folha === 'lista') fecharFolha(); else abrirFolha('lista'); });
     ligar('btn-enquadrar', 'click', function () { v('enquadrar'); });
+    ligar('btn-reiniciar', 'click', abrirReiniciar);
+    ligar('form-reiniciar', 'submit', function (ev) { ev.preventDefault(); reiniciarPlanta(); });
+    ligar('btn-reiniciar-nao', 'click', function () { fecharDialogo($('dialogo-reiniciar')); });
+    ligar('btn-reiniciar-fechar', 'click', function () { fecharDialogo($('dialogo-reiniciar')); });
+    ligar('dialogo-reiniciar', 'click', function (ev) { if (ev.target === $('dialogo-reiniciar')) fecharDialogo($('dialogo-reiniciar')); });
+    // coluna
+    ligar('btn-medida-coluna', 'click', function () { var m = medida; if (m) abrirColuna(m.regiaoId, m.i); });
+    ligar('btn-parede-coluna', 'click', function () { if (sel && sel.i != null) abrirColuna(sel.regiaoId, sel.i); });
+    ligar('form-coluna', 'submit', function (ev) { ev.preventDefault(); salvarColuna(); });
+    ligar('form-coluna', 'input', function () { erroColuna(null); previaDaColuna(); });
+    ligar('form-coluna', 'change', function () { erroColuna(null); previaDaColuna(); });
+    ligar('btn-coluna-cancelar', 'click', fecharColuna);
+    ligar('btn-coluna-fechar', 'click', fecharColuna);
+    ligar('dialogo-coluna', 'close', function () { coluna = null; });
+    ligar('dialogo-coluna', 'cancel', function () { coluna = null; });
+    ligar('dialogo-coluna', 'click', function (ev) { if (ev.target === $('dialogo-coluna')) fecharColuna(); });
     if (typeof vista.zoom === 'function') {
       ligar('btn-zoom-mais', 'click', function () { v('zoom', 1.3); });
       ligar('btn-zoom-menos', 'click', function () { v('zoom', 1 / 1.3); });
@@ -1219,12 +1348,12 @@ window.Planta = window.Planta || {};
       if (ev.defaultPrevented || abaPrincipal !== 'croqui') return;
       var alvo = ev.target, escrevendo = alvo && (alvo.tagName === 'INPUT' || alvo.tagName === 'TEXTAREA' || alvo.isContentEditable);
       if (ev.key === 'Escape') {
-        if ($('dialogo-medida').open) return;
+        if (dialogoAberto()) return;
         if (edicao || apagando) { edicao = null; apagando = null; if (folha === 'obs') renderObs(); return; }
         if (folha) fecharPeloUsuario();
         return;
       }
-      if (escrevendo || $('dialogo-medida').open) return;
+      if (escrevendo || dialogoAberto()) return;
       if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && (ev.key === 'z' || ev.key === 'Z')) { ev.preventDefault(); if (ev.shiftKey) trocarHistorico(1, 'Refeito.'); else trocarHistorico(-1, 'Desfeito.'); }
       else if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && (ev.key === 'y' || ev.key === 'Y')) { ev.preventDefault(); trocarHistorico(1, 'Refeito.'); }
     });
@@ -1258,6 +1387,8 @@ window.Planta = window.Planta || {};
     redesenhar();
     v('enquadrar');
     marcarAndar();
+    dicaMedidas = !prefs.dica;             // primeira visita: quem explica é a dica grande; nas outras, um aviso curto
+    definirModo('medidas');
     if (r && r.podeEscrever === false) virarLeitura();
     renderEstado();
     atualizarTela();

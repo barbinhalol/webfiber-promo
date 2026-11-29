@@ -19,7 +19,18 @@ Página para corrigir as medidas, ajustar paredes e anotar observações por cô
 - A versão publicada como Artifact no claude.ai guarda tudo na nuvem; ela é gerada por `python3 build.py`.
 - `editor/CONTRATO.md` descreve os módulos: `js/dados.js` (as duas plantas), `js/modelo.js` (medidas e paredes),
   `js/desenho.js` (desenho em SVG e gestos), `js/armazenamento.js` e `js/app.js` (interface e salvamento).
-- Testes: `node tests/modelo.test.js` e `node tests/e2e.js` (Playwright; `--sem-3d` pula a aba 3D).
+- A página abre no modo "Medidas": toda parede tem uma etiqueta pequena (cota em metros, sem a unidade). Quando a
+  etiqueta não cabe no zoom atual, aparece uma bolinha no lugar; tocar nela abre a mesma medida. Tocar num cômodo
+  aproxima a planta nele, e aí todos os lados ficam alcançáveis.
+- Parede pequena aceita medida a partir de 5 cm (antes o mínimo era 30 cm). Número sem unidade vale em metros ou em
+  centímetros, o que ficar mais perto do desenho ("15" numa parede de 15 cm é 15 cm).
+- "Adicionar coluna" (no diálogo de medida e na folha de paredes) cria um dente retangular para dentro do cômodo:
+  largura, saliência e distância do canto, em centímetros. As faces da coluna viram lados comuns, cada um com a sua
+  medida. A função é `Planta.modelo.inserirColuna`; ela recusa parede inclinada e trecho com porta ou janela.
+- "Reiniciar" volta paredes, colunas e medidas ao desenho original (as observações ficam) e pode ser desfeito.
+- Os nomes dos cômodos vêm sempre de `js/dados.js`, mesmo para quem já tinha a planta salva.
+- Testes: `node tests/modelo.test.js`, `node tests/coluna.test.js`, `node tests/e2e.js` (Playwright; `--sem-3d` pula a
+  aba 3D) e `node tests/novidades.e2e.js` (etiquetas e pontos, coluna, Reiniciar).
 
 ### Aba "Croqui 3D" (`editor/js/tresd.js`)
 

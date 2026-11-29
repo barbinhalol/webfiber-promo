@@ -139,11 +139,13 @@
 <text x="550.0" y="683.0" font-size="12" font-weight="500" fill="#6b6b78" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">4,1 m no fundo · 3,0 m na frente</text>
 <text x="370.0" y="927.0" font-size="11" font-weight="700" fill="#1d1d22" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">HALL</text>
 <text x="802.0" y="723.0" font-size="11" font-weight="500" fill="#6b6b78" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">circulação</text>
-<text x="880.0" y="475.0" font-size="19" font-weight="700" fill="#1d1d22" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">SUÍTE</text>
-<text x="880.0" y="501.0" font-size="13" font-weight="500" fill="#6b6b78" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">≈ 2,8 × 3,4 m</text>
+<text x="880.0" y="475.0" font-size="13" font-weight="700" fill="#1d1d22" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">QUARTO VOVÔ</text>
+<text x="880.0" y="490.6" font-size="13" font-weight="700" fill="#1d1d22" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">E VOVÓ</text>
+<text x="880.0" y="525.0" font-size="13" font-weight="500" fill="#6b6b78" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">≈ 2,8 × 3,4 m</text>
 <text x="1105.0" y="557.0" font-size="10" font-weight="700" fill="#1d1d22" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">BANHO SUÍTE</text>
-<text x="1060.0" y="800.0" font-size="19" font-weight="700" fill="#1d1d22" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">QUARTO 2</text>
-<text x="1060.0" y="826.0" font-size="13" font-weight="500" fill="#6b6b78" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">≈ 3,4 × 2,8 m</text>
+<text x="1060.0" y="800.0" font-size="15" font-weight="700" fill="#1d1d22" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">QUARTO</text>
+<text x="1060.0" y="818.0" font-size="15" font-weight="700" fill="#1d1d22" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">LETÍCIA</text>
+<text x="1060.0" y="850.0" font-size="13" font-weight="500" fill="#6b6b78" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">≈ 3,4 × 2,8 m</text>
 <text x="817.0" y="823.0" font-size="10" font-weight="700" fill="#1d1d22" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">BANHO SOCIAL</text>
 <text x="235.0" y="725.0" font-size="15" font-weight="700" fill="#1d1d22" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">COZINHA</text>
 <text x="235.0" y="751.0" font-size="13" font-weight="500" fill="#6b6b78" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">≈ 2,0 × 3,7 m</text>
@@ -183,11 +185,11 @@
 <circle cx="53" cy="1270" r="13" fill="#c0392b"/><text x="53" y="1275" font-size="15" font-weight="700" fill="#fff" text-anchor="middle">2</text>
 <text x="78" y="1275" font-size="15.5" fill="#1d1d22">Sala: pela foto ela é mais larga no fundo, do lado da TV (≈ 4,1 m), e mais estreita perto da varanda (≈ 3,0 m), por causa do quarto de serviço. É isso?</text>
 <circle cx="53" cy="1304" r="13" fill="#c0392b"/><text x="53" y="1309" font-size="15" font-weight="700" fill="#fff" text-anchor="middle">3</text>
-<text x="78" y="1309" font-size="15.5" fill="#1d1d22">Varanda: faixa única, com três faces e a mesma largura, dá para andar da sala até o quarto 2. O ângulo dos cantos eu ajusto quando chegar a foto de fora.</text>
+<text x="78" y="1309" font-size="15.5" fill="#1d1d22">Varanda: faixa única, com três faces e a mesma largura, dá para andar da sala até o Quarto Letícia. O ângulo dos cantos eu ajusto quando chegar a foto de fora.</text>
 <text x="40" y="1369" font-size="19" font-weight="700" fill="#1d1d22">Medidas estimadas pelas lajotas</text>
 <text x="40" y="1401" font-size="15" fill="#1d1d22"><tspan font-weight="700">Sala</tspan><tspan fill="#6b6b78">  ·  foto e vídeo  ·  </tspan><tspan font-weight="600">≈ 7,4 m de comprimento; 4,1 m no fundo e 3,0 m na frente</tspan></text>
-<text x="745" y="1401" font-size="15" fill="#1d1d22"><tspan font-weight="700">Suíte</tspan><tspan fill="#6b6b78">  ·  7 × 8½ lajotas de 40  ·  </tspan><tspan font-weight="600">≈ 2,8 × 3,4 m</tspan></text>
-<text x="40" y="1429" font-size="15" fill="#1d1d22"><tspan font-weight="700">Quarto 2</tspan><tspan fill="#6b6b78">  ·  8½ × 7 de 40  ·  </tspan><tspan font-weight="600">≈ 3,4 × 2,8 m</tspan></text>
+<text x="745" y="1401" font-size="15" fill="#1d1d22"><tspan font-weight="700">Quarto Vovô e Vovó (suíte)</tspan><tspan fill="#6b6b78">  ·  7 × 8½ lajotas de 40  ·  </tspan><tspan font-weight="600">≈ 2,8 × 3,4 m</tspan></text>
+<text x="40" y="1429" font-size="15" fill="#1d1d22"><tspan font-weight="700">Quarto Letícia</tspan><tspan fill="#6b6b78">  ·  8½ × 7 de 40  ·  </tspan><tspan font-weight="600">≈ 3,4 × 2,8 m</tspan></text>
 <text x="745" y="1429" font-size="15" fill="#1d1d22"><tspan font-weight="700">Cozinha</tspan><tspan fill="#6b6b78">  ·  6½ × 12 de 30  ·  </tspan><tspan font-weight="600">≈ 2,0 × 3,7 m</tspan></text>
 <text x="40" y="1457" font-size="15" fill="#1d1d22"><tspan font-weight="700">Área de serviço</tspan><tspan fill="#6b6b78">  ·  4 × 8½ de 30  ·  </tspan><tspan font-weight="600">≈ 1,2 × 2,6 m</tspan></text>
 <text x="745" y="1457" font-size="15" fill="#1d1d22"><tspan font-weight="700">Quarto de serviço</tspan><tspan fill="#6b6b78">  ·  4½ × 6 de 40  ·  </tspan><tspan font-weight="600">≈ 1,8 × 2,5 m</tspan></text>

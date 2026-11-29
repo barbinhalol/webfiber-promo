@@ -17,7 +17,8 @@
   var T_PADRAO = 0.15;      // espessura de parede quando o estado não traz T
   var TOL = 0.0205;         // 0,02 m do contrato + meio milímetro de folga para erro de ponto flutuante
   var RETO = 0.0005;        // diferença máxima para um lado contar como horizontal/vertical
-  var MIN_LADO = 0.30;      // nenhum lado de região pode ficar menor que isto
+  var MIN_LADO = 0.05;      // nenhum lado de região pode ficar menor que isto (5 cm: cabe um dente de pilar)
+  var MIN_COLUNA = 0.05;    // menor largura e menor saliência de uma coluna
   var MAX_COMP = 60;        // medida maior que isto é erro de digitação
   var MIN_CAIXA = 0.10;     // boxe e deck não são esmagados abaixo disto
   var ENCOSTO = 0.06;       // móvel ou escada desenhado a até 6 cm de uma parede conta como encostado nela
@@ -598,7 +599,7 @@
 
   var TEXTOS = {
     'inclinado': 'Esta parede é inclinada: não dá para esticar por ela. A medida pode ficar só anotada.',
-    'muito-curto': 'Com essa mudança, algum lado ficaria com menos de 30 cm.',
+    'muito-curto': 'Com essa mudança, algum lado ficaria com menos de 5 cm.',
     'invalido': 'Não deu para aplicar: a planta ficaria com um formato impossível. Confira o valor.',
     'nao-encontrado': 'Não encontrei esse cômodo ou esse lado na planta.'
   };
@@ -606,7 +607,14 @@
     'sobreposto': 'Assim dois cômodos ficariam um por cima do outro. Tente um valor menor ou "A planta toda acompanha".',
     'virou': 'Essa mudança é maior do que o espaço que existe ali: uma parede passaria para o outro lado.',
     'cruzou': 'Essa mudança é maior do que o espaço que existe ali: as paredes se cruzariam.',
-    'numero': 'Essa medida não parece certa. Escreva em metros, por exemplo 3,42.'
+    'numero': 'Essa medida não parece certa. Escreva em metros, por exemplo 3,42.',
+    'coluna-inclinada': 'Esta parede é inclinada: por enquanto a coluna só entra em parede reta.',
+    'coluna-numero': 'Preencha a largura e a saliência da coluna, por exemplo 30 e 20 (centímetros).',
+    'coluna-pequena': 'A coluna precisa ter pelo menos 5 cm de largura e 5 cm de saliência.',
+    'coluna-nao-cabe': 'A coluna não cabe nessa parede: a largura mais a distância do canto passam do comprimento dela.',
+    'coluna-inteira': 'Assim a coluna tomaria a parede inteira. Nesse caso, mova a parede em vez de criar coluna.',
+    'coluna-funda': 'A saliência é maior do que o espaço que existe ali. Confira o valor.',
+    'coluna-abertura': 'Tem uma porta ou janela nesse trecho da parede. Escolha outro ponto.'
   };
   function motivoTexto(codigo) { return TEXTOS[codigo] || 'Não foi possível aplicar a mudança.'; }
   // motivo = código curto (um dos quatro de TEXTOS); texto = frase pronta para a tela; detalhe = o que exatamente barrou
@@ -782,6 +790,106 @@
     return { ok: true, delta: d, desconfirmadas: conferirMedidas(estado, foto, null) };
   }
 
+
+  // ---------------------------------------------------------------- colunas
+
+  // Uma coluna (pilar) é um dente retangular que entra no cômodo a partir de um lado reto. Depois de criada, as faces
+  // dela são lados comuns do cômodo: cada uma tem a sua medida e pode ser corrigida como qualquer parede.
+  // op = { larg, prof, dist, de } (número = metros; texto sem unidade = centímetros): larg = tamanho ao longo da parede; prof = quanto sai da parede;
+  // dist = distância do canto `de` ('a' = começo do lado, 'b' = fim; padrão 'a') até a coluna; 0 = encostada no canto.
+  // Não altera nada se não der: devolve { ok: false, motivo, texto }. Se der: { ok: true, face, lados: [índices novos] }.
+  // Nos campos da coluna, número sem unidade vale em centímetros ("30" = 30 cm); com unidade vale o que estiver escrito.
+  function numColuna(v, aceitaZero) {
+    if (typeof v === 'number') return isFinite(v) && (v > 0 || (aceitaZero && v === 0)) ? r3(v) : null;
+    if (typeof v !== 'string') return aceitaZero && v == null ? 0 : null;
+    var t = v.trim().toLowerCase();
+    if (aceitaZero && (t === '' || /^0+(?:[.,]0*)?(?: ?(?:mm|cm|m))?$/.test(t))) return 0;
+    if (/^(\d+(?:[.,]\d+)?|[.,]\d+)$/.test(t)) { var n = parseFloat(t.replace(',', '.')); return n > 0 ? r3(n / 100) : null; }
+    return ler(t);
+  }
+  function colineares(a, b, c) { return Math.abs(orient(a, b, c)) < 1e-6; }
+  function inserirColuna(estado, andarId, regiaoId, i, op) {
+    op = op || {};
+    var a = andar(estado, andarId), reg = a && regiao(a, regiaoId), L = reg ? lados(reg)[i] : null;
+    if (!L) return falha('nao-encontrado');
+    if (!L.eixo) return falha('inclinado', 'coluna-inclinada');
+    var larg = numColuna(op.larg, false), prof = numColuna(op.prof, false), dist = numColuna(op.dist, true);
+    if (larg == null || prof == null || dist == null || larg > MAX_COMP || prof > MAX_COMP) return falha('invalido', 'coluna-numero');
+    if (larg < MIN_COLUNA - 1e-9 || prof < MIN_COLUNA - 1e-9) return falha('invalido', 'coluna-pequena');
+    var pts = reg.pts, n = pts.length, comp = L.comp;
+    var dA = op.de === 'b' ? comp - dist - larg : dist;
+    if (dA < -0.0015 || comp - dA - larg < -0.0015) return falha('invalido', 'coluna-nao-cabe');
+    if (dA < MIN_COLUNA) dA = 0;                                   // sobra menor que 5 cm: encosta no canto
+    if (comp - dA - larg < MIN_COLUNA) dA = Math.max(0, comp - larg);
+    var noA = dA < 1e-6, noB = comp - dA - larg < 1e-6;
+    if (noA && noB) return falha('invalido', 'coluna-inteira');
+    var A = pts[i], B = pts[(i + 1) % n], Z = pts[(i - 1 + n) % n], X = pts[(i + 2) % n];
+    var tx = (B[0] - A[0]) / comp, ty = (B[1] - A[1]) / comp, nf = normalFora(reg, i), nx = -nf[0], ny = -nf[1];
+    var Q1 = [A[0] + tx * dA, A[1] + ty * dA], Q2 = [Q1[0] + tx * larg, Q1[1] + ty * larg];
+    var P1 = [Q1[0] + nx * prof, Q1[1] + ny * prof], P2 = [Q2[0] + nx * prof, Q2[1] + ny * prof];
+    // portas e janelas não podem ficar atrás da coluna: nem as desta parede, nem as da parede ao lado quando a coluna
+    // encosta no canto. s = posição ao longo desta parede a partir de A; d = distância para dentro do cômodo.
+    var T = tDe(estado), barra = false;
+    function cobre(u0, u1, v0, v1) { return Math.max(u0, u1) > v0 + 0.01 && Math.min(u0, u1) < v1 - 0.01; }
+    (a.aberturas || []).forEach(function (ab) {
+      var p = ab && ab.pts; if (!ehPts(p) || p.length < 2) return;
+      var s0 = (p[0][0] - A[0]) * tx + (p[0][1] - A[1]) * ty, s1 = (p[1][0] - A[0]) * tx + (p[1][1] - A[1]) * ty;
+      var d0 = (p[0][0] - A[0]) * nx + (p[0][1] - A[1]) * ny, d1 = (p[1][0] - A[0]) * nx + (p[1][1] - A[1]) * ny;
+      if (Math.abs(d0 - d1) < 0.02) {                                                   // paralela a esta parede
+        if (d0 <= 0.02 && d0 >= -T - 0.02 && cobre(s0, s1, dA, dA + larg)) barra = true;
+      } else if (Math.abs(s0 - s1) < 0.02) {                                            // na parede ao lado
+        if (noA && s0 <= 0.02 && s0 >= -T - 0.02 && cobre(d0, d1, 0, prof)) barra = true;
+        if (noB && s0 >= comp - 0.02 && s0 <= comp + T + 0.02 && cobre(d0, d1, 0, prof)) barra = true;
+      }
+    });
+    if (barra) return falha('invalido', 'coluna-abertura');
+    // lista nova: cada ponto guarda o índice antigo do lado que começa nele (para as medidas acompanharem)
+    var lista = [], k;
+    for (k = 0; k < n; k++) {
+      if (k === i) {
+        var tiraA = noA && colineares(Z, A, P1), tiraB = noB && colineares(P2, B, X);
+        if (noA && tiraA && (Z[0] - A[0]) * nx + (Z[1] - A[1]) * ny > 0 && Math.hypot(Z[0] - A[0], Z[1] - A[1]) < prof + MIN_COLUNA - 1e-9) return falha('invalido', 'coluna-funda');
+        if (noB && tiraB && (X[0] - B[0]) * nx + (X[1] - B[1]) * ny > 0 && Math.hypot(X[0] - B[0], X[1] - B[1]) < prof + MIN_COLUNA - 1e-9) return falha('invalido', 'coluna-funda');
+        if (!tiraA) lista.push({ p: A, lado: null });
+        if (!noA) lista.push({ p: Q1, lado: null });
+        lista.push({ p: P1, lado: null, face: true });
+        lista.push({ p: P2, lado: tiraB ? (i + 1) % n : null });
+        if (!noB) lista.push({ p: Q2, lado: null });
+        if (tiraB) k++;                                             // o canto B some: o lado que começava nele agora começa em P2
+        continue;
+      }
+      lista.push({ p: pts[k], lado: k });
+    }
+    if (noB && lista.length && (i + 1) % n === 0 && lista[0].p === B && colineares(P2, B, X)) lista.shift();     // B era o ponto 0
+    var novos = lista.map(function (x) { return [r3(x.p[0]), r3(x.p[1])]; });
+    var antes = areaAssinada(pts), depois = areaAssinada(novos);
+    if (!ehSimples(novos) || (antes > 0) !== (depois > 0) || Math.abs(Math.abs(antes) - Math.abs(depois) - larg * prof) > 0.002 + 0.002 * (larg + prof)) return falha('invalido', 'coluna-funda');
+    for (k = 0; k < novos.length; k++) {
+      var q = novos[(k + 1) % novos.length];
+      if (Math.hypot(q[0] - novos[k][0], q[1] - novos[k][1]) < MIN_LADO - 1e-9) return falha('invalido', 'coluna-nao-cabe');
+    }
+    // medidas: as dos lados que mudaram de índice acompanham; a da parede cortada deixa de existir
+    var med = estado.medidas || {}, mapa = {}, face = 0, ch, c, guardadas = [];
+    lista.forEach(function (x, pos) { if (x.lado != null) mapa[x.lado] = pos; if (x.face) face = pos; });
+    for (ch in med) {
+      c = lerChave(ch);
+      if (!c || c.andarId !== andarId || c.regiaoId !== regiaoId) continue;
+      if (mapa[c.i] != null) guardadas.push([mapa[c.i], med[ch]]);
+      delete med[ch];
+    }
+    guardadas.forEach(function (g) { med[chave(andarId, regiaoId, g[0])] = g[1]; });
+    pts.length = 0; novos.forEach(function (p) { pts.push(p); });
+    var ls = lados(reg);
+    guardadas.forEach(function (g) {
+      var m = g[1], l2 = ls[g[0]];
+      if (m && m.confirmada && l2 && l2.eixo && Math.abs(l2.comp - m.valor) > FOLGA_MEDIDA + 1e-9) { m.confirmada = false; m.desatualizada = true; }
+    });
+    estado.medidas = med;
+    var indices = [];
+    lista.forEach(function (x, pos) { if (x.lado == null) indices.push(pos); });
+    return { ok: true, face: face, lados: indices, delta: 0, desconfirmadas: [] };
+  }
+
   // ---------------------------------------------------------------- medidas anotadas
 
   function definirMedida(estado, ch, m) {
@@ -926,7 +1034,7 @@
       var ok = true, salvas = regioes(x), daBase = regioes(b[k]);
       if (salvas.length !== daBase.length) return false;
       salvas.forEach(function (reg, j) {
-        if (!reg || !ehPts(reg.pts) || reg.id !== daBase[j].id || reg.pts.length !== (daBase[j].pts || []).length) ok = false;
+        if (!reg || !ehPts(reg.pts) || reg.id !== daBase[j].id || reg.pts.length < 3) ok = false;       // o número de pontos pode mudar (colunas)
       });
       if (!ok) return false;
     }
@@ -937,6 +1045,12 @@
     if (geometriaServe(base || {}, geometria)) {
       e.andares = arredondarAndares(clonar(geometria.andares));
       if (ehPonto(geometria.ancora)) e.ancora = [r3(geometria.ancora[0]), r3(geometria.ancora[1])];
+      // os nomes vêm sempre da base (a pessoa não os edita na página): renomear um cômodo vale para quem já tinha salvo
+      (base.andares || []).forEach(function (b, k) {
+        var x = e.andares[k], daBase = regioes(b), salvas = regioes(x);
+        if (typeof b.nome === 'string') x.nome = b.nome;
+        salvas.forEach(function (reg, j) { if (daBase[j] && typeof daBase[j].nome === 'string') reg.nome = daBase[j].nome; });
+      });
     }
     var an = anotacoes && typeof anotacoes === 'object' ? anotacoes : {};
     var med = an.medidas && typeof an.medidas === 'object' ? an.medidas : {};
@@ -1002,7 +1116,7 @@
     novoEstado: novoEstado, clonar: clonar, andar: andar, regiao: regiao, regioes: regioes,
     lados: lados, area: area, centro: centro, contem: contem, caixa: caixa, cadaPonto: cadaPonto,
     chave: chave, lerChave: lerChave, normalFora: normalFora,
-    esticar: esticar, moverParede: moverParede, pontaAuto: pontaAuto, alternativas: alternativas, motivoTexto: motivoTexto,
+    esticar: esticar, moverParede: moverParede, inserirColuna: inserirColuna, MIN_COLUNA: MIN_COLUNA, pontaAuto: pontaAuto, alternativas: alternativas, motivoTexto: motivoTexto,
     definirMedida: definirMedida, medida: medida,
     obsAdicionar: obsAdicionar, obsEditar: obsEditar, obsRemover: obsRemover, obsListar: obsListar, obsContar: obsContar,
     Historico: Historico, serializar: serializar, restaurar: restaurar,
