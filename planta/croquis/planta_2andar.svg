@@ -47,18 +47,21 @@
 <rect x="470.0" y="492.5" width="60.0" height="20.0" fill="#ffffff"/>
 <line x1="470.0" y1="502.5" x2="530.0" y2="502.5" stroke="#3a8fc9" stroke-width="5"/>
 <rect x="545.0" y="845.0" width="180.0" height="108.0" rx="0" fill="#f1efe9" stroke="#8b8b95" stroke-width="1.5"/>
-<line x1="575.0" y1="953.0" x2="575.0" y2="845.0" stroke="#8b8b95" stroke-width="1.3" stroke-opacity="1.0"/>
-<line x1="605.0" y1="953.0" x2="605.0" y2="845.0" stroke="#8b8b95" stroke-width="1.3" stroke-opacity="1.0"/>
+<line x1="567.5" y1="953.0" x2="567.5" y2="845.0" stroke="#8b8b95" stroke-width="1.3" stroke-opacity="1.0"/>
+<line x1="590.0" y1="953.0" x2="590.0" y2="845.0" stroke="#8b8b95" stroke-width="1.3" stroke-opacity="1.0"/>
+<line x1="612.5" y1="953.0" x2="612.5" y2="845.0" stroke="#8b8b95" stroke-width="1.3" stroke-opacity="1.0"/>
 <line x1="635.0" y1="953.0" x2="635.0" y2="845.0" stroke="#8b8b95" stroke-width="1.3" stroke-opacity="1.0"/>
-<line x1="665.0" y1="953.0" x2="665.0" y2="845.0" stroke="#8b8b95" stroke-width="1.3" stroke-opacity="1.0"/>
-<line x1="695.0" y1="953.0" x2="695.0" y2="845.0" stroke="#8b8b95" stroke-width="1.3" stroke-opacity="1.0"/>
+<line x1="657.5" y1="953.0" x2="657.5" y2="845.0" stroke="#8b8b95" stroke-width="1.3" stroke-opacity="1.0"/>
+<line x1="680.0" y1="953.0" x2="680.0" y2="845.0" stroke="#8b8b95" stroke-width="1.3" stroke-opacity="1.0"/>
+<line x1="702.5" y1="953.0" x2="702.5" y2="845.0" stroke="#8b8b95" stroke-width="1.3" stroke-opacity="1.0"/>
 <rect x="725.0" y="845.0" width="87.99999999999999" height="108.0" rx="0" fill="#f1efe9" stroke="#8b8b95" stroke-width="1.5"/>
-<line x1="725.0" y1="845.0" x2="813.0" y2="900.0" stroke="#8b8b95" stroke-width="1.3" stroke-opacity="1.0"/>
-<line x1="725.0" y1="845.0" x2="770.0" y2="953.0" stroke="#8b8b95" stroke-width="1.3" stroke-opacity="1.0"/>
-<rect x="725.0" y="800.0" width="87.99999999999999" height="45.00000000000001" rx="0" fill="#e9e7e0" stroke="#8b8b95" stroke-width="1.5"/>
-<line x1="725.0" y1="822.0" x2="813.0" y2="822.0" stroke="#8b8b95" stroke-width="1.3" stroke-opacity="1.0"/>
-<polyline points="545.0,845.0 725.0,845.0 725.0,800.0 813.0,800.0" fill="none" stroke="#5d6d7e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M 560.0 899.0 L 770.0 899.0 L 770.0 810.0" fill="none" stroke="#1d1d22" stroke-width="2" marker-end="url(#seta)"/>
+<line x1="725.0" y1="845.0" x2="813.0" y2="881.4" stroke="#8b8b95" stroke-width="1.3" stroke-opacity="1.0"/>
+<line x1="725.0" y1="845.0" x2="813.0" y2="933.0" stroke="#8b8b95" stroke-width="1.3" stroke-opacity="1.0"/>
+<line x1="725.0" y1="845.0" x2="769.7" y2="953.0" stroke="#8b8b95" stroke-width="1.3" stroke-opacity="1.0"/>
+<rect x="725.0" y="791.0" width="87.99999999999999" height="53.99999999999999" rx="0" fill="#e9e7e0" stroke="#8b8b95" stroke-width="1.5"/>
+<line x1="725.0" y1="818.0" x2="813.0" y2="818.0" stroke="#8b8b95" stroke-width="1.3" stroke-opacity="1.0"/>
+<polyline points="545.0,845.0 725.0,845.0 725.0,791.0 813.0,791.0" fill="none" stroke="#5d6d7e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 560.0 899.0 L 770.0 899.0 L 770.0 800.0" fill="none" stroke="#1d1d22" stroke-width="2" marker-end="url(#seta)"/>
 <text x="610.0" y="818.0" font-size="11" font-weight="700" fill="#1d1d22" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">ESCADA · desce para o 1º andar</text>
 <text x="630.0" y="880.0" font-size="10" font-weight="500" fill="#6b6b78" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">guarda-corpo</text>
 <rect x="455.0" y="525.0" width="6.999999999999995" height="254.99999999999997" rx="0" fill="#b08a5a" stroke="#8a6a48" stroke-width="1.5"/>

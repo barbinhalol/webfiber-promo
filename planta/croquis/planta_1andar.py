@@ -163,22 +163,21 @@ txt(5.2, 6.55, 'ar-cond.', 11, MUTED, 400, 'middle', 45)
 # quarto 2: parede com papel de parede
 linha([(4.7, 3.6), (7.9, 3.6)], '#8e44ad', 3, '2 5'); txt(6.3, 3.36, 'papel de parede', 11, '#8e44ad')
 
-# escada em L (foto da sala + vídeo): 1º lance encostado na parede dos quartos, vira no canto e sobe para o oeste
-# encostada na parede do fundo, por cima do lavabo e do hall de entrada
+# escada em L (fotos da sala e do canto em leque): só dois degraus retos encostados na parede dos quartos, quatro degraus
+# em leque no canto e oito degraus para o oeste, encostados na parede do fundo, por cima do lavabo (até x = 0,30)
 ST = '#8b8b95'
 def seg(x0, y0, x1, y1, dash=None, op=1.0, w=1.3):
     A('<line x1="%s" y1="%s" x2="%s" y2="%s" stroke="%s" stroke-width="%s" stroke-opacity="%s"%s/>' % (X(x0), Y(y0), X(x1), Y(y1), ST, w, op, ' stroke-dasharray="%s"' % dash if dash else ''))
-box(2.1, 0.85, 2.98, 2.45, '#f1efe9', ST, None, 0)                 # 1º lance
-for k in range(1, 5): seg(2.1, 2.45 - k * 0.32, 2.98, 2.45 - k * 0.32)
+box(2.1, 0.85, 2.98, 1.39, '#f1efe9', ST, None, 0)                 # 1º lance: dois degraus
+seg(2.1, 1.12, 2.98, 1.12)
 box(2.1, -0.23, 2.98, 0.85, '#f1efe9', ST, None, 0)                # canto em leque
-seg(2.1, 0.85, 2.98, 0.3); seg(2.1, 0.85, 2.55, -0.23)
+seg(2.1, 0.85, 2.98, 0.486); seg(2.1, 0.85, 2.98, -0.03); seg(2.1, 0.85, 2.547, -0.23)
 box(1.45, -0.23, 2.1, 0.85, '#f1efe9', ST, None, 0)                # começo do 2º lance
-seg(1.775, -0.23, 1.775, 0.85)
-for k in range(1, 9): seg(1.45 - k * 0.29, -0.23, 1.45 - k * 0.29, 0.83, '4 5', 0.6, 1.1)   # degraus por cima do lavabo e do hall
-seg(-0.1, 0.85, -1.08, 0.85, '6 5', 0.8, 1.4)                                               # borda da escada sobre o hall
-A('<path d="M %s %s L %s %s L %s %s" fill="none" stroke="%s" stroke-width="2" marker-end="url(#seta)"/>' % (X(2.55), Y(2.36), X(2.55), Y(0.31), X(1.55), Y(0.31), INK))
+for k in range(1, 3): seg(2.1 - k * 0.225, -0.23, 2.1 - k * 0.225, 0.85)
+for k in range(3, 9): seg(2.1 - k * 0.225, -0.23, 2.1 - k * 0.225, 0.83, '4 5', 0.6, 1.1)   # degraus por cima do lavabo (acima do corte)
+A('<path d="M %s %s L %s %s L %s %s" fill="none" stroke="%s" stroke-width="2" marker-end="url(#seta)"/>' % (X(2.55), Y(1.32), X(2.55), Y(0.31), X(1.55), Y(0.31), INK))
 txt(0.85, 1.5, 'ESCADA', 12, INK, 700)
-txt(0.85, 1.3, 'sobe em L, por cima do lavabo e do hall', 11, MUTED, 500)
+txt(0.85, 1.3, 'sobe em L, por cima do lavabo', 11, MUTED, 500)
 
 # nomes e medidas
 def nome(x, y, a, b, size=17):
