@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Teste do Croqui 3D (agente E)</title>
+<style>
+  html, body { height: 100%; margin: 0; background: #e3e8ed; font-family: system-ui, sans-serif; }
+  #vista3d { position: relative; display: block; overflow: hidden; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<div id="vista3d"></div>
+<button id="bt-fora" type="button" style="position:fixed;left:50%;top:4px;z-index:5;opacity:.01;width:60px;height:30px" onclick="window.cliquesFora=(window.cliquesFora||0)+1">fora</button>
+<script>
+  /* ?real=1 usa js/dados.js e js/modelo.js de verdade; sem isso, a cópia em tests/mocks-e/dados-mock.js. ?sem3=1 simula a falta do three.js. */
+  var q = new URLSearchParams(location.search);
+  function carrega(src) { document.write('<scr' + 'ipt src="' + src + '"></scr' + 'ipt>'); }
+  carrega(q.get('real') ? '../../js/dados.js' : 'dados-mock.js');
+  if (q.get('real')) carrega('../../js/modelo.js');
+  if (!q.get('sem3')) carrega(q.get('cdn') ? 'https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js' : 'vendor/three.min.js');
+  carrega('../../js/tresd.js');
+</script>
+<script>
+  window.eventos = [];
+  var P = window.Planta, base = P.BASE;
+  window.estado = P.modelo && P.modelo.novoEstado ? P.modelo.novoEstado(base) : { versaoBase: base.versao, andares: JSON.parse(JSON.stringify(base.andares)), medidas: {}, obs: {} };
+  P.tresd.aoEvento(function (e) { window.eventos.push(e); });
+  if (!q.get('fechado')) P.tresd.abrir(document.getElementById('vista3d'), window.estado, { andarId: q.get('andar') || 'a1' });
+</script>
+</body>
+</html>
