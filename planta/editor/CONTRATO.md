@@ -236,4 +236,8 @@ Mudanças feitas depois da primeira publicação. Onde este adendo contradiz o t
   quando existe). O `Planta.tresd` recebe `estado.deco` em `abrir`/`atualizar` e avisa mudanças com o evento
   `{ tipo: 'deco', deco }`; o app guarda e salva sem chamar `atualizar` de volta. O Desfazer do croqui não mexe na decoração,
   e o Reiniciar também não.
-
+- **Medida anotada**: uma medida pode trazer `so: true` (só anotada: é o número da pessoa para aquela parede; o desenho
+  não muda nem precisa bater com ela, e nenhuma edição a desmente) e `nota` (texto de até `Planta.modelo.MAX_NOTA`
+  caracteres). É o que a interface grava por padrão; `esticar` continua existindo para quem marca "Mudar também o
+  desenho". `Planta.modelo.reiniciar(estado, base)` volta a geometria à base e mantém as medidas digitadas como anotação
+  (menos as de cômodo que tinha coluna). O desenho não escreve mais a área dos cômodos.

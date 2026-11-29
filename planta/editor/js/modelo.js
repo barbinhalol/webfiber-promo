@@ -635,7 +635,7 @@
   function fotoMedidas(estado) {
     var foto = {}, med = (estado && estado.medidas) || {};
     for (var ch in med) {
-      if (!med[ch] || med[ch].confirmada !== true) continue;
+      if (!med[ch] || med[ch].confirmada !== true || med[ch].so) continue;       // medida só anotada não promete bater com o desenho
       var c = lerChave(ch), a = c && andar(estado, c.andarId), reg = a && regiao(a, c.regiaoId), L = reg && lados(reg)[c.i];
       if (L && L.eixo) foto[ch] = L.comp;
     }
@@ -889,7 +889,7 @@
     var ls = lados(reg);
     guardadas.forEach(function (g) {
       var m = g[1], l2 = ls[g[0]];
-      if (m && m.confirmada && l2 && l2.eixo && Math.abs(l2.comp - m.valor) > FOLGA_MEDIDA + 1e-9) { m.confirmada = false; m.desatualizada = true; }
+      if (m && m.confirmada && !m.so && l2 && l2.eixo && Math.abs(l2.comp - m.valor) > FOLGA_MEDIDA + 1e-9) { m.confirmada = false; m.desatualizada = true; }
     });
     estado.medidas = med;
     var indices = [];
@@ -899,11 +899,33 @@
 
   // ---------------------------------------------------------------- medidas anotadas
 
+  // Medida de um lado: { valor, confirmada } e, opcionais, `so` (só anotada: o desenho não muda nem precisa bater com ela)
+  // e `nota` (texto curto da pessoa sobre aquela parede, por exemplo "com a porta aberta perde 80 cm").
+  var MAX_NOTA = 80;
+  function lerNota(t) { return typeof t === 'string' ? t.replace(/\s+/g, ' ').trim().slice(0, MAX_NOTA) : ''; }
   function definirMedida(estado, ch, m) {
     estado.medidas = estado.medidas || {};
     if (!m || typeof m.valor !== 'number' || !isFinite(m.valor)) { delete estado.medidas[ch]; return null; }
     estado.medidas[ch] = { valor: r3(m.valor), confirmada: !!m.confirmada };
+    if (m.so) estado.medidas[ch].so = true;                  // só anotada: é a medida da pessoa, o desenho não precisa bater com ela
+    var nota = lerNota(m.nota);
+    if (nota) estado.medidas[ch].nota = nota;
     return estado.medidas[ch];
+  }
+  // Volta paredes e colunas ao desenho da base. As medidas que a pessoa digitou continuam, agora só como anotação (o desenho
+  // deixa de ter o tamanho delas); só se perdem as de cômodo que tinha coluna, porque nele os lados mudam de número.
+  function reiniciar(estado, base) {
+    var novo = novoEstado(base), med = estado.medidas || {}, fica = {}, perdidas = 0, ch;
+    for (ch in med) {
+      var m = med[ch], c = lerChave(ch);
+      if (!m || typeof m.valor !== 'number' || !isFinite(m.valor) || !c) continue;
+      var a0 = andar(estado, c.andarId), a1 = andar(novo, c.andarId), r0 = a0 && regiao(a0, c.regiaoId), r1 = a1 && regiao(a1, c.regiaoId);
+      if (!r0 || !r1 || r0.pts.length !== r1.pts.length || c.i >= r1.pts.length) { perdidas++; continue; }
+      fica[ch] = { valor: m.valor, confirmada: true, so: true };
+      if (lerNota(m.nota)) fica[ch].nota = lerNota(m.nota);
+    }
+    estado.andares = novo.andares; estado.ancora = novo.ancora; estado.versaoBase = novo.versaoBase; estado.medidas = fica;
+    return { ok: true, medidas: Object.keys(fica).length, perdidas: perdidas };
   }
   // O que mostrar para um lado: a medida confirmada (se houver) ou o comprimento do desenho.
   function medida(estado, andarId, regiaoId, i) {
@@ -911,7 +933,7 @@
     if (!L) return null;
     var m = (estado.medidas || {})[chave(andarId, regiaoId, i)];
     var conf = !!(m && m.confirmada), valor = conf ? m.valor : L.comp;
-    return { comp: L.comp, valor: valor, confirmada: conf, eixo: L.eixo, texto: (conf ? '' : '≈ ') + formatar(valor) };
+    return { comp: L.comp, valor: valor, confirmada: conf, so: !!(m && m.so), nota: (m && m.nota) || '', eixo: L.eixo, texto: (conf ? '' : '≈ ') + formatar(valor) };
   }
 
   // ---------------------------------------------------------------- observações
@@ -1071,6 +1093,8 @@
       if (!m || typeof m.valor !== 'number' || !isFinite(m.valor)) continue;
       e.medidas[k] = { valor: m.valor, confirmada: !!m.confirmada };
       if (m.desatualizada) e.medidas[k].desatualizada = true;
+      if (m.so) e.medidas[k].so = true;
+      if (lerNota(m.nota)) e.medidas[k].nota = lerNota(m.nota);
     }
     var obs = an.obs && typeof an.obs === 'object' ? an.obs : {};
     for (k in obs) {                                  // observações nunca se perdem, mesmo de cômodo que não existe mais
@@ -1085,7 +1109,7 @@
     e.deco = lerDeco(an.deco);
     // medida confirmada só continua confirmada se o desenho bate com ela (lados retos; os inclinados são só anotação)
     for (k in e.medidas) {
-      if (!e.medidas[k].confirmada) continue;
+      if (!e.medidas[k].confirmada || e.medidas[k].so) continue;
       var c = lerChave(k), a = c && andar(e, c.andarId), reg = a && regiao(a, c.regiaoId), L = reg && lados(reg)[c.i];
       if (L && L.eixo && Math.abs(L.comp - e.medidas[k].valor) > FOLGA_MEDIDA + 1e-9) { e.medidas[k].confirmada = false; e.medidas[k].desatualizada = true; }
     }
@@ -1130,7 +1154,7 @@
     lados: lados, area: area, centro: centro, contem: contem, caixa: caixa, cadaPonto: cadaPonto,
     chave: chave, lerChave: lerChave, normalFora: normalFora,
     esticar: esticar, moverParede: moverParede, inserirColuna: inserirColuna, MIN_COLUNA: MIN_COLUNA, pontaAuto: pontaAuto, alternativas: alternativas, motivoTexto: motivoTexto,
-    definirMedida: definirMedida, medida: medida,
+    definirMedida: definirMedida, medida: medida, MAX_NOTA: MAX_NOTA, reiniciar: reiniciar,
     obsAdicionar: obsAdicionar, obsEditar: obsEditar, obsRemover: obsRemover, obsListar: obsListar, obsContar: obsContar,
     Historico: Historico, serializar: serializar, restaurar: restaurar, lerDeco: lerDeco, MAX_DECO: MAX_DECO,
     formatar: formatar, formatarArea: formatarArea, ler: ler

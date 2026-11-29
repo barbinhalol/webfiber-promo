@@ -235,11 +235,12 @@ window.Planta = window.Planta || {};
     var m = (estado.medidas || {})[M.chave(aId, reg.id, l.i)];
     var conf = !!(m && m.confirmada && typeof m.valor === 'number');
     var valor = conf ? m.valor : l.comp, sub, alerta = false;
-    if (conf) sub = l.eixo ? 'confirmada' : 'medida anotada';
+    if (conf) sub = 'sua medida';
     else if (m && m.desatualizada && typeof m.valor === 'number') { sub = 'você tinha medido ' + fmt(m.valor); alerta = true; }
-    else sub = l.eixo ? 'estimada' : 'estimada · dá para anotar a medida';
-    if (conf && Math.abs(m.valor - l.comp) > 0.005) sub += ' · no desenho ' + fmt(l.comp);
-    return { conf: conf, valor: valor, anotada: m && typeof m.valor === 'number' ? m.valor : null, desatualizada: !!(m && m.desatualizada && !conf), texto: (conf ? '' : '≈ ') + fmt(valor), sub: sub, alerta: alerta };
+    else sub = 'estimada pelo desenho';
+    if (conf && Math.abs(m.valor - l.comp) > 0.005) sub += ' · no desenho ≈ ' + fmt(l.comp);
+    return { conf: conf, valor: valor, anotada: m && typeof m.valor === 'number' ? m.valor : null, desatualizada: !!(m && m.desatualizada && !conf), texto: (conf ? '' : '≈ ') + fmt(valor), sub: sub, alerta: alerta,
+      so: !!(conf && m.so), nota: (m && typeof m.nota === 'string') ? m.nota : '' };
   }
 
   /* ---------------------------------------------------------------- avisos, dica, estado do salvamento */
@@ -257,12 +258,12 @@ window.Planta = window.Planta || {};
   function textosDeToque() {              // o HTML traz o texto de mouse no painel largo e o de dedo na dica
     if (!dedo()) return;
     $('vazio-titulo').textContent = 'Toque num cômodo da planta';
-    $('vazio-1').textContent = 'Um toque mostra as medidas de cada parede. Toque numa medida para digitar o valor real.';
+    $('vazio-1').textContent = 'Um toque mostra as medidas de cada parede. Toque numa medida para anotar a sua; o desenho não muda.';
     $('vazio-2').textContent = 'Segurar o dedo abre as observações daquele espaço.';
   }
 
   function mostrarDica() {
-    if (!dedo()) $('dica-texto').textContent = 'Clique numa medida para digitar o valor real. Parede pequena aparece como uma bolinha: clique nela ou aproxime a planta. Dois cliques num cômodo abrem as observações.';
+    if (!dedo()) $('dica-texto').textContent = 'Clique numa medida para anotar a sua. O desenho não muda. Parede pequena aparece como uma bolinha: clique nela ou aproxime a planta.';
     $('dica').hidden = false;
     ajustarMargem();
   }
@@ -431,7 +432,7 @@ window.Planta = window.Planta || {};
     else if (folha === 'parede') { if (sel) abrirFolha('comodo'); else fecharFolha(); }
     if (m === 'medidas' && !dicaMedidas && !folha) {
       dicaMedidas = true;
-      aviso(dedo() ? 'Toque numa medida para digitar o valor real. Bolinha = parede pequena: toque nela ou aproxime a planta.' : 'Clique numa medida para digitar o valor real. Bolinha = parede pequena: clique nela ou aproxime a planta.', 'info', 5200);
+      aviso(dedo() ? 'Toque numa medida para anotar a sua. O desenho não muda. Bolinha = parede pequena.' : 'Clique numa medida para anotar a sua. O desenho não muda. Bolinha = parede pequena.', 'info', 5200);
     }
   }
 
@@ -558,7 +559,6 @@ window.Planta = window.Planta || {};
     var a = andarAtual();
     $('comodo-andar').textContent = (a && a.nome) || '';
     $('comodo-nome').textContent = nomeBonito(reg.nome);
-    porValor($('comodo-area'), fmtArea(M.area(reg)));
     $('comodo-obs-texto').textContent = 'Observações (' + M.obsContar(estado, andarId, reg.id) + ')';
     var ul = $('comodo-lados'), nomes = nomesDosLados(reg);
     ul.textContent = '';
@@ -566,12 +566,14 @@ window.Planta = window.Planta || {};
       var info = infoMedida(andarId, reg, l);
       var b = cria('button', { type: 'button', id: 'lado-' + l.i, classe: 'lado' + (info.conf ? ' lado--ok' : '') + (sel.i === l.i ? ' ativa' : ''), dados: { i: l.i } });
       b.appendChild(mini(reg, l.i, 40));
-      b.appendChild(cria('span', { classe: 'lado-nome' }, [nomes[l.i], cria('span', { classe: 'lado-sub' + (info.alerta ? ' lado-sub--alerta' : ''), texto: info.sub })]));
+      var linhas = [nomes[l.i], cria('span', { classe: 'lado-sub' + (info.alerta ? ' lado-sub--alerta' : ''), texto: info.sub })];
+      if (info.nota) linhas.push(cria('span', { classe: 'lado-nota', texto: info.nota }));
+      b.appendChild(cria('span', { classe: 'lado-nome' }, linhas));
       var val = cria('span', { classe: 'lado-valor' }, [valorEl(info.texto)]);
       if (info.conf) val.appendChild(icone(I_CERTO, 'selo-ok'));
       b.appendChild(val);
       b.appendChild(icone(I_SETA));
-      b.setAttribute('aria-label', nomes[l.i] + ': ' + info.texto + ', ' + info.sub + '. Corrigir medida.');
+      b.setAttribute('aria-label', nomes[l.i] + ': ' + info.texto + ', ' + info.sub + (info.nota ? '. Anotação: ' + info.nota : '') + '. Anotar medida.');
       ul.appendChild(cria('li', null, [b]));
     });
   }
@@ -955,12 +957,12 @@ window.Planta = window.Planta || {};
     var val = lerMedida(bruto, l.comp);
     if (!bruto.trim()) t = l.comp < 1 ? 'Pode digitar em centímetros (15) ou em metros (0,15).' : 'Em metros. Pode digitar 3,42 ou 342 (centímetros).';
     else if (val == null) t = 'Digite só o número, como 3,42 ou 342.';
+    else if (!(l.eixo && $('medida-ajustar').checked)) t = 'Fica anotado ' + fmt(val) + '. O desenho não muda.';
     else {
       var d = val - l.comp;
-      t = 'Vai ficar ' + fmt(val);
-      if (!l.eixo) t += ' (só anotada)';
-      else if (Math.abs(d) < 0.005) t += ' · igual ao desenho';
-      else t += ' · ' + fmtDif(d) + (d > 0 ? ' a mais' : ' a menos') + ' que no desenho';
+      t = 'O desenho vai ficar com ' + fmt(val);
+      if (Math.abs(d) < 0.005) t += ' · igual ao de agora';
+      else t += ' · ' + fmtDif(d) + (d > 0 ? ' a mais' : ' a menos') + ' que agora';
     }
     $('medida-leitura').textContent = t;
   }
@@ -987,8 +989,12 @@ window.Planta = window.Planta || {};
     ofertaDaMedida(null);
     $('medida-ponta-auto').checked = true; $('medida-ponta-a').checked = false; $('medida-ponta-b').checked = false;
     $('medida-ambos').checked = true;
-    $('medida-inclinado').hidden = !!l.eixo;
-    $('medida-opcoes').hidden = !l.eixo;
+    $('medida-inclinado').hidden = true;                       // toda medida é anotação; o desenho só muda se a pessoa pedir
+    $('medida-nota').value = info.nota || '';
+    $('medida-ajustar').checked = false;
+    $('medida-ajustar-linha').hidden = !l.eixo || !podeEscrever;
+    $('medida-opcoes').hidden = true;
+    $('btn-medida-apagar').hidden = info.anotada == null || !podeEscrever;
     if (l.eixo) {
       var k = l.eixo === 'x' ? 0 : 1, aMenor = l.a[k] <= l.b[k];
       var menor = l.eixo === 'x' ? '← Esquerda' : '↓ Baixo', maior = l.eixo === 'x' ? 'Direita →' : '↑ Cima';
@@ -1070,15 +1076,16 @@ window.Planta = window.Planta || {};
     var val = lerMedida(bruto, l.comp);
     if (val == null) { erroMedida('Não entendi esse número. Digite algo como 3,42 (metros) ou 342 (centímetros).'); return; }
     if (val > 60) { erroMedida('Essa medida parece grande demais para uma parede (' + fmt(val) + '). Confira o número.'); return; }
+    var nota = $('medida-nota').value, ajustar = !!l.eixo && $('medida-ajustar').checked;
     var razao = val / Math.max(l.comp, 0.01);
-    if (!forcar && (razao < 0.4 || razao > 2.5) && ctx.avisado !== bruto) {
+    if (ajustar && !forcar && (razao < 0.4 || razao > 2.5) && ctx.avisado !== bruto) {
       ctx.avisado = bruto;
       erroMedida('Isso muda bastante: de ' + fmt(l.comp) + ' para ' + fmt(val) + '. Se é isso mesmo, toque de novo em "Salvar medida".');
       return;
     }
     var chave = M.chave(ctx.andarId, ctx.regiaoId, ctx.i), r;
-    if (!l.eixo) {
-      r = aplicar(function (c) { M.definirMedida(c, chave, { valor: val, confirmada: true }); return { ok: true }; });
+    if (!ajustar) {                                            // o normal: a medida da pessoa fica anotada e o desenho não muda
+      r = aplicar(function (c) { M.definirMedida(c, chave, { valor: val, confirmada: true, so: true, nota: nota }); return { ok: true }; });
     } else {
       var op = (forcar && forcar.op) || opcoesDaMedida();
       if (!forcar) {
@@ -1087,13 +1094,14 @@ window.Planta = window.Planta || {};
       }
       r = aplicar(function (c) {
         var x = M.esticar(c, ctx.andarId, ctx.regiaoId, ctx.i, val, op);
-        if (x && x.ok !== false) { var m = (c.medidas || {})[chave]; if (!m || !m.confirmada) M.definirMedida(c, chave, { valor: val, confirmada: true }); }
+        if (x && x.ok !== false) { var m = (c.medidas || {})[chave]; M.definirMedida(c, chave, { valor: (m && m.confirmada) ? m.valor : val, confirmada: true, nota: nota }); }
         return x;
       });
     }
     if (!r || r.ok === false) { ofertaDaMedida(null); erroMedida(textoMotivo(r)); return; }
     fecharMedida();
-    if (!avisarDesconfirmadas(r)) aviso(l.eixo ? 'Medida salva: ' + fmt(val) : 'Medida anotada: ' + fmt(val), 'info', 2200);
+    if (!ajustar) { aviso('Medida anotada: ' + fmt(val) + '. O desenho não mudou.', 'info', 2400); return; }
+    if (!avisarDesconfirmadas(r)) aviso('Medida salva e desenho ajustado: ' + fmt(val), 'info', 2400);
   }
 
   /* ---------------------------------------------------------------- coluna (pilar que sai de uma parede) */
@@ -1169,18 +1177,14 @@ window.Planta = window.Planta || {};
   function reiniciarPlanta() {
     fecharDialogo($('dialogo-reiniciar'));
     var antes = assinatura(estado);
-    var r = aplicar(function (c) {
-      var novo = M.novoEstado(BASE);
-      c.andares = novo.andares; c.ancora = novo.ancora; c.medidas = {};        // as observações (c.obs) ficam
-      return { ok: true };
-    });
+    var r = aplicar(function (c) { return M.reiniciar(c, BASE); });             // medidas anotadas e observações ficam
     if (!r || r.ok === false) { aviso(textoMotivo(r), 'erro'); return; }
     if (assinatura(estado) === antes) { aviso('A planta já está no desenho original.', 'info', 3200); return; }
     selecionar(null);
     if (folha === 'comodo' || folha === 'parede') { if (modo === 'paredes') renderParede(); else fecharFolha(); }
     v('desfocar'); v('enquadrar');
     atualizarTela();
-    aviso('Planta de volta ao desenho original. As observações continuam. Para voltar atrás, toque em Desfazer.', 'info', 7000);
+    aviso('Planta de volta ao desenho original. Suas medidas e observações continuam.' + (r.perdidas ? ' Só saíram ' + r.perdidas + ' de cômodo que tinha coluna.' : '') + ' Para voltar atrás, use Desfazer.', 'info', 7000);
   }
 
   /* ---------------------------------------------------------------- mudança vinda de outro aparelho */
@@ -1349,6 +1353,15 @@ window.Planta = window.Planta || {};
     ligar('btn-medida-cancelar', 'click', fecharMedida);
     ligar('btn-medida-fechar', 'click', fecharMedida);
     ligar('medida-valor', 'input', function () { erroMedida(null); ofertaDaMedida(null); if (medida) medida.avisado = null; leituraDaMedida(); });
+    ligar('medida-ajustar', 'change', function () { $('medida-opcoes').hidden = !$('medida-ajustar').checked; erroMedida(null); ofertaDaMedida(null); if (medida) medida.avisado = null; leituraDaMedida(); });
+    ligar('btn-medida-apagar', 'click', function () {
+      var ctx = medida; if (!ctx) return;
+      var ch = M.chave(ctx.andarId, ctx.regiaoId, ctx.i);
+      var r = aplicar(function (c) { M.definirMedida(c, ch, null); return { ok: true }; });
+      if (!r || r.ok === false) { erroMedida(textoMotivo(r)); return; }
+      fecharMedida();
+      aviso('Medida apagada. Volta a aparecer a estimada do desenho.', 'info', 2800);
+    });
     ligar('medida-modo', 'change', ajudaDoModo);
     ligar('medida-opcoes', 'change', function () { ofertaDaMedida(null); });
     ligar('dialogo-medida', 'close', function () { medida = null; });

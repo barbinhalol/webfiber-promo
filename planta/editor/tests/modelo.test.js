@@ -568,7 +568,7 @@ teste('definirMedida só anota; lado inclinado aceita medida e não é desmentid
   assert.deepStrictEqual(e.medidas['a1:banho:2'], { valor: 1.45, confirmada: true });
   assert.ok(M.esticar(e, 'a1', 'banho', 4, 2.25).ok);                             // deforma o chanfro
   assert.deepStrictEqual(e.medidas['a1:banho:2'], { valor: 1.45, confirmada: true });
-  assert.deepStrictEqual(M.medida(e, 'a1', 'banho', 2), { comp: 1.72, valor: 1.45, confirmada: true, eixo: null, texto: '1,45 m' });
+  assert.deepStrictEqual(M.medida(e, 'a1', 'banho', 2), { comp: 1.72, valor: 1.45, confirmada: true, so: false, nota: '', eixo: null, texto: '1,45 m' });
   assert.strictEqual(M.medida(e, 'a1', 'sala', 0).texto, '≈ 5,00 m');
   M.definirMedida(e, 'a1:banho:2', null);
   assert.strictEqual(e.medidas['a1:banho:2'], undefined);
@@ -596,7 +596,7 @@ teste('paredes opostas medidas com 1 cm de diferença: as duas continuam confirm
   assert.deepStrictEqual(r.desconfirmadas, []);
   assert.deepStrictEqual(e.medidas['a1:quarto:0'], { valor: 1.93, confirmada: true }, 'guarda o que a pessoa mediu');
   assert.strictEqual(comp(e, 'a1', 'quarto', 0), 1.94);
-  assert.deepStrictEqual(M.medida(e, 'a1', 'quarto', 0), { comp: 1.94, valor: 1.93, confirmada: true, eixo: 'x', texto: '1,93 m' });
+  assert.deepStrictEqual(M.medida(e, 'a1', 'quarto', 0), { comp: 1.94, valor: 1.93, confirmada: true, so: false, nota: '', eixo: 'x', texto: '1,93 m' });
   const s = M.serializar(e);
   assert.strictEqual(M.restaurar(BASE, s.geometria, s.anotacoes).medidas['a1:quarto:0'].confirmada, true, 'e continua assim depois de salvar e abrir');
   r = M.esticar(e, 'a1', 'quarto', 2, 1.96);                                      // 3 cm de diferença já não cabe na folga

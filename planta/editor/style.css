@@ -486,6 +486,8 @@ fieldset { border: 0; min-width: 0; }
   font-size: 16px; line-height: 1.45; transition: border-color var(--pl-rapido), box-shadow var(--pl-rapido);
 }
 .campo-texto:focus { outline: none; border-color: var(--pl-foco); box-shadow: 0 0 0 2.5px var(--pl-foco); }
+.campo-texto--linha { min-height: 48px; resize: none; }
+.lado-nota { display: block; margin-top: 2px; font-size: 13.5px; font-weight: 500; color: var(--pl-tinta); }
 .campo-texto::placeholder { color: var(--pl-apagado); opacity: 1; }
 .notas { border-top: 1px solid var(--pl-linha); }
 .notas:empty { display: none; }
