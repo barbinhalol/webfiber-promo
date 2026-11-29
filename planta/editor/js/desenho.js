@@ -52,6 +52,7 @@ window.Planta = window.Planta || {};
   var ETQ_MIN = 0.03;          // todo lado ganha etiqueta (até dente de pilar); se não couber no zoom atual, vira um ponto de toque
   var ETQ_ALT = 14;            // altura visível da etiqueta (px): pequena, como cota de planta
   var ETQ_FONTE = 9;           // tamanho do número da etiqueta (px)
+  var MOSTRAR_AREA = false;    // o dono não quer metros quadrados na planta; o que vale são as medidas das paredes
   var ETQ_TOQUE_L = 40, ETQ_TOQUE_A = 28;   // área de toque mínima (px)
   var ALCA_R = 24;             // raio visível da alça (px) -> 48 px de diâmetro; toque: 56 px
   var S_MAX = 600;             // px por metro
@@ -1088,7 +1089,7 @@ window.Planta = window.Planta || {};
           }
           /* onde há etiquetas de medida, o nome primeiro tenta caber sem ocupar a faixa delas (em cima e embaixo) */
           var faixas = modoAtual === 'medidas' || (modoAtual === 'paredes' && (r.id === selReg || (selLado && selLado.regiaoId === r.id)));
-          res = tenta(vs, true, faixas);
+          res = MOSTRAR_AREA ? tenta(vs, true, faixas) : null;
           if (!res) { res = tenta(vs, false, faixas); }
           if (!res && vSig) { res = tenta([vSig], false, faixas); }
           if (!res && faixas) { res = tenta(vs, false, false); if (!res && vSig) { res = tenta([vSig], false, false); } }
@@ -1149,7 +1150,8 @@ window.Planta = window.Planta || {};
           var conf = inf ? !!inf.confirmada : !!(med && med.confirmada);
           var valor = !conf ? L.comp : (inf && isFinite(inf.valor) ? +inf.valor : (med && isFinite(med.valor) ? +med.valor : L.comp));
           var desat = !conf && !!(med && med.desatualizada);            // valor digitado que deixou de bater com o desenho
-          if (conf && L.eixo && Math.abs(valor - L.comp) > 0.03) { conf = false; desat = true; valor = L.comp; }   // rede de segurança para a mesma situação
+          var soAnotada = !!(med && med.so), temNota = !!(med && med.nota);
+          if (conf && !soAnotada && L.eixo && Math.abs(valor - L.comp) > 0.03) { conf = false; desat = true; valor = L.comp; }   // rede de segurança para a mesma situação
           var s = String(G.formatar(valor)), partes = /^(.*\d)(\D*)$/.exec(s), num = partes ? partes[1] : s, uni = partes ? partes[2] : '';
           uni = '';                                                    // cota em metros, sem escrever a unidade: cabe em parede pequena
           var wt = largTexto((conf ? '' : '≈') + num, FONTE_NUM, ETQ_FONTE, conf ? 700 : 500);
@@ -1201,6 +1203,7 @@ window.Planta = window.Planta || {};
             poe(gp, 'circle', { r: 3.9, 'stroke-width': 1.4 }, { fill: conf ? COR.ok : COR.chipBg, stroke: conf ? COR.chipBg : (desat ? COR.alerta : COR.sel) });
             if (!conf) { poe(gp, 'circle', { r: 1.3 }, { fill: desat ? COR.alerta : COR.sel }); }
           }
+          if (temNota) { poe(gi, 'circle', { cx: f2(-w / 2 + 1), cy: f2(-h / 2 + 1), r: 2.6, 'stroke-width': 1, 'class': 'pl-etq-nota' }, { fill: COR.sel, stroke: COR.chipBg }); }   // bolinha no canto: tem anotação escrita
           var rad = ang * Math.PI / 180;
           etqs.push({ g: g, gp: gp, pvis: null, mx: mx, my: my, nix: -nf[0], niy: -nf[1], tx: tx, ty: ty, comp: L.comp,
             prof: raio(r.pts, mx, my, -nf[0], -nf[1], L.i), w: w, h: h, ca: Math.abs(Math.cos(rad)), sa: Math.abs(Math.sin(rad)),

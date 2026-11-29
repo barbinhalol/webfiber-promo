@@ -457,14 +457,15 @@ async function passada(nav, cfg) {
     }
     throw new Error('nenhum cômodo com piso livre à vista (' + ids.join(', ') + ')');
   }
-  await P.passo('toque num cômodo abre a folha com nome, área e lados', async () => {
+  await P.passo('toque num cômodo abre a folha com nome e lados (sem metros quadrados)', async () => {
     await modo('ver');
     const alvo = await pontoLivre(await medir('a1'), ['quarto2', 'suite', 'sala']);
     await tocar(alvo.t, 'toque no cômodo ' + alvo.nome);
     await page.waitForFunction(naPaginaVisivel, '#folha-comodo', { timeout: 4000 });
     const d = await page.evaluate(() => ({ nome: document.querySelector('#comodo-nome').textContent.trim(), area: document.querySelector('#comodo-area').textContent.trim(), lados: document.querySelectorAll('#comodo-lados > *').length, obs: document.querySelector('#btn-comodo-obs').textContent.replace(/\s+/g, ' ').trim() }));
     exige(d.nome.toLowerCase() === alvo.nome.toLowerCase(), 'folha de "' + d.nome + '", toquei em "' + alvo.nome + '"');
-    exige(/\d,\d\s*m²/.test(d.area), 'área: "' + d.area + '"');
+    exige(await page.evaluate(() => { const a = document.querySelector('#comodo-area'); return !a || a.hidden || !a.textContent.trim(); }), 'a folha ainda mostra metros quadrados: "' + d.area + '"');
+    exige(!(await page.evaluate(() => Array.from(document.querySelectorAll('#planta .pl-area')).some((t) => t.style.display !== 'none' && t.getBoundingClientRect().width > 0))), 'a planta ainda mostra metros quadrados');
     exige(d.lados >= 3, 'lista de lados com ' + d.lados + ' itens');
     exige(/Observações \(0\)/.test(d.obs), 'botão de observações: "' + d.obs + '"');
     await foto('3-folha-comodo');
@@ -501,6 +502,8 @@ async function passada(nav, cfg) {
       if (await page.evaluate(() => { const a = document.querySelector('#medida-ponta-auto'); return !!a && !a.checked; })) await page.locator('#medida-ponta-auto').setChecked(true);
     } else exige(padroes.empurrar && padroes.ambos, 'padrões do diálogo: "A planta toda acompanha" e "Aplicar nos dois andares" deveriam vir ligados');
     exige(padroes.modoTeclado === 'decimal', 'campo sem inputmode="decimal"');
+    exige(await page.evaluate(() => !document.querySelector('#medida-ajustar').checked && document.querySelector('#medida-opcoes').hidden), 'por padrão a medida só fica anotada ("Mudar também o desenho" desligado)');
+    await page.locator('#medida-ajustar').setChecked(true, { force: true });      // este passo confere o ajuste do desenho
     await page.fill('#medida-valor', fmt(novo));
     await foto('4-dialogo-medida');
     await acionar('#btn-medida-salvar');
