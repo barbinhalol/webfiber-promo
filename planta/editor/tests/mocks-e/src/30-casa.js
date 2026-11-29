@@ -7,7 +7,7 @@ function construirCasa(estado) {
   var base = Planta.BASE || {}, T = base.T || 0.15, andares = ((estado && estado.andares) || []).slice(0, 2), O = new Obra(), an = [], k;
   for (k = 0; k < andares.length; k++) an.push(analisarAndar(andares[k] || {}, T));
   var esc = an.length > 1 ? analisarEscada(andares[0], andares[1], an[0], an[1]) : null;
-  var casa = { an: an, esc: esc, T: T, obra: O, lampadas: [], colisao: [], luz: [], blocos: [], decks: [], piscina: null, cobertura: null };
+  var casa = { an: an, esc: esc, T: T, obra: O, lampadas: [], colisao: [], luz: [], blocos: [], decks: [], espelhos: [], piscina: null, cobertura: null };
   an.forEach(function (A, i) { casa.colisao[i] = A.colisao.slice(); casa.luz[i] = A.luz.slice(); casa.decks[i] = []; casa.blocos[i] = []; });
   function zDe(i) { return i * ALT.andar; }
   function retSeg(r, dest) { dest.push([r.x0, r.y0, r.x1, r.y0], [r.x1, r.y0, r.x1, r.y1], [r.x1, r.y1, r.x0, r.y1], [r.x0, r.y1, r.x0, r.y0]); }
@@ -86,6 +86,16 @@ function construirCasa(estado) {
         r.em(f.a[0], f.a[1], zb, graus(f.tx, f.ty));
         livre.forEach(function (q) { if (topoFace(f, (q[0] + q[1]) / 2, 9, i) > 0.5) r.caixa(q[0], 0, 0, q[1], 0.013, 0.075, 1, 1 | 2 | 8 | 32); });
         r.em();
+      }
+      /* roda-teto de gesso (meia-cana chanfrada) no encontro da parede com o teto */
+      if (!ext && topoFace(f, 0.001, zT, i) >= zT && topoFace(f, f.comp - 0.001, zT, i) >= zT && topoFace(f, f.comp / 2, zT, i) >= zT) {
+        var gs = O.de('teto'), h0 = ALT.pe - 0.055, h1 = ALT.pe - 0.012, d1 = 0.012, d2 = 0.05;
+        gs.em(f.a[0], f.a[1], zb, graus(f.tx, f.ty));
+        gs.face([0, d1, h0], [f.comp, d1, h0], [f.comp, d1, h0 - 0.02], [0, d1, h0 - 0.02], [0, 1, 0], ESC.pint);
+        gs.face([0, d1, h0], [f.comp, d1, h0], [f.comp, d2, h1], [0, d2, h1], [0, 1, -1], ESC.pint);
+        gs.face([0, d2, h1], [f.comp, d2, h1], [f.comp, d2, ALT.pe], [0, d2, ALT.pe], [0, 1, 0], ESC.pint);
+        gs.face([0, 0, h0 - 0.02], [f.comp, 0, h0 - 0.02], [f.comp, d1, h0 - 0.02], [0, d1, h0 - 0.02], [0, 0, -1], ESC.pint);
+        gs.em();
       }
     });
   }

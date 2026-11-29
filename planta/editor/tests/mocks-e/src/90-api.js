@@ -3,12 +3,12 @@
    9. API pública: Planta.tresd.abrir / atualizar / fechar / aoEvento
    ===================================================================================================== */
 var S3 = { cont: null, ui: null, motor: null, passeio: null, casa: null, estado: null, pendente: null, aberto: false, carregando: false, pronto: false, erro: null,
-  ouvintes: [], noite: false, pedido: 'auto', andarPedido: 0, primeira: true, obs: null, fraco: false };
+  ouvintes: [], noite: false, pedido: 'auto', forcar: false, andarPedido: 0, primeira: true, obs: null, fraco: false, tarefa: null, refazendo: null, fase: '', fatias: { pior: 0, onde: '' } };
 function emitir(ev) {
   var ui = S3.ui, c = S3.casa;
   if (ui && c && S3.passeio) {
     if (ev.tipo === 'comodo') ui.comodo(ev.nome, c.an[S3.passeio.andar] ? c.an[S3.passeio.andar].nome : '');
-    if (ev.tipo === 'andar') { ui.andar(S3.passeio.andar, c.an.length); ui.comodo(null, ev.nome); }
+    if (ev.tipo === 'andar') { ui.andar(S3.passeio.andar, c.an.length); ui.comodo(undefined, ev.nome); }
   }
   S3.ouvintes.slice().forEach(function (fn) { try { fn(ev); } catch (e) { /* o ouvinte é de outro módulo */ } });
 }
@@ -18,15 +18,37 @@ function falha(titulo, texto, erro) {
   if (S3.ui) S3.ui.erro(titulo, texto);
   emitir({ tipo: 'erro', mensagem: titulo, detalhe: erro ? String(erro && erro.message || erro) : '' });
 }
-function instalarCasa(estado) {
-  var casa = levantarCasa(estado), tc, tv;
-  casa.campo = calcularCampos(casa);
-  luminarias(casa);
-  tv = new T3.CanvasTexture(atlasLuminarias(casa)); tv.flipY = false; tv.minFilter = tv.magFilter = T3.LinearFilter; tv.generateMipmaps = false;
-  montarCasa(casa);
+/* roda um gerador em fatias curtas (≈ 12 ms), devolvendo a vez à página entre elas; pausa enquanto a aba 3D está fechada */
+function rodar(gen, fim, erro) {
+  var t = { cancelada: false };
+  (function fatia() {
+    var r;
+    if (t.cancelada) return;
+    if (!S3.aberto) { setTimeout(fatia, 160); return; }
+    var t0 = agoraMs(), t1, t2;
+    PRAZO = t0 + 12;
+    try {
+      do { t1 = agoraMs(); r = gen.next(); t2 = agoraMs(); if (t2 - t1 > S3.fatias.pior) { S3.fatias.pior = Math.round(t2 - t1); S3.fatias.onde = S3.fase; } } while (!r.done && r.value !== 'espera' && t2 < PRAZO);
+    } catch (e) { PRAZO = Infinity; if (window.console) console.error('[tresd]', e); erro(e); return; }
+    PRAZO = Infinity;
+    if (r.done) fim(r.value); else setTimeout(fatia, r.value === 'espera' && t2 - t0 < 1 ? 5 : 0);   // 'espera': a placa ainda está ocupada com a fatia anterior
+  })();
+  return t;
+}
+/* monta a casa fora da cena e só no fim troca a antiga pela nova (a tela nunca fica pela metade) */
+function* instalarCasa(estado, prog) {
+  var casa = yield* levantarCasa(estado), tc, tv, atlas;
+  if (prog) prog(0.4);
+  casa.campo = yield* calcularCampos(casa);
+  if (prog) prog(0.8);
+  luminarias(casa); yield;
+  atlas = yield* atlasLuminarias(casa);
+  montarCasa(casa); yield;
+  tv = new T3.CanvasTexture(atlas); tv.flipY = false; tv.minFilter = tv.magFilter = T3.LinearFilter; tv.generateMipmaps = false;
   tc = new T3.DataTexture(casa.campo.dados, casa.campo.W * 2, casa.campo.H, T3.RGBAFormat); tc.minFilter = tc.magFilter = T3.LinearFilter; tc.generateMipmaps = false; tc.needsUpdate = true;
   S3.motor.retirarCasa(); S3.motor.definirCasa(casa, tc, tv);
   S3.casa = casa; S3.passeio.definirCasa(casa); S3.ui.definirCasa(casa, S3.passeio);
+  if (prog) prog(1);
   return casa;
 }
 function acao(nome, d) {
@@ -43,41 +65,53 @@ function retomar() {
   if (!S3.pronto || !S3.aberto) return;
   S3.ui.ligar(true); medir(); S3.motor.iniciar();
 }
+function* montagem(ui) {
+  var M, S, ent, P;
+  function esp(texto, fr) { S3.fase = texto + ' ' + Math.round(fr * 100) + '%'; ui.espera('Montando o passeio…', texto, fr); }
+  S3.fraco = (navigator.maxTouchPoints || 0) > 0 && Math.min(window.screen.width || 9999, window.screen.height || 9999) < 900;
+  S = S3.fraco ? 512 : 1024;
+  esp('Preparando os materiais…', 0.02); yield;
+  yield* fazerMateriais(S, function (f) { esp('Preparando os materiais…', 0.02 + f * 0.5); });
+  M = S3.motor;
+  P = S3.passeio = criarPasseio(M, emitir);
+  M.aoQuadro = function (dt) { S3.passeio.quadro(dt); S3.ui.mapa(); }; M.aoProgresso = ui.progresso; M.aoNivel = ui.nivel;
+  esp('Levantando as paredes…', 0.54); yield;
+  yield* instalarCasa(S3.pendente || S3.estado, function (f) { esp('Levantando as paredes…', 0.54 + f * 0.2); }); S3.pendente = null;
+  esp('Plantando a vista…', 0.76); yield;
+  ent = yield* criarEntorno(S3.casa, S); M.definirEntorno(ent); yield;
+  medir(); M.qualidade(S3.pedido, S3.forcar); M.definirNoite(S3.noite); yield;
+  P.inicio(S3.andarPedido); P.quadro(0); P.ambiente(); M.exposicao = M.exposicaoAlvo;
+  esp('Acendendo as luzes…', 0.82); yield;
+  yield* M.aquecer(function (f) { esp('Acendendo as luzes…', 0.82 + f * 0.18); });
+}
 function carregar() {
-  var ui = S3.ui, passos, i = 0, total, M;
+  var ui = S3.ui;
   S3.carregando = true; S3.erro = null;
-  ui.espera('Montando o apartamento em 3D…', 'Na primeira vez leva alguns segundos.', 0);
+  ui.espera('Montando o passeio…', 'Na primeira vez leva alguns segundos.', 0);
   T3 = window.THREE;
   if (!T3 || !T3.WebGLRenderer) return falha('O passeio 3D não carregou', 'O componente de 3D não chegou a este aparelho. Confira a internet e abra a aba de novo. A planta continua na aba Croqui.');
   try {
+    var tm = agoraMs();
     if (T3.ColorManagement) T3.ColorManagement.legacyMode = false;
-    S3.fraco = (navigator.maxTouchPoints || 0) > 0 && Math.min(window.screen.width || 9999, window.screen.height || 9999) < 900;
     criarUniformes();
-    M = S3.motor = criarMotor(ui.tela);
+    S3.motor = criarMotor(ui.tela);
+    S3.fatias.motor = Math.round(agoraMs() - tm);
   } catch (e) {
     S3.motor = null;
     return falha('Este aparelho não consegue mostrar o 3D', 'O navegador não liberou os gráficos 3D (WebGL 2). Tente em outro navegador ou aparelho. A planta continua na aba Croqui.', e);
   }
-  M.teto = 'alta'; M.nivel = S3.fraco ? 'media' : 'alta';
-  ui.tela.addEventListener('webglcontextlost', function (e) { e.preventDefault(); if (S3.motor) { S3.motor.contexto = false; S3.motor.parar(); } S3.pronto = false; S3.erro = { titulo: 'O 3D foi pausado pelo aparelho', texto: 'Faltou memória de vídeo. Toque no botão para montar de novo.' }; ui.erro(S3.erro.titulo, S3.erro.texto, 'Montar o 3D de novo', reiniciar); });
-  passos = etapasMateriais(S3.fraco ? 512 : 1024);
-  passos.push(function () { S3.passeio = criarPasseio(M, emitir); M.aoQuadro = function (dt) { S3.passeio.quadro(dt); S3.ui.mapa(); }; M.aoProgresso = ui.progresso; M.aoNivel = ui.nivel; });
-  passos.push(function () { instalarCasa(S3.pendente || S3.estado); S3.pendente = null; });
-  passos.push(function () { M.definirEntorno(criarEntorno(S3.casa, S3.fraco ? 512 : 1024)); });
-  passos.push(function () { medir(); M.qualidade(S3.pedido); M.definirNoite(S3.noite); S3.passeio.inicio(S3.andarPedido); S3.passeio.quadro(0); S3.passeio.ambiente(); M.exposicao = M.exposicaoAlvo; M.aquecer(); });
-  total = passos.length;
-  (function proximo() {
-    if (S3.ui !== ui) return;                                           // a interface foi desmontada no meio do caminho
-    try { passos[i](); } catch (e) { if (window.console) console.error('[tresd]', e); return falha('Não foi possível montar o 3D', 'Algo deu errado ao montar a cena. Volte para a aba Croqui e tente de novo.', e); }
-    i++; ui.espera('Montando o apartamento em 3D…', i < total - 3 ? 'Preparando os materiais…' : 'Levantando as paredes…', i / total);
-    if (i < total) { setTimeout(proximo, 12); return; }
-    S3.carregando = false; S3.pronto = true;
-    ui.noite(S3.noite); ui.nivel(S3.pedido, M.nivel); ui.andar(S3.passeio.andar, S3.casa.an.length); ui.pronto(S3.primeira); S3.primeira = false;
+  ui.tela.addEventListener('webglcontextlost', function (e) { e.preventDefault(); if (S3.tarefa) S3.tarefa.cancelada = true; if (S3.motor) { S3.motor.contexto = false; S3.motor.parar(); } S3.pronto = false; S3.carregando = false; S3.erro = { titulo: 'O 3D foi pausado pelo aparelho', texto: 'Faltou memória de vídeo. Toque no botão para montar de novo.' }; ui.erro(S3.erro.titulo, S3.erro.texto, 'Montar o 3D de novo', reiniciar); });
+  S3.tarefa = rodar(montagem(ui), function () {
+    var M = S3.motor;
+    S3.tarefa = null; S3.carregando = false; S3.pronto = true;
+    ui.noite(S3.noite); ui.nivel(S3.pedido, M.nivel, M.grau < 3); ui.andar(S3.passeio.andar, S3.casa.an.length); ui.pronto(S3.primeira); S3.primeira = false;
     if (S3.pendente) { var p = S3.pendente; S3.pendente = null; atualizar(p); }
     retomar(); emitir({ tipo: 'pronto' });
-  })();
+  }, function (e) { S3.tarefa = null; falha('Não foi possível montar o 3D', 'Algo deu errado ao montar a cena. Volte para a aba Croqui e tente de novo.', e); });
 }
 function desmontar() {
+  if (S3.tarefa) { S3.tarefa.cancelada = true; S3.tarefa = null; }
+  if (S3.refazendo) { S3.refazendo.cancelada = true; S3.refazendo = null; }
   if (S3.obs) { try { S3.obs.disconnect(); } catch (e) { /* ok */ } S3.obs = null; }
   if (S3.motor) { try { S3.motor.descartar(); } catch (e) { /* ok */ } }
   if (MAT) Object.keys(MAT).forEach(function (k) { if (MAT[k] && MAT[k].dispose) MAT[k].dispose(); });
@@ -102,21 +136,25 @@ function abrir(cont, estado, opc) {
     retomar(); return;
   }
   S3.andarPedido = ai;
-  if (S3.erro && S3.ui) { carregar(); return; }                           // tenta de novo (por exemplo, o three.js chegou depois)
-  if (!S3.carregando) carregar();
+  if (S3.carregando) return;                                             // a montagem em fatias continua de onde parou
+  carregar();                                                            // primeira vez, ou nova tentativa depois de um erro
 }
+/* a planta mudou: refaz a casa em fatias, sem travar; a casa antiga fica na tela até a nova estar pronta */
 function atualizar(estado) {
   if (!estado) return;
   S3.estado = estado;
   if (!S3.pronto) { S3.pendente = estado; return; }
-  var P = S3.passeio, antes = { x: P.x, y: P.y, andar: P.andar, yaw: P.yaw, pitch: P.pitch, escada: P.escada };
-  try {
-    instalarCasa(estado);
-    if (S3.motor.entorno && S3.motor.entorno.predio) S3.motor.entorno.predio(S3.casa);
-    S3.motor.definirNoite(S3.noite);
-    if (antes.andar < S3.casa.an.length && !antes.escada && P.livreEm(antes.andar, antes.x, antes.y)) P.colocar(antes.andar, antes.x, antes.y, antes.yaw, antes.pitch); else P.inicio(Math.min(antes.andar, S3.casa.an.length - 1));
-    S3.ui.andar(P.andar, S3.casa.an.length); P.quadro(0); P.ambiente(); S3.motor.sujar(true);
-  } catch (e) { if (window.console) console.error('[tresd]', e); falha('Não foi possível atualizar o 3D', 'A planta mudou de um jeito que o 3D não conseguiu acompanhar. Volte para a aba Croqui.', e); }
+  if (S3.refazendo) S3.refazendo.cancelada = true;
+  var copia;
+  try { copia = JSON.parse(JSON.stringify({ andares: estado.andares })); } catch (e) { copia = estado; }   // a montagem leva alguns quadros: trabalha numa cópia
+  S3.refazendo = rodar(instalarCasa(copia), function () {
+    var P = S3.passeio, M = S3.motor, a = P.andar;
+    S3.refazendo = null;
+    if (M.entorno && M.entorno.predio) M.entorno.predio(S3.casa);
+    M.definirNoite(S3.noite);
+    if (a < S3.casa.an.length && !P.escada && P.livreEm(a, P.x, P.y)) P.colocar(a, P.x, P.y, P.yaw, P.pitch); else P.inicio(Math.min(a, S3.casa.an.length - 1));
+    S3.ui.andar(P.andar, S3.casa.an.length); P.quadro(0); P.ambiente(); M.sujar(true);
+  }, function (e) { S3.refazendo = null; falha('Não foi possível atualizar o 3D', 'A planta mudou de um jeito que o 3D não conseguiu acompanhar. Volte para a aba Croqui.', e); });
 }
 function fechar() {
   S3.aberto = false;
@@ -131,7 +169,8 @@ Planta.tresd = {
     estado: function () {
       var P = S3.passeio, M = S3.motor;
       return { pronto: S3.pronto, aberto: S3.aberto, carregando: S3.carregando, erro: S3.erro, noite: S3.noite, pedido: S3.pedido,
-        nivel: M ? M.nivel : null, ativo: M ? M.ativo() : false, amostra: M ? M.amostra : 0, refinado: M ? M.pronto() : false, quadros: M ? M.quadros : 0, exposicao: M ? M.exposicao : 0, ms: M ? M.emaMs : 0,
+        fatias: S3.fatias, calibre: M ? M.calibre : '', nivel: M ? M.nivel : null, grau: M ? M.grau : -1, custo: M ? Math.round(M.custo) : 0, tela: M ? M.tela() : null, atualizando: !!S3.refazendo,
+        ativo: M ? M.ativo() : false, amostra: M ? M.amostra : 0, refinado: M ? M.pronto() : false, quadros: M ? M.quadros : 0, exposicao: M ? M.exposicao : 0, ms: M ? M.emaMs : 0,
         pos: P ? { x: P.x, y: P.y, z: P.z, h: P.h, andar: P.andar, escada: P.escada, yaw: P.yaw, pitch: P.pitch, regiao: P.regiao } : null,
         memoria: M ? { geometrias: M.renderer.info.memory.geometries, texturas: M.renderer.info.memory.textures, chamadas: M.renderer.info.render.calls, triangulos: M.renderer.info.render.triangles } : null,
         lampadas: S3.casa ? S3.casa.lampadas.map(function (l) { return { x: l.x, y: l.y, andar: l.andar, reg: l.reg, tipo: l.tipo, sempre: l.sempre }; }) : [] };
@@ -143,7 +182,7 @@ Planta.tresd = {
     },
     passeio: function () { if (S3.depurarSolta) { S3.depurarSolta(); S3.depurarSolta = null; } },
     noite: function (sim) { if (S3.noite !== !!sim) acao('dia'); },
-    qualidade: function (q) { S3.pedido = q; S3.motor.qualidade(q); },
+    qualidade: function (q, forcar) { S3.pedido = q; S3.forcar = !!forcar; S3.motor.qualidade(q, forcar); },   // forcar: ignora o orçamento de quadro (só para capturas de teste)
     ir: function (andar, id) { return S3.passeio.irPara(andar, id); },
     acao: acao,
     /* anda por script, sem desenhar: vai em linha reta até (x, y) com a mesma colisão do passeio; devolve onde parou */
@@ -160,7 +199,7 @@ Planta.tresd = {
       en.frente = 0; P.vx = P.vy = 0; P.quadro(0);
       return { chegou: hyp(x - P.x, y - P.y) < 0.2, x: +P.x.toFixed(3), y: +P.y.toFixed(3), z: +P.z.toFixed(3), h: P.h, andar: P.andar, escada: P.escada, regiao: P.regiao, t: +t.toFixed(2), naParede: naParede, salto: +salto.toFixed(3) };
     },
-    interno: { analisarAndar: analisarAndar, analisarEscada: analisarEscada, levantarCasa: levantarCasa, S3: S3 }
+    interno: { analisarAndar: analisarAndar, analisarEscada: analisarEscada, S3: S3 }
   },
   _interno: { analisarAndar: analisarAndar, analisarEscada: analisarEscada, deslocar: deslocar, menosRet: menosRet, poligonoVisivel: poligonoVisivel }
 };

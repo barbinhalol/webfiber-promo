@@ -16,7 +16,7 @@ const srv = http.createServer((rq, rs) => { const f = path.join(raiz, decodeURIC
   await p.goto('http://127.0.0.1:' + porta + '/tests/mocks-e/teste.html?' + extra, { waitUntil: 'load' });
   try { await p.waitForFunction(() => { const e = window.Planta.tresd.depurar.estado(); return e.pronto || e.erro; }, null, { timeout: 180000 }); } catch (e) { logs.push('ESPERA: ' + e.message.split('\n')[0]); }
   console.log('pronto em', Date.now() - t0, 'ms');
-  try { await p.evaluate(() => window.Planta.tresd.depurar.qualidade(new URLSearchParams(location.search).get('q') || 'media')); await p.waitForFunction(() => window.Planta.tresd.depurar.estado().refinado, null, { timeout: 400000, polling: 500 }); } catch (e) { logs.push('REFINO: ' + e.message.split('\n')[0]); }
+  try { await p.evaluate(() => window.Planta.tresd.depurar.qualidade(new URLSearchParams(location.search).get('q') || 'media', true)); await p.waitForFunction(() => window.Planta.tresd.depurar.estado().refinado, null, { timeout: 400000, polling: 500 }); } catch (e) { logs.push('REFINO: ' + e.message.split('\n')[0]); }
   console.log(JSON.stringify(await p.evaluate(() => { const e = window.Planta.tresd.depurar.estado(); delete e.lampadas; return e; })));
   await p.screenshot({ path: path.join(__dirname, 'saida', 'fumaca.png'), timeout: 240000 });
   console.log('erros:', [...new Set(logs)].slice(0, 25).join('\n') || 'nenhum');

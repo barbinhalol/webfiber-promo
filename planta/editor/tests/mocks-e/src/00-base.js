@@ -150,14 +150,3 @@ function raioLivre(ox, oy, dx, dy, segs, max) {
   }
   return best;
 }
-/* ponto bem para dentro do polígono (maior folga), por amostragem */
-function poloInterno(pts, passo) {
-  var c = caixaDe(pts), best = null, bd = -1, x, y, d;
-  passo = passo || 0.2;
-  for (x = c.x0 + passo / 2; x < c.x1; x += passo) for (y = c.y0 + passo / 2; y < c.y1; y += passo) {
-    if (!pontoEmPoli(pts, x, y)) continue;
-    d = distPoli(pts, x, y);
-    if (d > bd) { bd = d; best = [x, y]; }
-  }
-  return best ? { p: best, folga: bd } : { p: [(c.x0 + c.x1) / 2, (c.y0 + c.y1) / 2], folga: 0 };
-}

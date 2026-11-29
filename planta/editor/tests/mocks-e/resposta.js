@@ -27,7 +27,7 @@ const srv = http.createServer((rq, rs) => { let u = decodeURIComponent(rq.url.sp
   const e1 = await p.evaluate(() => window.Planta.tresd.depurar.estado());
   await p.keyboard.up('KeyW');
   console.log('clique fora do 3D (andando):', cm.join(', '), 'ms');
-  console.log('quadro:', JSON.stringify({ nivel: e1.nivel, grau: e1.grau, ms: e1.ms && +e1.ms.toFixed(0), custo: e1.custo, tela: e1.tela, quadros: e1.quadros }));
+  console.log('quadro:', JSON.stringify({ nivel: e1.nivel, grau: e1.grau, ms: e1.ms && +e1.ms.toFixed(0), custo: e1.custo, tela: e1.tela, quadros: e1.quadros, fatias: e1.fatias, calibre: e1.calibre, pos: e1.pos && [+e1.pos.x.toFixed(2), +e1.pos.y.toFixed(2)] }));
   const a = Date.now(); await p.evaluate(() => window.Planta.tresd.fechar()); const tf = Date.now() - a; const l2 = await lat();
   console.log('fechar(): voltou em', tf, 'ms; página respondeu em', l2, 'ms depois');
   const a2 = Date.now(); await p.click('#bt-fora', { timeout: 120000 }); console.log('clique depois de fechar:', Date.now() - a2, 'ms');

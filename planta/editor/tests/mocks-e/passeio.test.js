@@ -17,12 +17,11 @@ function ok(cond, nome, extra) { if (!cond) falhas++; console.log((cond ? '  ok 
   p.on('pageerror', e => logs.push('PAGEERROR: ' + String(e.stack || e).slice(0, 1000)));
   await p.goto('http://127.0.0.1:' + srv.address().port + '/tests/mocks-e/teste.html?' + (REAL ? 'real=1' : ''), { waitUntil: 'load' });
   await p.waitForFunction(() => { const e = window.Planta.tresd.depurar.estado(); return e.pronto || e.erro; }, null, { timeout: 240000 });
-  await p.evaluate(() => window.Planta.tresd.depurar.qualidade('baixa'));
   const D = (fn, arg) => p.evaluate(fn, arg);
   const ir = (x, y, s) => D(a => window.Planta.tresd.depurar.andarAte(a[0], a[1], a[2]), [x, y, s || 20]);
   let r, e = await D(() => window.Planta.tresd.depurar.estado());
   console.log('início', JSON.stringify(e.pos));
-  ok(e.pos.andar === 0 && e.pos.regiao === 'sala' && e.pos.x < 0 && e.pos.y < 1, 'começa no hall, perto da entrada');
+  ok(e.pos.andar === 0 && e.pos.regiao === 'sala' && e.pos.x < 0 && e.pos.y < 2, 'começa no hall, a uns passos da porta de entrada', e.pos);
   const ev = await D(() => window.eventos.map(x => x.tipo)); ok(ev.includes('pronto') && ev.includes('comodo'), 'eventos pronto e comodo', ev.slice(0, 6));
 
   console.log('— da entrada até a sala');
@@ -38,7 +37,7 @@ function ok(cond, nome, extra) { if (!cond) falhas++; console.log((cond ? '  ok 
   r = await ir(3.7, 3.1); r = await ir(5.2, 3.15); ok(r.chegou && r.regiao === 'quarto2', 'entra no quarto 2 pela porta', r);
   r = await ir(7.6, 3.1); r = await ir(8.7, 3.1); ok(r.chegou && r.regiao === 'varanda', 'sai do quarto 2 para a varanda pela metade aberta da porta de correr', r);
   r = await ir(12, 3.1, 6); ok(!r.chegou && r.x < 9.2, 'guarda-corpo da varanda barra', r);
-  r = await ir(8.7, 3.1); r = await ir(7.6, 3.1); r = await ir(8.7, 2.3, 6); ok(!r.chegou && r.regiao === 'quarto2', 'a metade com vidro da porta de correr barra', r);
+  r = await ir(8.7, 3.1); r = await ir(7.6, 3.1); r = await ir(7.6, 2.3); r = await ir(8.7, 2.3, 6); ok(!r.chegou && r.regiao === 'quarto2', 'a metade com vidro da porta de correr barra', r);
   console.log('— escada: sobe andando');
   await D(() => window.Planta.tresd.depurar.colocar(0, 1.0, 3.5));
   r = await ir(2.6, 3.0); ok(r.chegou && r.z === 0, 'pé da escada', r);
@@ -93,7 +92,6 @@ function ok(cond, nome, extra) { if (!cond) falhas++; console.log((cond ? '  ok 
   await p.click('#p3d-dia'); e = await D(() => window.Planta.tresd.depurar.estado()); ok(e.noite === true, 'botão Noite');
   await p.click('#p3d-dia'); await p.click('#p3d-qualidade'); e = await D(() => window.Planta.tresd.depurar.estado()); ok(e.noite === false && e.pedido === 'alta', 'botão Dia e botão de qualidade', { pedido: e.pedido, nivel: e.nivel });
   console.log('— fechar / abrir repetidos e atualizar');
-  const m0 = (await D(() => window.Planta.tresd.depurar.estado())).memoria;
   for (let i = 0; i < 4; i++) {
     await D(() => window.Planta.tresd.fechar()); e = await D(() => window.Planta.tresd.depurar.estado()); if (e.ativo) ok(false, 'fechar pausa o desenho');
     await D(() => window.Planta.tresd.abrir(document.getElementById('vista3d'), window.estado, { andarId: 'a1' })); e = await D(() => window.Planta.tresd.depurar.estado()); if (!e.ativo) ok(false, 'abrir retoma');
@@ -103,11 +101,19 @@ function ok(cond, nome, extra) { if (!cond) falhas++; console.log((cond ? '  ok 
   await p.waitForTimeout(2500); const q2 = await D(() => window.Planta.tresd.depurar.estado().quadros); ok(q2 === q1, 'fechado, não desenha nenhum quadro', { q1, q2 });
   await D(() => window.Planta.tresd.abrir(document.getElementById('vista3d'), window.estado, { andarId: 'a2' })); e = await D(() => window.Planta.tresd.depurar.estado()); ok(e.pos.andar === 1, 'abrir pedindo o 2º andar leva para lá', e.pos);
   await D(() => window.Planta.tresd.depurar.colocar(0, 1.0, 3.5, 0));
-  for (let i = 0; i < 3; i++) await D(k => { const est = window.estado, d = k % 2 ? -0.5 : 0.5; est.andares.forEach(a => { const vis = new Set(); (function anda(o) { if (!o || typeof o !== 'object') return; if (Array.isArray(o.pts)) o.pts.forEach(q => { if (!vis.has(q) && q[0] >= 2.98 - (k % 2 ? -0.5 : 0)) { q[0] = Math.round((q[0] + d) * 1000) / 1000; vis.add(q); } }); Object.keys(o).forEach(c => { if (c !== 'pts') anda(o[c]); }); })(a); }); window.Planta.tresd.atualizar(est); }, i);
-  e = await D(() => window.Planta.tresd.depurar.estado()); const m1 = e.memoria;
-  ok(e.pronto && !e.erro, 'atualizar 3 × com a parede 0,5 m mais longe / de volta, sem erro', { antes: m0, depois: m1 });
-  ok(Math.abs(m1.geometrias - m0.geometrias) <= 3 && Math.abs(m1.texturas - m0.texturas) <= 2, 'sem vazamento de geometrias nem de texturas', { antes: m0, depois: m1 });
-  r = await ir(4.5, 3.5, 8); ok(!r.chegou && r.x > 3.0 && r.x < 3.4, 'a parede esticada está 0,5 m mais longe (barra em x ≈ 3,30)', r);
+  const estica = k => REAL ? D(k => {      // com o modelo de verdade: estica a parede da frente da sala (lado 3) de 3,00 para 3,50 m e volta, nos dois andares
+    const M = window.Planta.modelo, est = window.estado, r = M.esticar(est, 'a1', 'sala', 3, k % 2 ? 3.0 : 3.5, { modo: 'empurrar', ambos: true });
+    if (!r || !r.ok) throw new Error('modelo.esticar recusou: ' + JSON.stringify(r));
+    window.Planta.tresd.atualizar(est);
+  }, k).then(() => p.waitForFunction(() => !window.Planta.tresd.depurar.estado().atualizando, null, { timeout: 120000 })) : D(k => { const est = window.estado, d = k % 2 ? -0.5 : 0.5; est.andares.forEach(a => { const vis = new Set(); (function anda(o) { if (!o || typeof o !== 'object') return; if (Array.isArray(o.pts)) o.pts.forEach(q => { if (!vis.has(q) && q[0] >= 2.98 - (k % 2 ? -0.5 : 0)) { q[0] = Math.round((q[0] + d) * 1000) / 1000; vis.add(q); } }); Object.keys(o).forEach(c => { if (c !== 'pts') anda(o[c]); }); })(a); }); window.Planta.tresd.atualizar(est); }, k).then(() => p.waitForFunction(() => !window.Planta.tresd.depurar.estado().atualizando, null, { timeout: 120000 }));
+  const memoria = async () => { await D(() => window.Planta.tresd.depurar.interno.S3.motor.sujar()); await p.waitForTimeout(2500); return (await D(() => window.Planta.tresd.depurar.estado())).memoria; };
+  await estica(0); await estica(1); await estica(2);
+  const m0 = await memoria();
+  for (let i = 3; i < 9; i++) await estica(i);
+  e = await D(() => window.Planta.tresd.depurar.estado()); const m1 = await memoria();
+  ok(e.pronto && !e.erro, 'atualizar 9 × com a parede 0,5 m mais longe / de volta, sem erro', { antes: m0, depois: m1 });
+  ok(m1.geometrias <= m0.geometrias + 2 && m1.texturas <= m0.texturas + 1, 'sem vazamento: 6 atualizações a mais não aumentam geometrias nem texturas', { antes: m0, depois: m1 });
+  r = await ir(5.0, 5.0, 8); ok(!r.chegou && r.x > 3.2 && r.x < 3.4, 'a parede esticada está 0,5 m mais longe (barra em x ≈ 3,30)', r);
   await p.screenshot({ path: path.join(__dirname, 'saida', 'passeio-esticado.png'), timeout: 300000 }).catch(() => {});
   console.log('erros da página:', [...new Set(logs)].slice(0, 20).join('\n') || 'nenhum');
   ok(!logs.some(l => /PAGEERROR|error:/.test(l)), 'nenhum erro no console');

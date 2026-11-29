@@ -244,7 +244,7 @@ function analisarEscada(a1, a2, an1, an2) {
   });
   /* caminho pelo meio (patamar de baixo -> patamar de cima), para subir e descer sozinho */
   var c1 = (g1 + W1) / 2, c2 = (T2 + W2) / 2;
-  e.baixo = P(c1, -len1 - 0.8); e.cima = P(0, c2, len2 + 0.8);
+  e.baixo = P(c1, -len1 - 0.7); e.cima = P(0, c2, len2 + 0.45);
   e.caminho = [e.baixo, P(c1, -len1), P(c1, -0.15), P(W1 * 0.55, W2 * 0.55), P(0, c2, 0.15), P(0, c2, len2), e.cima];
   return e;
 }

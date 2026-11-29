@@ -34,6 +34,7 @@ var CSS_3D = [
   '.p3d-barra{width:min(260px,70%);height:6px;border-radius:3px;background:var(--pl-linha,#d5dbe1);overflow:hidden}.p3d-barra i{display:block;height:100%;width:0;background:var(--pl-sel,#d4460c);transition:width .2s}',
   '.p3d [hidden]{display:none!important}',
   '@media (min-width:760px){.p3d-lista{left:auto;width:380px;top:max(10px,env(safe-area-inset-top,0px));bottom:auto;right:max(132px,env(safe-area-inset-right,0px))}.p3d-manche{opacity:.75}}',
+  '@media (max-width:520px){.p3d-bt{min-width:0;padding:0 11px 0 9px;gap:7px}.p3d-mapa{width:96px;height:96px}.p3d-manche{width:116px;height:116px}}',
   '@media (max-height:430px){.p3d-lado{flex-direction:row;flex-wrap:wrap;justify-content:flex-end;max-width:70%}.p3d-mapa{width:84px;height:84px}}'
 ].join('\n');
 var ICO = {
@@ -70,17 +71,20 @@ function criarInterface(cont, acao) {
   };
   ui.pronto = function (primeira) { espera.hidden = true; lado.hidden = false; manche.hidden = false; topo.hidden = false; if (primeira) { dica.hidden = false; dica.style.opacity = '1'; setTimeout(sumirDica, 9000); } };
   function sumirDica() { if (dica.hidden) return; dica.style.opacity = '0'; setTimeout(function () { dica.hidden = true; }, 450); }
-  ui.comodo = function (nome, andarNome) { tNome.textContent = nome || 'Passagem'; tAndar.textContent = andarNome || ''; marcarAtual(); };
+  ui.comodo = function (nome, andarNome) { if (nome !== undefined) tNome.textContent = nome || 'Passagem'; tAndar.textContent = andarNome || ''; marcarAtual(); };
   ui.andar = function (indice, total) { var desce = indice > 0; bSubir.firstChild.outerHTML = ICO[desce ? 'descer' : 'subir']; bSubir.lastChild.textContent = desce ? 'Descer' : 'Subir'; bSubir.hidden = total < 2; bSubir.setAttribute('aria-label', desce ? 'Descer para o 1º andar pela escada' : 'Subir para o 2º andar pela escada'); desenharMapa(true); };
   ui.noite = function (noite) { bDia.firstChild.outerHTML = ICO[noite ? 'dia' : 'noite']; bDia.lastChild.textContent = noite ? 'Dia' : 'Noite'; bDia.setAttribute('aria-label', noite ? 'Mudar para o dia' : 'Mudar para a noite'); };
-  ui.nivel = function (pedido, efetivo) { bNivel.lastChild.textContent = pedido === 'auto' ? 'Auto · ' + NOME_NIVEL[efetivo] : NOME_NIVEL[pedido]; bNivel.setAttribute('aria-label', 'Qualidade da imagem: ' + NOME_NIVEL[pedido] + '. Toque para mudar'); };
+  ui.nivel = function (pedido, efetivo, reduzida) {                     // reduzida: o aparelho não deu conta e o passeio baixou a carga sozinho
+    var t = pedido === 'auto' ? 'Auto · ' + NOME_NIVEL[efetivo] + (reduzida ? ' −' : '') : NOME_NIVEL[pedido] + (efetivo !== pedido || (reduzida && pedido !== 'baixa') ? ' ↓' : '');
+    bNivel.lastChild.textContent = t; bNivel.setAttribute('aria-label', 'Qualidade da imagem: ' + NOME_NIVEL[pedido] + (reduzida ? ' (reduzida para este aparelho)' : '') + '. Toque para mudar');
+  };
   ui.progresso = function (f) { if (f >= 1) { refino.style.opacity = '0'; refino.style.width = '100%'; } else { refino.style.opacity = f > 0.02 ? '.85' : '0'; refino.style.width = Math.round(f * 100) + '%'; } };
 
   /* ---- lista de cômodos ---- */
   function marcarAtual() { var its = lista.querySelectorAll('.p3d-item'), j, P = ui.P; for (j = 0; j < its.length; j++) its[j].setAttribute('aria-current', P && its[j].getAttribute('data-andar') === String(P.andar) && its[j].getAttribute('data-id') === P.regiao ? 'true' : 'false'); }
   function abrirLista(sim) { lista.hidden = !sim; bLista.setAttribute('aria-expanded', sim ? 'true' : 'false'); if (sim) { marcarAtual(); var p = lista.querySelector('.p3d-item'); if (p && p.focus) try { p.focus({ preventScroll: true }); } catch (e) { /* ok */ } } }
   ui.definirCasa = function (casa, P) {
-    ui.casa = casa; ui.P = P; lista.textContent = '';
+    ui.casa = casa; ui.P = P; ui.entrada = P.entrada; lista.textContent = '';
     var cab = el('div', 'p3d-cab', lista), fe; el('b', '', cab).textContent = 'Ir para…'; fe = el('button', 'p3d-bt', cab, '<span>Fechar</span>'); fe.type = 'button'; fe.id = 'p3d-lista-fechar'; fe.style.minWidth = '0'; fe.addEventListener('click', function () { abrirLista(false); });
     casa.an.forEach(function (A, i) {
       el('h3', '', lista).textContent = A.nome; var g = el('div', 'p3d-grade', lista);

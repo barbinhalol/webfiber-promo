@@ -159,7 +159,9 @@ function mobiliar(casa) {
       if (est === 'papel') { r = encostar(i, r); M = O.de('papel'); M.caixa(r.x0, r.y0, zb + 0.076, r.x1, r.y1, zb + ALT.pe - 0.001, ESC.papel, 15); return; }
       if (est === 'espelho') {
         r = encostar(i, r); lado = r.frente || ladoLivre(i, r); M = O.de('alu'); q = frenteLoc(M, r, lado, zb); M.caixa(0, 0, 0.3, q.L, q.D, 2.05, 1); M.em();
-        M = O.de('espelho'); frenteLoc(M, r, lado, zb); M.quad([0.02, -0.002, 0.32], [q.L - 0.02, -0.002, 0.32], [q.L - 0.02, -0.002, 2.03], [0.02, -0.002, 2.03], [0, -1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]]); M.em(); return;
+        M = O.de('espelho'); frenteLoc(M, r, lado, zb); M.quad([0.02, -0.002, 0.32], [q.L - 0.02, -0.002, 0.32], [q.L - 0.02, -0.002, 2.03], [0.02, -0.002, 2.03], [0, -1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]]); M.em();
+        var en = lado === 'x0' ? [-1, 0] : lado === 'x1' ? [1, 0] : lado === 'y0' ? [0, -1] : [0, 1], ec = ptLoc(r, lado, q.L / 2, -0.002);
+        casa.espelhos.push({ x: ec[0], y: ec[1], z: zb + 1.175, nx: en[0], ny: en[1], larg: q.L, alt: 1.71, andar: i }); return;
       }
       if (est === 'torneira') {
         var av = [[0, 1], [0, -1], [1, 0], [-1, 0]], vv = null; av.forEach(function (n) { if (!vv && A.solido(cx - n[0] * 0.14, cy - n[1] * 0.14)) vv = n; });
@@ -168,9 +170,9 @@ function mobiliar(casa) {
       }
       if (est === 'tracejado') {                                       // telhadinho vizinho, um pouco abaixo do terraço
         M = O.de('telha'); var et = ESC.telha, alto = cx < (A.caixa.x0 + A.caixa.x1) / 2 ? r.x1 : r.x0, baixo = alto === r.x1 ? r.x0 : r.x1;
-        M.gira = true; M.face([alto, r.y0, zb + 0.18], [alto, r.y1, zb + 0.18], [baixo, r.y1, zb - 0.22], [baixo, r.y0, zb - 0.22], [0, 0, 1], et); M.gira = false;
-        M = O.de('conc'); M.face([baixo, r.y0, zb - 0.22], [baixo, r.y1, zb - 0.22], [baixo, r.y1, zb - 0.3], [baixo, r.y0, zb - 0.3], [baixo - alto, 0, 0], ESC.conc);
-        [r.y0, r.y1].forEach(function (yy, j) { M.tri([alto, yy, zb + 0.18], [baixo, yy, zb - 0.22], [alto, yy, zb - 0.22], [0, j ? 1 : -1, 0], [[0, 0], [1, 0], [0, 1]]); });
+        M.gira = true; M.face([alto, r.y0, zb + 0.5], [alto, r.y1, zb + 0.5], [baixo, r.y1, zb + 0.1], [baixo, r.y0, zb + 0.1], [0, 0, 1], et); M.gira = false;
+        M = O.de('conc'); M.face([baixo, r.y0, zb + 0.1], [baixo, r.y1, zb + 0.1], [baixo, r.y1, zb - 0.04], [baixo, r.y0, zb - 0.04], [baixo - alto, 0, 0], ESC.conc);
+        [r.y0, r.y1].forEach(function (yy, j) { M.face([alto, yy, zb + 0.5], [baixo, yy, zb + 0.1], [baixo, yy, zb - 0.04], [alto, yy, zb - 0.04], [0, j ? 1 : -1, 0], ESC.conc); });
         return;
       }
       if (est === 'branco') {                                          // tanque de louça

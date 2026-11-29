@@ -19,5 +19,19 @@ Página para corrigir as medidas, ajustar paredes e anotar observações por cô
 - A versão publicada como Artifact no claude.ai guarda tudo na nuvem; ela é gerada por `python3 build.py`.
 - `editor/CONTRATO.md` descreve os módulos: `js/dados.js` (as duas plantas), `js/modelo.js` (medidas e paredes),
   `js/desenho.js` (desenho em SVG e gestos), `js/armazenamento.js` e `js/app.js` (interface e salvamento).
-- Testes: `node tests/modelo.test.js` e `node tests/e2e.js --sem-3d` (Playwright).
-- A aba "Croqui 3D" (`js/tresd.js`) ainda está em construção e não está neste diretório.
+- Testes: `node tests/modelo.test.js` e `node tests/e2e.js` (Playwright; `--sem-3d` pula a aba 3D).
+
+### Aba "Croqui 3D" (`editor/js/tresd.js`)
+
+Passeio em primeira pessoa pelos dois andares, montado a partir do mesmo estado do croqui: se uma parede ou medida muda
+no croqui, o 3D acompanha. Tem escada, terraço com piscina, dia e noite, lista de cômodos, minimapa e três níveis de
+qualidade (o passeio baixa a carga sozinho quando o aparelho não dá conta).
+
+- Depende só do three.js r147, carregado da CDN pela página.
+- `editor/notas/e.md` explica o que foi assumido (alturas, escada, portas, luminárias, entorno), como o visual é feito e
+  os limites conhecidos. Os cômodos aparecem vazios: só entram os móveis que existem no croqui.
+- Testes em `editor/tests/mocks-e/` (`passeio.test.js`, `robustez.test.js`, `integra.js`, `resposta.js`). Eles e o
+  `tests/e2e.js` atendem o three.js por uma cópia local que não fica no repositório: baixe
+  `three@0.147.0/build/three.min.js` para `tests/mocks-d/vendor/` e `tests/mocks-e/vendor/`.
+- Sem placa de vídeo (como no ambiente de teste) o passeio roda no nível mais leve. O desempenho em celular real não
+  foi medido.

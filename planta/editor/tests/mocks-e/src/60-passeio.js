@@ -59,8 +59,9 @@ function criarPasseio(E, avisar) {
   }
   function definirAndar(a) { if (a === P.andar) return; P.andar = a; avisar({ tipo: 'andar', andarId: P.casa.an[a].id, nome: P.casa.an[a].nome }); }
   function regiaoAtual() {
-    var A = P.casa.an[P.andar], r = A.regiaoEm(P.x, P.y), id = r ? r.id : null;
-    if (id !== P.regiao) { P.regiao = id; avisar({ tipo: 'comodo', andarId: A.id, regiaoId: id, nome: r ? r.nome : (P.escada ? 'Escada' : '') }); }
+    var A = P.casa.an[P.andar], r = P.escada ? null : A.regiaoEm(P.x, P.y), id = r ? r.id : P.escada ? '(escada)' : null;
+    if (!id || id === P.regiao) return;                                // no meio de uma porta continua valendo o último cômodo
+    P.regiao = id; avisar({ tipo: 'comodo', andarId: A.id, regiaoId: r ? r.id : null, nome: r ? r.nome : 'Escada' });
   }
   /* para onde olhar ao chegar: a linha de visão mais comprida (costuma dar no vão que mostra a vista) */
   P.melhorOlhar = function (andar, x, y) {
@@ -110,9 +111,18 @@ function criarPasseio(E, avisar) {
     A.vaos.forEach(function (o) { if (o.trancada && !v) v = o; });
     if (v) {
       sn = v.ladoP ? 1 : -1;
-      for (k = 0.75; k > 0.3 && !p; k -= 0.1) if (livreEm(andar, v.mx + v.nx * sn * k, v.my + v.ny * sn * k)) p = [v.mx + v.nx * sn * k, v.my + v.ny * sn * k];
+      var S = c.colisao[andar], bf = -1, f, j, qx, qy;                 // logo depois da porta, onde houver mais folga (o meio do hall)
+      for (k = 0.45; k < 0.96; k += 0.1) {
+        qx = v.mx + v.nx * sn * k; qy = v.my + v.ny * sn * k; if (!livreEm(andar, qx, qy)) continue;
+        f = 9; for (j = 0; j < S.length; j++) f = Math.min(f, distSeg(qx, qy, S[j][0], S[j][1], S[j][2], S[j][3]));
+        if (f > bf + 0.01) { bf = f; p = [qx, qy]; }
+      }
     }
-    if (p) { P.colocar(andar, p[0], p[1]); return; }
+    if (p) {                                                           // dá uns passos para dentro, na direção em que a casa se abre (a primeira vista não fica colada na porta)
+      var ya = P.melhorOlhar(andar, p[0], p[1]), d, q = p;
+      for (d = 0.2; d <= 1.21; d += 0.2) { if (!livreEm(andar, p[0] + Math.cos(ya) * d, p[1] + Math.sin(ya) * d)) break; q = [p[0] + Math.cos(ya) * d, p[1] + Math.sin(ya) * d]; }
+      P.colocar(andar, q[0], q[1]); return;
+    }
     if (!A.regioes.length || !P.irPara(andar, (A.comodos[0] || A.regioes[0]).id)) P.colocar(andar, (A.caixa.x0 + A.caixa.x1) / 2, (A.caixa.y0 + A.caixa.y1) / 2, 0);
   };
   P.valido = function () { return !!(P.casa && (P.escada ? P.casa.esc && P.casa.esc.dentro(P.x, P.y) : livreEm(P.andar, P.x, P.y))); };

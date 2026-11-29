@@ -45,11 +45,12 @@ function envoltoria(pts) {                                             // casca 
   for (i = p.length - 1; i >= 0; i--) { while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p[i]) <= 0) up.pop(); up.push(p[i]); }
   lo.pop(); up.pop(); return lo.concat(up);
 }
-function criarEntorno(casa, S) {
+function* criarEntorno(casa, S) {
   var G = new T3.Group(), r = rng(907), mats = [], texs = [], i;
   function std(o) { var m = new T3.MeshStandardMaterial(o); mats.push(m); return m; }
   function malha(mh, mat) { var g = mh.pronta(), m; if (!g) return null; m = new T3.Mesh(g, mat); m.matrixAutoUpdate = false; m.castShadow = false; m.receiveShadow = false; G.add(m); return m; }
-  var tMata = texMata(256, 801), tAsf = texAsfalto(256, 811), tChao = texConcreto(256, 821); texs.push(tMata.map, tMata.rel, tAsf.map, tChao.map, tChao.rel);
+  var tMata = yield* texMata(256, 801), tAsf = yield* texAsfalto(256, 811), tChao = yield* texConcreto(256, 821); texs.push(tMata.map, tMata.rel, tAsf.map, tChao.map, tChao.rel);
+  yield;
   /* chão da cidade, avenida a leste e calçadas */
   var chao = new Malha(), asf = new Malha(), calc = new Malha(), faixa = new Malha();
   chao.caixa(-420, -420, SOLO - 1, 420, 40, SOLO, 1 / 14, 32);
@@ -58,37 +59,53 @@ function criarEntorno(casa, S) {
   for (i = -40; i < 40; i++) faixa.caixa(24.92, i * 9, SOLO + 0.035, 25.08, i * 9 + 4, SOLO + 0.04, 1, 32);
   malha(chao, std({ map: tChao.map, color: hex('#8f9a84'), roughness: 1 })); malha(asf, std({ map: tAsf.map, roughness: 0.92 }));
   malha(calc, std({ map: tChao.map, color: hex('#b9b6ad'), roughness: 0.95 })); malha(faixa, std({ color: hex('#e8e4d2'), roughness: 0.8 }));
-  /* morro com mata ao norte */
-  var n1 = reticula(831, 9, 9), n2 = reticula(832, 31, 31), W = 760, D = 430, nx = 64, nz = 40, mo = new Malha(), x, z, hm = [], q;
-  function alt(px, py) { var d = py - 46, s = suave(0, 330, d), e = 1 - suave(250, 380, Math.abs(px - 10)) * 0.5; return SOLO + s * (30 + 20 * n1((px + 400) / 90, (py + 50) / 90) + 6 * n2((px + 400) / 26, (py + 50) / 26)) * e + (d > 0 ? n2((px + 400) / 11, py / 11) * 1.4 : 0); }
-  for (z = 0; z <= nz; z++) for (x = 0; x <= nx; x++) { var px = -W / 2 + 10 + W * x / nx, py = 44 + D * z / nz; hm.push([px, py, alt(px, py)]); }
-  for (z = 0; z < nz; z++) for (x = 0; x < nx; x++) {
-    q = [hm[z * (nx + 1) + x], hm[z * (nx + 1) + x + 1], hm[(z + 1) * (nx + 1) + x + 1], hm[(z + 1) * (nx + 1) + x]];
-    mo.face(q[0], q[1], q[2], q[3], [0, 0, 1], 1 / 22);
+  yield;
+  /* morro com mata ao norte: a malha já tem o relevo das copas (ondas de 10 a 20 m), mais densa perto */
+  var n1 = reticula(831, 9, 9), n2 = reticula(832, 31, 31), n3 = reticula(833, 64, 64), W = 780, D = 420, nx = 120, nz = 56, mo = new Malha(), x, z, hm = [], q;
+  function alt(px, py) { var d = py - 70, s = suave(0, 400, d), e = 1 - suave(250, 380, Math.abs(px - 10)) * 0.5; return SOLO + s * (17 + 15 * n1((px + 400) / 90, (py + 50) / 90) + 4 * n2((px + 400) / 26, (py + 50) / 26)) * e; }
+  function copas(px, py) { var d = suave(62, 95, py); return d * (n3((px + 400) / 13, (py + 60) / 13) * 3.2 + n2((px + 400) / 5.5, (py + 60) / 5.5) * 1.3); }
+  for (z = 0; z <= nz; z++) for (x = 0; x <= nx; x++) { var px = -W / 2 + 10 + W * x / nx, py = 60 + D * Math.pow(z / nz, 1.7); hm.push([px, py, alt(px, py) + copas(px, py)]); }
+  for (z = 0; z < nz; z++) {
+    for (x = 0; x < nx; x++) {
+      q = [hm[z * (nx + 1) + x], hm[z * (nx + 1) + x + 1], hm[(z + 1) * (nx + 1) + x + 1], hm[(z + 1) * (nx + 1) + x]];
+      mo.face(q[0], q[1], q[2], q[3], [0, 0, 1], 1 / 17);
+    }
+    if (cedeu()) yield;
   }
-  var gm = mo.pronta(); gm.computeVertexNormals();
-  var mm = new T3.Mesh(gm, std({ map: tMata.map, normalMap: tMata.rel, roughness: 1 })); mm.material.normalScale.set(1.4, 1.4); mm.matrixAutoUpdate = false; G.add(mm);
+  yield;
+  var gm = mo.pronta(), gp = gm.attributes.position, gn = gm.attributes.normal, gi, v3n = new T3.Vector3();
+  yield;
+  /* normais suaves: a malha foi feita face a face; soma as normais dos vértices que coincidem */
+  (function () { var mapa = {}, ch; gm.computeVertexNormals(); for (gi = 0; gi < gp.count; gi++) { ch = Math.round(gp.getX(gi) * 20) + '|' + Math.round(gp.getZ(gi) * 20); (mapa[ch] = mapa[ch] || [0, 0, 0]); mapa[ch][0] += gn.getX(gi); mapa[ch][1] += gn.getY(gi); mapa[ch][2] += gn.getZ(gi); }
+    for (gi = 0; gi < gp.count; gi++) { ch = mapa[Math.round(gp.getX(gi) * 20) + '|' + Math.round(gp.getZ(gi) * 20)]; v3n.set(ch[0], ch[1], ch[2]).normalize(); gn.setXYZ(gi, v3n.x, v3n.y, v3n.z); } })();
+  var mm = new T3.Mesh(gm, std({ map: tMata.map, normalMap: tMata.rel, color: new T3.Color(0.82, 0.9, 0.78), roughness: 1 })); mm.material.normalScale.set(1.8, 1.8); mm.matrixAutoUpdate = false; G.add(mm);
+  yield;
   /* árvores (instâncias): cada árvore é um cacho de três copas; no pé do morro, em volta da casa antiga e ao longo da avenida */
-  var copa = new T3.IcosahedronGeometry(1, 2), cp = copa.attributes.position, v3 = new T3.Vector3(), k, j;
+  var copa = new T3.IcosahedronGeometry(1, 1), cp = copa.attributes.position, v3 = new T3.Vector3(), k, j;
   for (k = 0; k < cp.count; k++) { v3.fromBufferAttribute(cp, k); var hh = 0.84 + 0.2 * n2(v3.x * 2.3 + 7 + v3.y * 1.7, v3.z * 2.3 + 3 - v3.y) + 0.1 * hash2(Math.round(v3.x * 40), Math.round(v3.y * 40 + v3.z * 17), 3); cp.setXYZ(k, v3.x * hh, v3.y * hh * 0.82, v3.z * hh); }
   copa.computeVertexNormals();
-  var nArv = S >= 1024 ? 300 : 190, arv = new T3.InstancedMesh(copa, std({ map: tMata.map, normalMap: tMata.rel, roughness: 1 }), nArv * 3), tron = new T3.InstancedMesh(new T3.CylinderGeometry(0.14, 0.22, 1, 7), std({ color: hex('#4a3a2b'), roughness: 1 }), nArv), M4 = new T3.Matrix4(), cor = new T3.Color(), qz = new T3.Quaternion(), e3 = new T3.Euler();
+  var cc = new Float32Array(cp.count * 3);                              // mais escura por baixo e por dentro: dá volume à copa sem custar sombra
+  for (k = 0; k < cp.count; k++) { var sb2 = 0.42 + 0.58 * suave(-0.75, 0.75, cp.getY(k)); cc[k * 3] = sb2; cc[k * 3 + 1] = sb2; cc[k * 3 + 2] = sb2 * 0.96; }
+  copa.setAttribute('color', new T3.BufferAttribute(cc, 3));
+  var NC = 4, nArv = S >= 1024 ? 240 : 150, arv = new T3.InstancedMesh(copa, std({ map: tMata.map, normalMap: tMata.rel, roughness: 1, vertexColors: true }), nArv * NC), tron = new T3.InstancedMesh(new T3.CylinderGeometry(0.14, 0.22, 1, 7), std({ color: hex('#4a3a2b'), roughness: 1 }), nArv), M4 = new T3.Matrix4(), cor = new T3.Color(), qz = new T3.Quaternion(), e3 = new T3.Euler();
   arv.material.normalScale.set(1.6, 1.6);
   for (k = 0; k < nArv; k++) {
-    var ax, ay, sc = 2.0 + r() * 2.4, zc, base, tom = 0.75 + r() * 0.45;
-    if (k < nArv * 0.62) { ax = -150 + r() * 320; ay = 15 + Math.pow(r(), 1.6) * 170; if (Math.abs(ax - 3) < 9 && ay > 22 && ay < 40) ay += 22; if (ax > 15.5 && ax < 34.5) ax += 22; }
+    var ax, ay, sc = 2.6 + r() * 2.4, zc, base, tom = 0.75 + r() * 0.45;
+    if (k < nArv * 0.66) { ax = -95 + r() * 215; ay = 24 + Math.pow(r(), 1.4) * 104; if (Math.abs(ax - 3) < 8.5 && ay > 23 && ay < 37) ay += 17; if (ax > 15.5 && ax < 34.5) ax += (ax < 25 ? -14 : 14) * (0.6 + r()); }
     else if (k < nArv * 0.8) { ax = (r() < 0.5 ? 17.6 : 32.4) + (r() - 0.5) * 0.5; ay = -140 + r() * 150; sc *= 0.7; }
-    else { ax = -70 + r() * 62; ay = -70 + r() * 80; if (ax > -30 && ay > -40) ax -= 34; sc *= 0.8; }
-    base = ay > 44 ? alt(ax, ay) : SOLO; zc = base + sc * (1.0 + r() * 0.5);
-    for (j = 0; j < 3; j++) {
-      var oa = r() * 6.28, od = j ? sc * (0.45 + r() * 0.3) : 0, ss = sc * (j ? 0.62 + r() * 0.25 : 1);
+    else { ax = -70 + r() * 62; ay = -70 + r() * 80; if (ax > -34 && ay > -42) ax -= 38; sc *= 0.8; }
+    base = ay > 60 ? alt(ax, ay) : SOLO; zc = base + 3.2 + r() * 5.5;                // altura do tronco: as copas chegam à altura do apartamento
+    for (j = 0; j < NC; j++) {
+      var oa = j * 2.1 + r() * 1.2, od = j ? sc * (0.5 + r() * 0.35) : 0, ss = sc * (j ? 0.55 + r() * 0.25 : 0.9);
       e3.set(r() * 0.5, r() * 6.28, r() * 0.5); qz.setFromEuler(e3);
-      M4.compose(v3.set(ax + Math.cos(oa) * od, zc + sc * 0.5 + (j ? (r() - 0.6) * sc * 0.5 : 0), -(ay + Math.sin(oa) * od)), qz, new T3.Vector3(ss * (0.95 + r() * 0.2), ss * (0.85 + r() * 0.3), ss * (0.95 + r() * 0.2))); arv.setMatrixAt(k * 3 + j, M4);
-      cor.setRGB(tom * (0.8 + r() * 0.3), tom * (0.92 + r() * 0.3), tom * (0.7 + r() * 0.25)); arv.setColorAt(k * 3 + j, cor);
+      M4.compose(v3.set(ax + Math.cos(oa) * od, zc + sc * 0.5 + (j ? (r() - 0.6) * sc * 0.5 : 0), -(ay + Math.sin(oa) * od)), qz, new T3.Vector3(ss * (0.95 + r() * 0.2), ss * (0.85 + r() * 0.3), ss * (0.95 + r() * 0.2))); arv.setMatrixAt(k * NC + j, M4);
+      cor.setRGB(tom * (0.8 + r() * 0.3), tom * (0.92 + r() * 0.3), tom * (0.7 + r() * 0.25)); arv.setColorAt(k * NC + j, cor);
     }
     qz.identity(); M4.compose(v3.set(ax, (zc + base) / 2, -ay), qz, new T3.Vector3(1, zc - base + 0.4, 1)); tron.setMatrixAt(k, M4);
+    if (!(k & 31) && cedeu()) yield;
   }
   arv.frustumCulled = false; tron.frustumCulled = false; G.add(arv); G.add(tron);
+  yield;
   /* a casa antiga, ao norte */
   var ca = new Malha(), te = new Malha(), jn = new Malha(), cxo = 3, cyo = 30, hw = 5.2, hd = 3.9, hz = 3.3, ov = 0.55, zt = SOLO + hz, cum = zt + 2.3;
   ca.caixa(cxo - hw, cyo - hd, SOLO, cxo + hw, cyo + hd, zt, 1 / 3, 15);
@@ -100,6 +117,7 @@ function criarEntorno(casa, S) {
   te.tri([cxo + hw + ov, cyo - hd - ov, zt], [cxo + hw + ov, cyo + hd + ov, zt], [cxo + hw - 2.6, cyo, cum], [0.6, 0, 0.8], [[0, 0], [4, 0], [2, 2]]);
   [-3.2, -1.1, 1.1, 3.2].forEach(function (o) { jn.caixa(cxo + o - 0.45, cyo - hd - 0.02, SOLO + 1.0, cxo + o + 0.45, cyo - hd + 0.02, SOLO + 2.3, 1, 4); });
   malha(ca, std({ map: tChao.map, color: hex('#e3d6b4'), roughness: 0.95 })); malha(te, std({ map: MAT.telha.map, normalMap: MAT.telha.normalMap, roughness: 0.9 })); malha(jn, std({ color: hex('#2d3b45'), roughness: 0.3 }));
+  yield;
   /* prédios: o nosso (andares de baixo), vizinhos colados e a outra margem da avenida */
   var fach = [texFachada(841, [226, 221, 208]), texFachada(842, [196, 202, 208]), texFachada(843, [214, 196, 172])], fm = fach.map(function (f) { texs.push(f.map, f.emi); return std({ map: f.map, emissiveMap: f.emi, emissive: new T3.Color(0, 0, 0), roughness: 0.85 }); });
   var pred = [new Malha(), new Malha(), new Malha()], topo = new Malha();
@@ -116,9 +134,10 @@ function criarEntorno(casa, S) {
   }
   nosso(casa);
   predio(cxa.x0 - 13, cxa.y0 - 19, cxa.x1 - 3, cxa.y0 - 0.9, SOLO, -3.4, 2); predio(cxa.x0 - 17, cxa.y0 - 1.5, cxa.x0 - 1.4, cxa.y0 + 12, SOLO, -4.6, 1);
-  [[38, -90, 58, -62, 26, 1], [40, -56, 60, -30, 14, 2], [60, -26, 86, 6, 34, 0], [62, 12, 84, 40, 20, 1], [36, 44, 58, 70, 11, 2], [64, 48, 92, 84, 42, 0], [-60, -64, -34, -40, 18, 0], [-96, -30, -66, 2, 30, 1], [-58, -22, -30, -2, 9, 2], [96, -80, 130, -40, 50, 1], [-30, -110, 6, -70, 24, 2], [10, -96, 34, -66, 16, 0], [100, 0, 134, 44, 28, 2]]
+  [[40, -92, 56, -70, 21, 1], [42, -58, 58, -38, 12, 2], [66, -30, 84, -6, 27, 0], [64, 10, 80, 30, 18, 1], [38, 46, 54, 64, 9, 2], [70, 50, 90, 76, 30, 0], [-62, -66, -42, -46, 15, 0], [-98, -30, -76, -4, 24, 1], [-60, -26, -40, -8, 9, 2], [100, -84, 126, -52, 36, 1], [-30, -112, -4, -84, 21, 2], [12, -98, 32, -74, 15, 0], [104, 0, 130, 36, 24, 2], [56, -62, 64, -44, 6, 1], [86, 6, 98, 22, 9, 0]]
     .forEach(function (b) { predio(b[0], b[1], b[2], b[3], SOLO, SOLO + b[4], b[5]); });
-  pred.forEach(function (p, j) { malha(p, fm[j]); }); malha(topo, std({ map: tChao.map, color: hex('#9b9a95'), roughness: 1 }));
+  pred.forEach(function (p, j) { malha(p, fm[j]); }); malha(topo, std({ map: tChao.map, color: hex('#a9a39a'), roughness: 1 }));
+  yield;
   /* posto de combustível do outro lado da avenida */
   var po = new Malha(), pv = new Malha(), pb = new Malha(), px0 = 36, py0 = -6;
   po.caixa(px0, py0, SOLO + 5.2, px0 + 16, py0 + 11, SOLO + 5.9, 1, 63); [[1, 1], [15, 1], [1, 10], [15, 10]].forEach(function (c) { pb.caixa(px0 + c[0] - 0.2, py0 + c[1] - 0.2, SOLO, px0 + c[0] + 0.2, py0 + c[1] + 0.2, SOLO + 5.2, 1, 15); });
@@ -134,7 +153,7 @@ function criarEntorno(casa, S) {
   var mLuz = new T3.MeshBasicMaterial({ color: 0x000000, fog: false }), ml = malha(lz, mLuz); mats.push(mLuz);
   G.traverse(function (o) { if (o.isMesh) o.updateMatrix(); });
   return {
-    grupo: G, predio: nosso,
+    grupo: G, predio: nosso, detalhe: function (sim) { arv.visible = tron.visible = !!sim; },
     noite: function (sim) {
       fm.forEach(function (m) { m.emissive.setRGB(sim ? 1.6 : 0, sim ? 1.6 : 0, sim ? 1.6 : 0); });
       mLuz.color.setRGB(sim ? 9 : 0.25, sim ? 7.5 : 0.25, sim ? 4.8 : 0.25);

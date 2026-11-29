@@ -162,29 +162,39 @@ function texDe(c, srgb, semRep) {
   t.anisotropy = MAX_ANISO;
   return t;
 }
+/* trabalho em fatias: as rotinas longas são geradores que cedem a vez quando o prazo da fatia acaba (ver rodar()) */
+var PRAZO = Infinity;
+function agoraMs() { return typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now(); }
+function cedeu() { return agoraMs() > PRAZO; }
 /* pinta uma textura ponto a ponto: fn(u, v, o) preenche o.r o.g o.b (0..255 sRGB), o.ro (aspereza 0..1) e o.h (altura, para o relevo) */
-function pintar(S, fn, quer) {
+function* pintar(S, fn, quer) {
   quer = quer || {};
   var c = tela(S, S), cx = c.getContext('2d'), im = cx.createImageData(S, S), d = im.data, o = { r: 0, g: 0, b: 0, ro: 0.5, h: 0 };
   var R = quer.ro ? new Uint8ClampedArray(S * S * 4) : null, H = quer.rel ? new Float32Array(S * S) : null, x, y, i, k;
-  for (y = 0; y < S; y++) for (x = 0; x < S; x++) {
-    fn((x + 0.5) / S, (y + 0.5) / S, o); i = (y * S + x) * 4;
-    d[i] = o.r; d[i + 1] = o.g; d[i + 2] = o.b; d[i + 3] = 255;
-    if (R) { k = o.ro * 255; R[i] = k; R[i + 1] = k; R[i + 2] = k; R[i + 3] = 255; }
-    if (H) H[y * S + x] = o.h;
+  for (y = 0; y < S; y++) {
+    for (x = 0; x < S; x++) {
+      fn((x + 0.5) / S, (y + 0.5) / S, o); i = (y * S + x) * 4;
+      d[i] = o.r; d[i + 1] = o.g; d[i + 2] = o.b; d[i + 3] = 255;
+      if (R) { k = o.ro * 255; R[i] = k; R[i + 1] = k; R[i + 2] = k; R[i + 3] = 255; }
+      if (H) H[y * S + x] = o.h;
+    }
+    if (!(y & 3) && cedeu()) yield;
   }
   cx.putImageData(im, 0, 0);
   var out = { map: texDe(c, true) };
   if (R) { var c2 = tela(S, S), x2 = c2.getContext('2d'), i2 = x2.createImageData(S, S); i2.data.set(R); x2.putImageData(i2, 0, 0); out.ro = texDe(c2, false); }
-  if (H) out.rel = relevo(H, S, quer.rel);
+  if (H) { yield; out.rel = yield* relevo(H, S, quer.rel); }
   return out;
 }
-function relevo(H, S, forca) {                                // mapa de normais a partir da altura (com emenda nas bordas)
+function* relevo(H, S, forca) {                               // mapa de normais a partir da altura (com emenda nas bordas)
   var c = tela(S, S), cx = c.getContext('2d'), im = cx.createImageData(S, S), d = im.data, x, y, i, dx, dy, l;
-  for (y = 0; y < S; y++) for (x = 0; x < S; x++) {
-    dx = (H[y * S + (x + 1) % S] - H[y * S + (x + S - 1) % S]) * forca; dy = (H[((y + 1) % S) * S + x] - H[((y + S - 1) % S) * S + x]) * forca;
-    l = Math.sqrt(dx * dx + dy * dy + 1); i = (y * S + x) * 4;
-    d[i] = (-dx / l * 0.5 + 0.5) * 255; d[i + 1] = (dy / l * 0.5 + 0.5) * 255; d[i + 2] = (1 / l * 0.5 + 0.5) * 255; d[i + 3] = 255;
+  for (y = 0; y < S; y++) {
+    for (x = 0; x < S; x++) {
+      dx = (H[y * S + (x + 1) % S] - H[y * S + (x + S - 1) % S]) * forca; dy = (H[((y + 1) % S) * S + x] - H[((y + S - 1) % S) * S + x]) * forca;
+      l = Math.sqrt(dx * dx + dy * dy + 1); i = (y * S + x) * 4;
+      d[i] = (-dx / l * 0.5 + 0.5) * 255; d[i + 1] = (dy / l * 0.5 + 0.5) * 255; d[i + 2] = (1 / l * 0.5 + 0.5) * 255; d[i + 3] = 255;
+    }
+    if (!(y & 15) && cedeu()) yield;
   }
   cx.putImageData(im, 0, 0);
   return texDe(c, false);
@@ -192,11 +202,11 @@ function relevo(H, S, forca) {                                // mapa de normais
 
 /* ---------- texturas procedurais (nenhuma imagem baixada) ---------- */
 /* lajotas: n peças por lado; junta, leve variação de tom entre peças, nuvens e veios; aspereza maior na junta */
-function texLajota(S, n, cor, seed, o) {
+function* texLajota(S, n, cor, seed, o) {
   o = o || {};
   var n1 = reticula(seed, 6, 6), n2 = reticula(seed + 1, 28, 28), n3 = reticula(seed + 2, 160, 160), n4 = reticula(seed + 3, 9, 40), px = S / n;
   var jw = o.junta || 1.6, bw = 2.2, jc = o.corJunta || [150, 145, 136], vr = o.variacao === undefined ? 0.05 : o.variacao, ro0 = o.ro === undefined ? 0.2 : o.ro, veio = o.veio === undefined ? 1 : o.veio;
-  return pintar(S, function (u, v, q) {
+  return yield* pintar(S, function (u, v, q) {
     var tu = u * n, tv = v * n, ix = Math.floor(tu), iy = Math.floor(tv), fu = tu - ix, fv = tv - iy, e = Math.min(fu, 1 - fu, fv, 1 - fv) * px;
     var hx = hash2(ix, iy, seed), hy = hash2(ix, iy, seed + 9), uu = u + hx * 3.7, vv = v + hy * 5.3, tl = 1 + (hx - 0.5) * vr;
     var m = (n1(uu * 6, vv * 6) - 0.5) * 0.06 + (n2(uu * 28, vv * 28) - 0.5) * 0.035 + (n3(u * 160, v * 160) - 0.5) * 0.022, ve = Math.abs(n4(uu * 9, vv * 40) - 0.5);
@@ -211,19 +221,19 @@ function texLajota(S, n, cor, seed, o) {
   }, { ro: true, rel: o.rel === undefined ? 1.1 : o.rel });
 }
 /* piso liso de banheiro: sem junta, só nuvens bem leves */
-function texLiso(S, cor, seed) {
+function* texLiso(S, cor, seed) {
   var n1 = reticula(seed, 5, 5), n2 = reticula(seed + 1, 22, 22), n3 = reticula(seed + 2, 128, 128);
-  return pintar(S, function (u, v, q) {
+  return yield* pintar(S, function (u, v, q) {
     var m = (n1(u * 5, v * 5) - 0.5) * 0.07 + (n2(u * 22, v * 22) - 0.5) * 0.04 + (n3(u * 128, v * 128) - 0.5) * 0.03;
     q.r = cor[0] * (1 + m); q.g = cor[1] * (1 + m); q.b = cor[2] * (1 + m); q.ro = 0.3 + (n2(u * 22, v * 22) - 0.5) * 0.12;
   }, { ro: true });
 }
 /* pedra em placas (terraço): fiadas com placas de comprimentos variados, tons de pedra, superfície lascada */
-function texPedraPiso(S, seed) {
+function* texPedraPiso(S, seed) {
   var r = rng(seed), fi = 6, fiadas = [], i, x, pal = [[214, 196, 160], [223, 207, 172], [200, 181, 150], [216, 192, 152], [206, 184, 164], [190, 184, 168], [226, 212, 184]];
   for (i = 0; i < fi; i++) { var b = [], off = r(); x = 0; while (x < 5.5) { x += r() < 0.45 ? 1 : (r() < 0.6 ? 1.5 : 2); b.push(Math.min(x, 6)); } if (b[b.length - 1] < 6) b.push(6); fiadas.push({ b: b, off: off * 0.8, c: b.map(function () { return Math.floor(r() * pal.length); }), t: b.map(function () { return 0.92 + r() * 0.16; }) }); }
   var n1 = reticula(seed + 1, 12, 12), n2 = reticula(seed + 2, 48, 48), n3 = reticula(seed + 3, 200, 200), n4 = reticula(seed + 4, 5, 5), px = S / fi;
-  return pintar(S, function (u, v, q) {
+  return yield* pintar(S, function (u, v, q) {
     var tv = v * fi, iy = Math.floor(tv), fv = tv - iy, F = fiadas[iy % fi], tu = ((u * 6 + F.off) % 6 + 6) % 6, k = 0, a = 0;
     while (k < F.b.length - 1 && tu > F.b[k]) k++;
     a = k ? F.b[k - 1] : 0;
@@ -235,30 +245,31 @@ function texPedraPiso(S, seed) {
   }, { ro: true, rel: 2.6 });
 }
 /* parede de pedra em filetes (canjiquinha): fiadas finas de alturas diferentes, pedras de tons terrosos, junta funda */
-function texPedraParede(S, seed) {
-  var r = rng(seed), fiadas = [], y = 0, i, pal = [[150, 112, 78], [172, 134, 94], [124, 94, 68], [188, 154, 114], [142, 122, 102], [104, 84, 64], [166, 120, 84], [200, 170, 130]];
-  while (y < 1) { var hh = 0.026 + r() * 0.034; if (1 - y - hh < 0.026) hh = 1 - y; var b = [], x = 0; while (x < 1) { x += 0.07 + r() * 0.24; if (1 - x < 0.07) x = 1; b.push(Math.min(x, 1)); }
-    fiadas.push({ y0: y, y1: y + hh, b: b, off: r(), c: b.map(function () { return Math.floor(r() * pal.length); }), t: b.map(function () { return 0.85 + r() * 0.3; }), p: b.map(function () { return 0.35 + r() * 0.65; }) }); y += hh; }
-  var n1 = reticula(seed + 1, 20, 20), n2 = reticula(seed + 2, 90, 90), n3 = reticula(seed + 3, 256, 256);
-  return pintar(S, function (u, v, q) {
+function* texPedraParede(S, seed) {
+  var r = rng(seed), fiadas = [], y = 0, pal = [[184, 156, 118], [198, 172, 134], [168, 140, 106], [208, 186, 150], [156, 134, 110], [190, 160, 120], [176, 150, 122], [214, 196, 164], [170, 126, 90], [146, 118, 92]];
+  while (y < 1) { var hh = 0.02 + r() * 0.028; if (1 - y - hh < 0.02) hh = 1 - y; var b = [], x = 0; while (x < 1) { x += 0.05 + r() * r() * 0.3; if (1 - x < 0.05) x = 1; b.push(Math.min(x, 1)); }
+    var tomF = 0.9 + r() * 0.2;
+    fiadas.push({ y0: y, y1: y + hh, b: b, off: r(), c: b.map(function () { var q = r(); return Math.floor((q < 0.86 ? q / 0.86 * 8 : 8 + (q - 0.86) / 0.14 * 2)); }), t: b.map(function () { return tomF * (0.88 + r() * 0.24); }), p: b.map(function () { return 0.3 + r() * 0.7; }) }); y += hh; }
+  var n1 = reticula(seed + 1, 20, 20), n2 = reticula(seed + 2, 90, 90), n3 = reticula(seed + 3, 256, 256), n4 = reticula(seed + 4, 3, 3);
+  return yield* pintar(S, function (u, v, q) {
     var k = 0, F, tu, j = 0, a;
     while (k < fiadas.length - 1 && v > fiadas[k].y1) k++;
     F = fiadas[k]; tu = ((u + F.off) % 1 + 1) % 1;
     while (j < F.b.length - 1 && tu > F.b[j]) j++;
     a = j ? F.b[j - 1] : 0;
-    var e = Math.min((tu - a), (F.b[j] - tu), (v - F.y0), (F.y1 - v)) * S, c = pal[F.c[j]], t = F.t[j];
-    var uu = u + j * 0.31 + k * 0.13, sup = n1(uu * 20, v * 20) * 0.5 + n2(uu * 90, v * 90) * 0.32 + n3(u * 256, v * 256) * 0.18, m = (sup - 0.5) * 0.36;
-    var rr = c[0] * t * (1 + m), g = c[1] * t * (1 + m), bb = c[2] * t * (1 + m), borda = Math.min(1, e / 5), h = F.p[j] * (0.45 + 0.55 * borda * (2 - borda)) + sup * 0.22, jw = 1.6;
-    if (e < jw + 2.5) { var kk = e < jw ? 1 : 1 - (e - jw) / 2.5; rr *= 1 - 0.72 * kk; g *= 1 - 0.72 * kk; bb *= 1 - 0.72 * kk; h *= 1 - kk; }
+    var e = Math.min((tu - a), (F.b[j] - tu), (v - F.y0), (F.y1 - v)) * S, c = pal[F.c[j]], t = F.t[j] * (0.93 + 0.14 * n4(u * 3, v * 3));
+    var uu = u + j * 0.31 + k * 0.13, sup = n1(uu * 20, v * 20) * 0.5 + n2(uu * 90, v * 90) * 0.32 + n3(u * 256, v * 256) * 0.18, m = (sup - 0.5) * 0.4;
+    var rr = c[0] * t * (1 + m), g = c[1] * t * (1 + m), bb = c[2] * t * (1 + m * 1.1), borda = Math.min(1, e / (S / 200)), h = F.p[j] * (0.4 + 0.6 * borda * (2 - borda)) + sup * 0.3, jw = S / 640;
+    if (e < jw + S / 400) { var kk = e < jw ? 1 : 1 - (e - jw) / (S / 400); rr *= 1 - 0.7 * kk; g *= 1 - 0.7 * kk; bb *= 1 - 0.7 * kk; h *= 1 - kk; }
     q.r = rr; q.g = g; q.b = bb; q.ro = 0.9; q.h = h;
-  }, { rel: 5.5 });
+  }, { rel: 6 });
 }
 /* madeira: veio corrido ao longo de u (lâmina) ou tábuas de deck (empilhadas em v) com juntas */
-function texMadeira(S, seed, pal, tabuas) {
+function* texMadeira(S, seed, pal, tabuas) {
   var nR = reticula(seed, 3, 14), nW = reticula(seed + 1, 4, 4), nF = reticula(seed + 2, 14, 420), nF2 = reticula(seed + 3, 40, 512), nP = reticula(seed + 4, 64, 1024), nC = reticula(seed + 5, 5, 5), nB = reticula(seed + 6, 2, 40);
   var dk = pal[0], md = pal[1], lt = pal[2], r = rng(seed + 7), tb = [], i;
   for (i = 0; i < (tabuas || 0); i++) tb.push({ off: r(), tom: 0.84 + r() * 0.3, topo: r() });
-  return pintar(S, function (u, v, q) {
+  return yield* pintar(S, function (u, v, q) {
     var tom = 1, h, ro = tabuas ? 0.7 : 0.42, uu = u, vv = v, e = 99, et = 99;
     if (tabuas) {
       var tv = v * tabuas, fl = Math.floor(tv), T = tb[fl % tabuas];
@@ -281,26 +292,26 @@ function texMadeira(S, seed, pal, tabuas) {
   }, { ro: true, rel: tabuas ? 2.4 : 0.7 });
 }
 /* azulejo retificado branco (colunas × linhas), esmalte levemente ondulado */
-function texAzulejo(S, seed) {
+function* texAzulejo(S, seed) {
   var nx = 4, ny = 2, n1 = reticula(seed, 9, 9), n2 = reticula(seed + 1, 40, 40), n3 = reticula(seed + 2, 150, 150);
-  return pintar(S, function (u, v, q) {
+  return yield* pintar(S, function (u, v, q) {
     var tu = u * nx, tv = v * ny, ix = Math.floor(tu), iy = Math.floor(tv), e = Math.min((tu - ix) * S / nx, (1 - tu + ix) * S / nx, (tv - iy) * S / ny, (1 - tv + iy) * S / ny);
     var tl = 1 + (hash2(ix, iy, seed) - 0.5) * 0.018, m = (n2(u * 40, v * 40) - 0.5) * 0.012, r = 240 * tl * (1 + m), g = 240 * tl * (1 + m), b = 236 * tl * (1 + m), ro = 0.11 + (n2(u * 40, v * 40) - 0.5) * 0.04, h = 1 + (n1(u * 9 + ix * 1.7, v * 9 + iy * 2.3) - 0.5) * 0.5;
     if (e < 3.4) { if (e < 1.3) { var j = 0.94 + (n3(u * 150, v * 150) - 0.5) * 0.2; r = 186 * j; g = 186 * j; b = 182 * j; ro = 0.9; h = 0; } else h *= (e - 1.3) / 2.1; }
     q.r = r; q.g = g; q.b = b; q.ro = ro; q.h = h;
   }, { ro: true, rel: 1.3 });
 }
-function texPastilha(S, seed) {
+function* texPastilha(S, seed) {
   var n = 16, pal = [[36, 126, 176], [56, 152, 194], [26, 104, 162], [84, 172, 204], [44, 138, 186]], n1 = reticula(seed, 64, 64);
-  return pintar(S, function (u, v, q) {
+  return yield* pintar(S, function (u, v, q) {
     var tu = u * n, tv = v * n, ix = Math.floor(tu), iy = Math.floor(tv), e = Math.min(tu - ix, 1 - tu + ix, tv - iy, 1 - tv + iy) * S / n, c = pal[Math.floor(hash2(ix, iy, seed) * pal.length)], t = 0.92 + hash2(ix, iy, seed + 3) * 0.16 + (n1(u * 64, v * 64) - 0.5) * 0.06;
     if (e < 1.5) { q.r = 214; q.g = 226; q.b = 230; } else { q.r = c[0] * t; q.g = c[1] * t; q.b = c[2] * t; }
   });
 }
 /* granito / pedra polida salpicada */
-function texGranito(S, seed, base, salp) {
+function* texGranito(S, seed, base, salp) {
   var n1 = reticula(seed, 90, 90), n2 = reticula(seed + 1, 230, 230), n3 = reticula(seed + 2, 12, 12);
-  return pintar(S, function (u, v, q) {
+  return yield* pintar(S, function (u, v, q) {
     var a = n1(u * 90, v * 90), b = n2(u * 230, v * 230), c = n3(u * 12, v * 12), m = 1 + (c - 0.5) * 0.12, k = 0;
     if (a > 0.66) k = (a - 0.66) * 2.6 * salp; else if (a < 0.3) k = -(0.3 - a) * 1.6;
     if (b > 0.78) k += (b - 0.78) * 3 * salp;
@@ -308,71 +319,75 @@ function texGranito(S, seed, base, salp) {
   }, { ro: true });
 }
 /* pintura: variação de tom quase invisível + relevo de rolo (fino) ou de grafiato (riscado, para fora) */
-function texPintura(S, seed, grafiato) {
+function* texPintura(S, seed, grafiato) {
   var n1 = reticula(seed, 4, 4), n2 = reticula(seed + 1, 17, 17), n3 = reticula(seed + 2, 110, 110), n4 = reticula(seed + 3, 256, 256), n5 = reticula(seed + 4, 180, 14);
-  return pintar(S, function (u, v, q) {
+  return yield* pintar(S, function (u, v, q) {
     var m = (n1(u * 4, v * 4) - 0.5) * (grafiato ? 0.06 : 0.022) + (n2(u * 17, v * 17) - 0.5) * (grafiato ? 0.04 : 0.012), c = 247 * (1 + m);
     q.r = c; q.g = c; q.b = c;
     q.h = grafiato ? n5(u * 180, v * 14) * 0.7 + n3(u * 110, v * 110) * 0.3 : n3(u * 110, v * 110) * 0.6 + n4(u * 256, v * 256) * 0.4;
   }, { rel: grafiato ? 2.4 : 1.5 });
 }
-function texConcreto(S, seed) {
+function* texConcreto(S, seed) {
   var n1 = reticula(seed, 5, 5), n2 = reticula(seed + 1, 30, 30), n3 = reticula(seed + 2, 190, 190);
-  return pintar(S, function (u, v, q) {
+  return yield* pintar(S, function (u, v, q) {
     var m = (n1(u * 5, v * 5) - 0.5) * 0.2 + (n2(u * 30, v * 30) - 0.5) * 0.12 + (n3(u * 190, v * 190) - 0.5) * 0.1, c = 168 * (1 + m);
     q.r = c; q.g = c * 0.99; q.b = c * 0.96; q.h = n2(u * 30, v * 30) * 0.4 + n3(u * 190, v * 190) * 0.6;
   }, { rel: 1.6 });
 }
 /* papel de parede: linho com listras finas em dois tons */
-function texPapel(S, seed) {
+function* texPapel(S, seed) {
   var n1 = reticula(seed, 256, 6), n2 = reticula(seed + 1, 6, 256), n3 = reticula(seed + 2, 7, 7);
-  return pintar(S, function (u, v, q) {
+  return yield* pintar(S, function (u, v, q) {
     var lin = (n1(u * 256, v * 6) - 0.5) * 0.09 + (n2(u * 6, v * 256) - 0.5) * 0.09, lis = Math.floor(u * 12) % 2, sub = Math.abs((u * 12) % 1 - 0.5) < 0.04 ? 0.93 : 1, m = (1 + lin + (n3(u * 7, v * 7) - 0.5) * 0.04) * sub;
     var c = lis ? [176, 186, 180] : [196, 203, 196];
     q.r = c[0] * m; q.g = c[1] * m; q.b = c[2] * m; q.h = 0.5 + lin * 3;
   }, { rel: 0.9 });
 }
-function texTelha(S) {
+function* texTelha(S) {
   var n1 = reticula(71, 30, 30), n2 = reticula(72, 120, 120);
-  return pintar(S, function (u, v, q) {
+  return yield* pintar(S, function (u, v, q) {
     var tu = u * 10, c = Math.abs((tu % 1) - 0.5) * 2, tv = (v * 6 + Math.floor(tu) * 0.5) % 1, sh = 0.62 + 0.38 * Math.sqrt(1 - c * c * 0.92), bo = tv < 0.06 ? 0.6 : 1, t = hash2(Math.floor(tu), Math.floor(v * 6 + Math.floor(tu) * 0.5), 5);
     var m = sh * bo * (0.84 + t * 0.3) * (1 + (n1(u * 30, v * 30) - 0.5) * 0.2 + (n2(u * 120, v * 120) - 0.5) * 0.12);
     q.r = 176 * m; q.g = 96 * m; q.b = 62 * m; q.h = Math.sqrt(1 - c * c * 0.92) * bo;
   }, { rel: 3 });
 }
-/* fachada de prédio vizinho: grade de janelas; devolve também o mapa de janelas acesas (noite) */
+/* fachada de prédio vizinho: faixas de laje, janelas de tamanhos variados, sacadas; devolve também as janelas acesas (noite) */
 function texFachada(seed, cor) {
   var W = 256, H = 512, c = tela(W, H), x = c.getContext('2d'), e = tela(W, H), y = e.getContext('2d'), r = rng(seed), i, j, cols = 4, rows = 8, cw = W / cols, rh = H / rows;
   x.fillStyle = 'rgb(' + cor.join(',') + ')'; x.fillRect(0, 0, W, H); y.fillStyle = '#000'; y.fillRect(0, 0, W, H);
-  for (i = 0; i < 900; i++) { x.fillStyle = 'rgba(0,0,0,' + (r() * 0.035) + ')'; x.fillRect(r() * W, r() * H, 2 + r() * 30, 1 + r() * 3); }
+  for (i = 0; i < 1400; i++) { x.fillStyle = 'rgba(' + (r() < 0.5 ? '0,0,0,' : '255,255,255,') + (r() * 0.04) + ')'; x.fillRect(r() * W, r() * H, 2 + r() * 40, 1 + r() * 3); }
+  var tipoCol = []; for (i = 0; i < cols; i++) tipoCol.push(r() < 0.35 ? 1 : 0);                  // 1 = coluna de sacadas
   for (j = 0; j < rows; j++) {
-    x.fillStyle = 'rgba(0,0,0,0.16)'; x.fillRect(0, j * rh + rh - 4, W, 4);
+    x.fillStyle = 'rgba(0,0,0,0.2)'; x.fillRect(0, j * rh + rh - 5, W, 3); x.fillStyle = 'rgba(255,255,255,0.22)'; x.fillRect(0, j * rh + rh - 8, W, 3);
     for (i = 0; i < cols; i++) {
-      var wx = i * cw + cw * 0.18, wy = j * rh + rh * 0.2, ww = cw * 0.64, wh = rh * 0.5, g = 34 + r() * 26;
-      x.fillStyle = 'rgb(' + (g * 0.72 | 0) + ',' + (g * 0.9 | 0) + ',' + (g * 1.18 | 0) + ')'; x.fillRect(wx, wy, ww, wh);
-      x.fillStyle = 'rgba(190,215,235,' + (0.1 + r() * 0.2) + ')'; x.fillRect(wx, wy, ww, wh * 0.45);
-      x.strokeStyle = 'rgba(235,235,235,0.9)'; x.lineWidth = 2; x.strokeRect(wx, wy, ww, wh); x.beginPath(); x.moveTo(wx + ww / 2, wy); x.lineTo(wx + ww / 2, wy + wh); x.stroke();
-      if (r() < 0.42) { y.fillStyle = r() < 0.75 ? 'rgb(255,' + (190 + r() * 40 | 0) + ',' + (120 + r() * 50 | 0) + ')' : 'rgb(190,215,255)'; y.globalAlpha = 0.45 + r() * 0.55; y.fillRect(wx + 2, wy + 2, ww - 4, wh - 4); y.globalAlpha = 1; }
+      var sac = tipoCol[i], ww = cw * (sac ? 0.74 : 0.5 + r() * 0.12), wh = rh * (sac ? 0.66 : 0.44), wx = i * cw + (cw - ww) / 2, wy = j * rh + rh * (sac ? 0.14 : 0.24), g = 26 + r() * 22;
+      x.fillStyle = 'rgb(' + (g * 0.75 | 0) + ',' + (g * 0.92 | 0) + ',' + (g * 1.15 | 0) + ')'; x.fillRect(wx, wy, ww, wh);
+      var gr = x.createLinearGradient(0, wy, 0, wy + wh); gr.addColorStop(0, 'rgba(170,200,230,' + (0.22 + r() * 0.2) + ')'); gr.addColorStop(0.6, 'rgba(120,150,180,0.05)'); x.fillStyle = gr; x.fillRect(wx, wy, ww, wh);
+      if (r() < 0.45) { x.fillStyle = 'rgba(232,226,212,' + (0.5 + r() * 0.35) + ')'; x.fillRect(wx + (r() < 0.5 ? 0 : ww * 0.5), wy, ww * 0.5, wh); }   // cortina fechada em meia janela
+      x.strokeStyle = 'rgba(240,240,238,0.95)'; x.lineWidth = 2; x.strokeRect(wx, wy, ww, wh); x.beginPath(); x.moveTo(wx + ww / 2, wy); x.lineTo(wx + ww / 2, wy + wh); x.stroke();
+      if (sac) { x.fillStyle = 'rgba(' + cor.map(function (v) { return Math.round(v * 0.86); }).join(',') + ',1)'; x.fillRect(wx - 5, wy + wh * 0.62, ww + 10, wh * 0.4); x.fillStyle = 'rgba(0,0,0,0.25)'; x.fillRect(wx - 5, wy + wh * 1.02, ww + 10, 3); }
+      else if (r() < 0.3) { x.fillStyle = 'rgba(226,226,222,1)'; x.fillRect(wx + ww * 0.1, wy + wh + 5, ww * 0.42, rh * 0.12); x.fillStyle = 'rgba(0,0,0,0.3)'; x.fillRect(wx + ww * 0.1, wy + wh + 5 + rh * 0.12, ww * 0.42, 2); }
+      if (r() < 0.42) { y.fillStyle = r() < 0.75 ? 'rgb(255,' + (190 + r() * 40 | 0) + ',' + (120 + r() * 50 | 0) + ')' : 'rgb(190,215,255)'; y.globalAlpha = 0.45 + r() * 0.55; y.fillRect(wx + 2, wy + 2, ww - 4, (sac ? 0.6 : 1) * wh - 4); y.globalAlpha = 1; }
     }
   }
   return { map: texDe(c, true), emi: texDe(e, true) };
 }
-function texMata(S, seed) {
+function* texMata(S, seed) {
   var n1 = reticula(seed, 7, 7), n2 = reticula(seed + 1, 26, 26), n3 = reticula(seed + 2, 90, 90);
-  return pintar(S, function (u, v, q) {
+  return yield* pintar(S, function (u, v, q) {
     var a = n1(u * 7, v * 7) * 0.4 + n2(u * 26, v * 26) * 0.38 + n3(u * 90, v * 90) * 0.22, t = clamp((a - 0.3) * 2.2, 0, 1);
     q.r = 30 + t * 62; q.g = 56 + t * 78; q.b = 24 + t * 30; q.h = a;
   }, { rel: 3 });
 }
-function texAsfalto(S, seed) {
+function* texAsfalto(S, seed) {
   var n1 = reticula(seed, 6, 6), n2 = reticula(seed + 1, 200, 200);
-  return pintar(S, function (u, v, q) { var c = 74 * (1 + (n1(u * 6, v * 6) - 0.5) * 0.16 + (n2(u * 200, v * 200) - 0.5) * 0.3); q.r = c; q.g = c; q.b = c * 1.04; });
+  return yield* pintar(S, function (u, v, q) { var c = 74 * (1 + (n1(u * 6, v * 6) - 0.5) * 0.16 + (n2(u * 200, v * 200) - 0.5) * 0.3); q.r = c; q.g = c; q.b = c * 1.04; });
 }
 /* ondas da piscina (DataTexture): RG = inclinação, B = cáustica, A = altura; periódica */
-function texOndas(S) {
+function* texOndas(S) {
   var r = rng(404), comp = [], i, x, y, H = new Float32Array(S * S), d = new Uint8Array(S * S * 4), mn = 1e9, mx = -1e9;
   for (i = 0; i < 14; i++) { var kx = Math.round((r() - 0.5) * 14), ky = Math.round((r() - 0.5) * 14); if (!kx && !ky) kx = 2; comp.push([kx, ky, r() * 6.283, 1 / Math.pow(hyp(kx, ky), 1.15)]); }
-  for (y = 0; y < S; y++) for (x = 0; x < S; x++) { var h = 0; for (i = 0; i < comp.length; i++) h += comp[i][3] * Math.sin(6.2831853 * (comp[i][0] * x + comp[i][1] * y) / S + comp[i][2]); H[y * S + x] = h; mn = Math.min(mn, h); mx = Math.max(mx, h); }
+  for (y = 0; y < S; y++) { for (x = 0; x < S; x++) { var h = 0; for (i = 0; i < comp.length; i++) h += comp[i][3] * Math.sin(6.2831853 * (comp[i][0] * x + comp[i][1] * y) / S + comp[i][2]); H[y * S + x] = h; mn = Math.min(mn, h); mx = Math.max(mx, h); } if (!(y & 7) && cedeu()) yield; }
   for (y = 0; y < S; y++) for (x = 0; x < S; x++) {
     var c = H[y * S + x], l = H[y * S + (x + S - 1) % S], rr = H[y * S + (x + 1) % S], u = H[((y + S - 1) % S) * S + x], dn = H[((y + 1) % S) * S + x], k = S / 256 * 6;
     var dx = (rr - l) * k, dy = (dn - u) * k, lap = (l + rr + u + dn - 4 * c) * k * k * 2.2, ca = clamp(0.32 - lap, 0, 1); i = (y * S + x) * 4;
