@@ -49,8 +49,9 @@ window.Planta = window.Planta || {};
   var TOL_DEDO = 10;           // px: até aqui o dedo conta como parado
   var TOL_MOUSE = 5;
   var DUPLO_MS = 400;
-  var ETQ_MIN = 0.35;          // lados menores não ganham etiqueta
-  var ETQ_ALT = 20;            // altura visível da etiqueta (px)
+  var ETQ_MIN = 0.03;          // todo lado ganha etiqueta (até dente de pilar); se não couber no zoom atual, vira um ponto de toque
+  var ETQ_ALT = 14;            // altura visível da etiqueta (px): pequena, como cota de planta
+  var ETQ_FONTE = 9;           // tamanho do número da etiqueta (px)
   var ETQ_TOQUE_L = 40, ETQ_TOQUE_A = 28;   // área de toque mínima (px)
   var ALCA_R = 24;             // raio visível da alça (px) -> 48 px de diâmetro; toque: 56 px
   var S_MAX = 600;             // px por metro
@@ -254,7 +255,7 @@ window.Planta = window.Planta || {};
     var v = { s: 40, tx: 0, ty: 0 };          // tela(px) = tx + x*s ; ty - y*s
     var sDesenhado = 0, sEnquadre = 0;
     var larg = 0, alt = 0;
-    var enquadrado = true, jaEnquadrou = false;
+    var enquadrado = true, jaEnquadrou = false, focado = false;
     var caixaAtual = null;                    // caixa da PLANTA (é ela que o enquadrar mostra)
     var FOLHA = 0.5;                          // quanto a folha de papel passa da planta, em metros (pode sangrar da tela)
     var destruido = false;
@@ -1057,7 +1058,7 @@ window.Planta = window.Planta || {};
           return [x0, y0, x1, y1];
         }
         item.arranjar = function (s) {
-          var q0 = limitar(Math.sqrt(A) * s / 110, 0.88, 1.3), passos = [], q, res = null, k, t;
+          var q0 = limitar(Math.sqrt(A) * s / 150, 0.76, 0.92), passos = [], q, res = null, k, t;      // nomes discretos: de ~10 a ~12 px
           for (q = q0; q > Q_MIN + 0.005; q *= 0.955) { passos.push(q); }
           passos.push(Q_MIN);
           /* o maior tamanho (acima de `piso`) em que esta variante cabe neste lugar */
@@ -1124,10 +1125,12 @@ window.Planta = window.Planta || {};
     function construirEtiquetas() {
       limpar(gEtq); etqs = [];
       var a = andarVisivel();
-      if (!a || modoAtual === 'ver') { return; }
-      var interativo = modoAtual === 'medidas';
+      if (!a) { return; }
+      /* 'medidas': todas as regiões; 'ver' e 'paredes': só a região escolhida. Em 'paredes' o toque escolhe parede,
+         então a etiqueta não responde; nos outros modos, tocar nela abre a medida. */
+      var interativo = modoAtual !== 'paredes';
       var regs = regioesDe(a);
-      if (!interativo) { regs = regs.filter(function (r) { return r.id === selReg || (selLado && r.id === selLado.regiaoId); }); }
+      if (modoAtual !== 'medidas') { regs = regs.filter(function (r) { return r.id === selReg || (selLado && r.id === selLado.regiaoId); }); }
       var medidas = (estado && estado.medidas) || {};
       regs.forEach(function (r, ordem) {
         var ls;
@@ -1148,8 +1151,9 @@ window.Planta = window.Planta || {};
           var desat = !conf && !!(med && med.desatualizada);            // valor digitado que deixou de bater com o desenho
           if (conf && L.eixo && Math.abs(valor - L.comp) > 0.03) { conf = false; desat = true; valor = L.comp; }   // rede de segurança para a mesma situação
           var s = String(G.formatar(valor)), partes = /^(.*\d)(\D*)$/.exec(s), num = partes ? partes[1] : s, uni = partes ? partes[2] : '';
-          var wt = largTexto((conf ? '' : '≈') + s, FONTE_NUM, 11, conf ? 700 : 500);
-          var w = Math.ceil(wt + 16 + (conf || desat ? 15 : 0)), h = ETQ_ALT;
+          uni = '';                                                    // cota em metros, sem escrever a unidade: cabe em parede pequena
+          var wt = largTexto((conf ? '' : '≈') + num, FONTE_NUM, ETQ_FONTE, conf ? 700 : 500);
+          var w = Math.ceil(wt + 9 + (conf || desat ? 10 : 0)), h = ETQ_ALT;
           var ang = Math.atan2(-ty, tx) * 180 / Math.PI;              // ao longo do lado, sem ficar de cabeça para baixo
           if (ang >= 90 - 1e-6) { ang -= 180; } else if (ang < -90 - 1e-6) { ang += 180; }
           var g = poe(gEtq, 'g', { 'class': 'pl-etq' + (conf ? ' pl-etq-ok' : (desat ? ' pl-etq-desat' : ' pl-etq-est')), 'data-regiao': r.id, 'data-lado': L.i });
@@ -1164,31 +1168,41 @@ window.Planta = window.Planta || {};
           }
           /* pílula com sombra leve; estimada: discreta, com ≈; confirmada: contorno e selo verdes com o visto;
              desatualizada: como a estimada, com contorno e um "!" na cor de aviso */
-          poe(gi, 'rect', { x: -w / 2, y: -h / 2 + 1.5, width: w, height: h, rx: h / 2, 'fill-opacity': 0.8 }, { fill: COR.sombra });
+          poe(gi, 'rect', { x: -w / 2, y: -h / 2 + 1, width: w, height: h, rx: h / 2, 'fill-opacity': 0.6 }, { fill: COR.sombra });
           var tx0;
           if (conf) {
             poe(gi, 'rect', { x: -w / 2, y: -h / 2, width: w, height: h, rx: h / 2 }, { fill: COR.chipBg });
             poe(gi, 'rect', { x: -w / 2, y: -h / 2, width: w, height: h, rx: h / 2, 'fill-opacity': 0.12, 'stroke-width': 1.5 }, { fill: COR.ok, stroke: COR.ok });
-            tx0 = poe(gi, 'text', { x: -7.5, y: 3.9, 'text-anchor': 'middle' }, { 'font-family': FONTE_NUM, 'font-size': '11px', 'font-weight': '700' });
+            tx0 = poe(gi, 'text', { x: -5, y: 3.2, 'text-anchor': 'middle' }, { 'font-family': FONTE_NUM, 'font-size': ETQ_FONTE + 'px', 'font-weight': '700' });
             poe(tx0, 'tspan', null, { fill: COR.chipFg }).textContent = num;
             if (uni) { poe(tx0, 'tspan', { 'fill-opacity': 0.7 }, { fill: COR.chipFg }).textContent = uni; }
-            poe(gi, 'circle', { cx: f2(w / 2 - 10), cy: 0, r: 6.3 }, { fill: COR.ok });
-            poe(gi, 'path', { d: 'M -3 0.2 l 2.2 2.3 l 3.9 -4.8', fill: 'none', 'stroke-width': 1.7, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'class': 'pl-etq-visto',
-              transform: 'translate(' + f2(w / 2 - 10) + ' 0) rotate(' + f(-ang) + ')' }, { stroke: COR.chipBg });          // o visto fica em pé mesmo na etiqueta deitada
+            poe(gi, 'circle', { cx: f2(w / 2 - 7), cy: 0, r: 4.6 }, { fill: COR.ok });
+            poe(gi, 'path', { d: 'M -2.1 0.2 l 1.6 1.6 l 2.8 -3.4', fill: 'none', 'stroke-width': 1.4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'class': 'pl-etq-visto',
+              transform: 'translate(' + f2(w / 2 - 7) + ' 0) rotate(' + f(-ang) + ')' }, { stroke: COR.chipBg });          // o visto fica em pé mesmo na etiqueta deitada
           } else {
             poe(gi, 'rect', { x: -w / 2, y: -h / 2, width: w, height: h, rx: h / 2, 'fill-opacity': 0.95, 'stroke-width': desat ? 1.4 : 1 }, { fill: COR.chipBg, stroke: desat ? COR.alerta : COR.chipBorda });
-            tx0 = poe(gi, 'text', { x: desat ? -7.5 : 0, y: 3.9, 'text-anchor': 'middle' }, { 'font-family': FONTE_NUM, 'font-size': '11px', 'font-weight': '500' });
+            tx0 = poe(gi, 'text', { x: desat ? -5 : 0, y: 3.2, 'text-anchor': 'middle' }, { 'font-family': FONTE_NUM, 'font-size': ETQ_FONTE + 'px', 'font-weight': '500' });
             poe(tx0, 'tspan', null, { fill: COR.apagado }).textContent = '≈';
             poe(tx0, 'tspan', { 'fill-opacity': 0.9 }, { fill: COR.chipFg }).textContent = num;
             if (uni) { poe(tx0, 'tspan', null, { fill: COR.apagado }).textContent = uni; }
             if (desat) {
-              poe(gi, 'circle', { cx: f2(w / 2 - 10), cy: 0, r: 6.3 }, { fill: COR.alerta });
-              poe(gi, 'path', { d: 'M 0 -3.3 v 3.7 M 0 3.2 v 0.1', fill: 'none', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'class': 'pl-etq-aviso',
-                transform: 'translate(' + f2(w / 2 - 10) + ' 0) rotate(' + f(-ang) + ')' }, { stroke: COR.chipBg });
+              poe(gi, 'circle', { cx: f2(w / 2 - 7), cy: 0, r: 4.6 }, { fill: COR.alerta });
+              poe(gi, 'path', { d: 'M 0 -2.4 v 2.7 M 0 2.3 v 0.1', fill: 'none', 'stroke-width': 1.4, 'stroke-linecap': 'round', 'class': 'pl-etq-aviso',
+                transform: 'translate(' + f2(w / 2 - 7) + ' 0) rotate(' + f(-ang) + ')' }, { stroke: COR.chipBg });
             }
           }
+          /* ponto de toque: aparece no lugar da etiqueta enquanto ela não cabe no zoom atual */
+          var gp = null;
+          if (interativo) {
+            gp = poe(gEtq, 'g', { 'class': 'pl-etq-ponto' + (conf ? ' pl-etq-ponto-ok' : ''), 'data-regiao': r.id, 'data-lado': L.i }, { display: 'none', cursor: 'pointer' });
+            gp.__pl = { tipo: 'etq', regiaoId: r.id, i: L.i };
+            poe(gp, 'circle', { r: 15, fill: 'transparent', 'class': 'pl-etq-toque' }, { 'pointer-events': 'all' });
+            poe(gp, 'circle', { r: 4.4, cy: 0.8, 'fill-opacity': 0.5 }, { fill: COR.sombra });
+            poe(gp, 'circle', { r: 3.9, 'stroke-width': 1.4 }, { fill: conf ? COR.ok : COR.chipBg, stroke: conf ? COR.chipBg : (desat ? COR.alerta : COR.sel) });
+            if (!conf) { poe(gp, 'circle', { r: 1.3 }, { fill: desat ? COR.alerta : COR.sel }); }
+          }
           var rad = ang * Math.PI / 180;
-          etqs.push({ g: g, mx: mx, my: my, nix: -nf[0], niy: -nf[1], tx: tx, ty: ty, comp: L.comp,
+          etqs.push({ g: g, gp: gp, pvis: null, mx: mx, my: my, nix: -nf[0], niy: -nf[1], tx: tx, ty: ty, comp: L.comp,
             prof: raio(r.pts, mx, my, -nf[0], -nf[1], L.i), w: w, h: h, ca: Math.abs(Math.cos(rad)), sa: Math.abs(Math.sin(rad)),
             conf: conf, desat: desat, sel: r.id === selReg, ordem: ordem * 1000 + L.i, vis: null, regiaoId: r.id, i: L.i });
         });
@@ -1236,6 +1250,18 @@ window.Planta = window.Planta || {};
           if (e.vis !== true) { e.g.style.display = ''; e.vis = true; }
           e.g.setAttribute('transform', 'translate(' + (pos[0] / s).toFixed(4) + ' ' + (pos[1] / s).toFixed(4) + ') scale(' + (1 / s).toPrecision(6) + ')');
         } else if (e.vis !== false) { e.g.style.display = 'none'; e.vis = false; }
+        /* sem lugar para a etiqueta: um ponto sobre o lado (um pouco para dentro) abre a mesma medida */
+        if (e.gp) {
+          var pp = null;
+          if (!pos) {
+            cx = e.mx * s + e.nix * 3; cy = -e.my * s - e.niy * 3;
+            if (livre(cx - 3.5, cy - 3.5, cx + 3.5, cy + 3.5)) { pp = [cx, cy]; postos.push([cx - 4.5, cy - 4.5, cx + 4.5, cy + 4.5]); }
+          }
+          if (pp) {
+            if (e.pvis !== true) { e.gp.style.display = ''; e.pvis = true; }
+            e.gp.setAttribute('transform', 'translate(' + (pp[0] / s).toFixed(4) + ' ' + (pp[1] / s).toFixed(4) + ') scale(' + (1 / s).toPrecision(6) + ')');
+          } else if (e.pvis !== false) { e.gp.style.display = 'none'; e.pvis = false; }
+        }
       }
     }
 
@@ -1771,6 +1797,30 @@ window.Planta = window.Planta || {};
       },
       /* extras (fora do contrato, descritos em notas/b.md) */
       margem: function (m) { margem = lerMargem(m); if (enquadrado && jaEnquadrou) { enquadrar(); } return vista; },
+      /* leva a planta até a região caber inteira na parte livre da tela (aproxima; só afasta se ela não aparecia toda); desfocar() volta ao
+         enquadramento de antes se foi o focar() que saiu dele */
+      focar: function (regiaoId) {
+        var a = andarVisivel(), r = a ? regiaoPorId(a, regiaoId) : null, x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, k, lw, lh, w, h, s, folga = 0.32;
+        medir();
+        if (!r || !r.pts || !(larg > 0 && alt > 0)) { return vista; }
+        for (k = 0; k < r.pts.length; k++) { x0 = Math.min(x0, r.pts[k][0]); x1 = Math.max(x1, r.pts[k][0]); y0 = Math.min(y0, r.pts[k][1]); y1 = Math.max(y1, r.pts[k][1]); }
+        x0 -= folga; y0 -= folga; x1 += folga; y1 += folga; w = x1 - x0; h = y1 - y0;
+        lw = Math.max(40, larg - margem.esq - margem.dir); lh = Math.max(40, alt - margem.topo - margem.base);
+        s = limitar(Math.min(lw / w, lh / h), sMin(), S_MAX);
+        if (!(s > v.s * 1.06)) {                       // já está perto o bastante: só garante que a região aparece inteira
+          var ex = x0 * v.s + v.tx, ey = -y1 * v.s + v.ty;
+          if (ex >= margem.esq - 2 && ex + w * v.s <= margem.esq + lw + 2 && ey >= margem.topo - 2 && ey + h * v.s <= margem.topo + lh + 2) { return vista; }
+          s = Math.min(v.s, s);
+        }
+        if (enquadrado) { focado = true; }
+        v.s = s;
+        v.tx = margem.esq + (lw - w * s) / 2 - x0 * s;
+        v.ty = margem.topo + (lh - h * s) / 2 + y1 * s;
+        enquadrado = false;
+        aplicar();
+        return vista;
+      },
+      desfocar: function () { if (focado) { focado = false; enquadrar(); } return vista; },
       escala: function () { return v.s; },
       /* põe o ponto (x, y) da planta no meio da tela, opcionalmente com `escala` px por metro */
       centrar: function (x, y, escala) {

@@ -62,9 +62,9 @@ var A1 = {
   id: 'a1', nome: '1º andar',
   comodos: [
     comodo('sala', 'Sala', 40, [P(-1.1, -0.25), P(-1.1, 4.55), P(0, 4.55), P(0, 7.2), P(3.0, 7.2), P(3.0, 3.65), P(4.45, 3.65), P(4.45, 2.5), P(3.0, 2.5), P(3.0, -0.25)], 1.2, 4.0),
-    comodo('suite', 'Suíte', 40, [P(3.15, 3.8), P(3.15, 7.2), P(5.0, 7.2), P(5.95, 6.25), P(5.95, 3.8)], 4.5, 5.6),
+    comodo('suite', 'Quarto Vovô e Vovó', 40, [P(3.15, 3.8), P(3.15, 7.2), P(5.0, 7.2), P(5.95, 6.25), P(5.95, 3.8)], 4.5, 5.6),
     comodo('banho_suite', 'Banho suíte', 0, [P(6.1, 3.8), P(6.1, 6.1), P(8.0, 4.2), P(8.0, 3.8)], 6.75, 4.78),
-    comodo('quarto2', 'Quarto 2', 40, ret(4.6, 0.9, 8.0, 3.65), 6.3, 2.35),
+    comodo('quarto2', 'Quarto Letícia', 40, ret(4.6, 0.9, 8.0, 3.65), 6.3, 2.35),
     comodo('banho_social', 'Banho social', 0, ret(3.3, 0.6, 4.45, 2.35), 3.87, 2.12),
     comodo('cozinha', 'Cozinha', 30, [P(-3.2, 0.9), P(-3.2, 7.2), P(-2.05, 7.2), P(-2.05, 4.55), P(-1.25, 4.55), P(-1.25, 0.9)], -1.95, 3.1),
     comodo('quarto_servico', 'Quarto de serviço', 40, ret(-1.9, 4.7, -0.15, 7.2), -1.35, 6.2),
@@ -174,7 +174,7 @@ var A2 = {
     comodo('sala_sup', 'Sala de cima', 40, ret(-0.6, -0.25, 3.0, 4.2), 1.45, 2.95),
     comodo('hall_sup', 'Hall', 40, ret(-1.55, -0.25, -0.75, 1.3), -1.15, 0.62),
     comodo('banho_sup', 'Banheiro', 0, ret(-3.35, -0.25, -1.7, 1.3), -2.75, 0.75),
-    comodo('quarto_sup', 'Quarto de cima', 40, ret(-3.35, 1.45, -0.75, 4.2), -2.1, 3.1)
+    comodo('quarto_sup', 'Quarto Pai e Mãe', 40, ret(-3.35, 1.45, -0.75, 4.2), -2.1, 3.1)
   ],
   areas: [
     /* terraço em L: faixa na frente do bloco + área do lado da avenida, com um canto chanfrado a 45° */

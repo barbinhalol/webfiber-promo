@@ -28,9 +28,9 @@ def rect(x0, y0, x1, y1): return [(x0, y0), (x0, y1), (x1, y1), (x1, y0)]
 # ---------------- cômodos (polígonos internos) ----------------
 ROOMS = {
     'sala': dict(nome='SALA', piso=40, poly=[(-1.1, -0.25), (-1.1, 4.55), (0, 4.55), (0, 7.2), (3.0, 7.2), (3.0, 3.65), (4.45, 3.65), (4.45, 2.5), (3.0, 2.5), (3.0, -0.25)]),
-    'suite': dict(nome='SUÍTE', piso=40, poly=[(3.15, 3.8), (3.15, 7.2), (5.0, 7.2), (5.95, 6.25), (5.95, 3.8)]),
+    'suite': dict(nome='QUARTO VOVÔ\nE VOVÓ', piso=40, poly=[(3.15, 3.8), (3.15, 7.2), (5.0, 7.2), (5.95, 6.25), (5.95, 3.8)]),
     'banho_suite': dict(nome='BANHO\nSUÍTE', piso=0, poly=[(6.1, 3.8), (6.1, 6.1), (8.0, 4.2), (8.0, 3.8)]),
-    'quarto2': dict(nome='QUARTO 2', piso=40, poly=rect(4.6, 0.9, 8.0, 3.65)),
+    'quarto2': dict(nome='QUARTO\nLETÍCIA', piso=40, poly=rect(4.6, 0.9, 8.0, 3.65)),
     'banho_social': dict(nome='BANHO\nSOCIAL', piso=0, poly=rect(3.3, 0.6, 4.45, 2.35)),
     'cozinha': dict(nome='COZINHA', piso=30, poly=[(-3.2, 0.9), (-3.2, 7.2), (-2.05, 7.2), (-2.05, 4.55), (-1.25, 4.55), (-1.25, 0.9)]),
     'quarto_servico': dict(nome='QUARTO DE\nSERVIÇO', piso=40, poly=rect(-1.9, 4.7, -0.15, 7.2)),
@@ -188,9 +188,9 @@ nome(1.2, 4.0, 'SALA', '≈ 7,4 m de comprimento', 20)
 txt(1.2, 3.52, '4,1 m no fundo · 3,0 m na frente', 12, MUTED, 500)
 txt(-0.6, 1.08, 'HALL', 11, INK, 700)
 txt(3.72, 3.12, 'circulação', 11, MUTED, 500)
-nome(4.5, 5.6, 'SUÍTE', '≈ 2,8 × 3,4 m', 19)
+nome(4.5, 5.6, 'QUARTO VOVÔ\nE VOVÓ', '≈ 2,8 × 3,4 m', 13)
 txt(6.75, 4.78, 'BANHO SUÍTE', 10, INK, 700)
-nome(6.3, 2.35, 'QUARTO 2', '≈ 3,4 × 2,8 m', 19)
+nome(6.3, 2.35, 'QUARTO\nLETÍCIA', '≈ 3,4 × 2,8 m', 15)
 txt(3.87, 2.12, 'BANHO SOCIAL', 10, INK, 700)
 nome(-1.95, 3.1, 'COZINHA', '≈ 2,0 × 3,7 m', 15)
 nome(-1.35, 6.2, 'QUARTO DE\nSERVIÇO', '≈ 1,8 × 2,5 m', 12)
@@ -228,15 +228,15 @@ A('<line x1="%d" y1="%d" x2="%d" y2="%d" stroke="#d9d6cd" stroke-width="1.5"/>' 
 A('<text x="%d" y="%d" font-size="19" font-weight="700" fill="%s">Pontos a confirmar</text>' % (MX, ly + 14, INK))
 dv = ['Quarto de serviço (com armários): no vídeo a entrada é pela área de serviço. Ele tem outra porta? A janela dele dá para a varanda?',
       'Sala: pela foto ela é mais larga no fundo, do lado da TV (≈ 4,1 m), e mais estreita perto da varanda (≈ 3,0 m), por causa do quarto de serviço. É isso?',
-      'Varanda: faixa única, com três faces e a mesma largura, dá para andar da sala até o quarto 2. O ângulo dos cantos eu ajusto quando chegar a foto de fora.']
+      'Varanda: faixa única, com três faces e a mesma largura, dá para andar da sala até o Quarto Letícia. O ângulo dos cantos eu ajusto quando chegar a foto de fora.']
 for k, t in enumerate(dv):
     yy = ly + 50 + k * 34
     A('<circle cx="%d" cy="%d" r="13" fill="%s"/><text x="%d" y="%d" font-size="15" font-weight="700" fill="#fff" text-anchor="middle">%d</text>' % (MX + 13, yy - 5, RED, MX + 13, yy, k + 1))
     A('<text x="%d" y="%d" font-size="15.5" fill="%s">%s</text>' % (MX + 38, yy, INK, t))
 ty = ly + 50 + 3 * 34 + 26
 A('<text x="%d" y="%d" font-size="19" font-weight="700" fill="%s">Medidas estimadas pelas lajotas</text>' % (MX, ty, INK))
-tab = [('Sala', 'foto e vídeo', '≈ 7,4 m de comprimento; 4,1 m no fundo e 3,0 m na frente'), ('Suíte', '7 × 8½ lajotas de 40', '≈ 2,8 × 3,4 m'),
-       ('Quarto 2', '8½ × 7 de 40', '≈ 3,4 × 2,8 m'), ('Cozinha', '6½ × 12 de 30', '≈ 2,0 × 3,7 m'),
+tab = [('Sala', 'foto e vídeo', '≈ 7,4 m de comprimento; 4,1 m no fundo e 3,0 m na frente'), ('Quarto Vovô e Vovó (suíte)', '7 × 8½ lajotas de 40', '≈ 2,8 × 3,4 m'),
+       ('Quarto Letícia', '8½ × 7 de 40', '≈ 3,4 × 2,8 m'), ('Cozinha', '6½ × 12 de 30', '≈ 2,0 × 3,7 m'),
        ('Área de serviço', '4 × 8½ de 30', '≈ 1,2 × 2,6 m'), ('Quarto de serviço', '4½ × 6 de 40', '≈ 1,8 × 2,5 m'),
        ('Hall e lavabo', 'estimado', 'hall ≈ 1,0 × 1,1 m · lavabo ≈ 1,25 × 0,95 m'), ('Varanda', 'estimada', '≈ 1,2 m de largura em toda a volta')]
 colw = (W - 2 * MX) / 2
