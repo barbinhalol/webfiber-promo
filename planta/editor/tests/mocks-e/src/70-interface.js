@@ -34,7 +34,7 @@ var CSS_3D = [
   '.p3d-barra{width:min(260px,70%);height:6px;border-radius:3px;background:var(--pl-linha,#d5dbe1);overflow:hidden}.p3d-barra i{display:block;height:100%;width:0;background:var(--pl-sel,#d4460c);transition:width .2s}',
   '.p3d-folha{position:absolute;left:max(8px,env(safe-area-inset-left,0px));right:max(8px,env(safe-area-inset-right,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px));max-height:min(50%,410px);overflow:auto;padding:10px 12px 12px;display:flex;flex-direction:column;gap:8px;background:var(--pl-papel,#fbfcfd);color:var(--pl-tinta,#131b26);border:1px solid var(--pl-linha,#d5dbe1);border-radius:12px;box-shadow:var(--pl-ui-sombra-3,0 12px 32px rgba(0,0,0,.3));touch-action:pan-y}',
   '.p3d-folha .p3d-cab{margin-bottom:0}.p3d-tit{display:flex;flex-direction:column;gap:1px;min-width:0}.p3d-tit span{font-size:12.5px;color:var(--pl-apagado,#515d6b)}',
-  '.p3d-x{min-width:44px!important;width:44px;padding:0;justify-content:center;flex:none}',
+  '.p3d-x{min-width:44px!important;width:44px;padding:0;justify-content:center;flex:none}.p3d-folha .p3d-cab{gap:6px}.p3d-folha .p3d-tit{flex:1 1 auto}',
   '.p3d-seg,.p3d-acoes,.p3d-rod{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.p3d-seg .p3d-item,.p3d-acoes .p3d-item{flex:1 1 0;text-align:center;white-space:nowrap}',
   '.p3d-cats{display:flex;gap:6px;overflow-x:auto;touch-action:pan-x;padding-bottom:2px;flex:none}.p3d-cats .p3d-item{flex:none;white-space:nowrap}',
   '.p3d-folha .p3d-cab,.p3d-folha .p3d-seg,.p3d-folha .p3d-acoes,.p3d-folha .p3d-rod{flex:none}.p3d-folha .p3d-grade{flex:1 1 auto;min-height:96px;overflow-y:auto;touch-action:pan-y;padding:1px}',
@@ -44,6 +44,9 @@ var CSS_3D = [
   '.p3d-cor{min-width:44px;height:44px;padding:0;border-radius:8px;border:1px solid rgba(0,0,0,.4);cursor:pointer}',
   '.p3d-cor[aria-pressed="true"]{outline:3px solid var(--pl-sel,#d4460c);outline-offset:1px}',
   '.p3d-nomecor{font-weight:600}.p3d-txt{margin:0;font-size:13.5px}',
+  '.p3d-rotulo{position:absolute;transform:translate(-50%,-100%);padding:4px 9px;font-size:12.5px;font-weight:600;white-space:nowrap;pointer-events:none}',
+  '.p3d-regua{display:flex;align-items:center;gap:8px;flex:none}.p3d-regua input{flex:1 1 auto;min-width:0;height:44px;margin:0;accent-color:var(--pl-sel,#d4460c);touch-action:none;cursor:pointer}.p3d-regua b{min-width:3.4em;text-align:right;font-family:var(--pl-fonte-num,ui-monospace,Menlo,Consolas,monospace)}',
+  '.p3d-acoes .p3d-seta{flex:0 0 44px;min-width:44px;padding:0;font-size:19px;line-height:1}',
   '.p3d-com-folha .p3d-manche{bottom:calc(var(--p3d-folha,0px) + 14px + env(safe-area-inset-bottom,0px))}',
   '.p3d-com-folha .p3d-dica{bottom:calc(var(--p3d-folha,0px) + 150px + env(safe-area-inset-bottom,0px))}',
   '.p3d [hidden]{display:none!important}',
@@ -55,7 +58,7 @@ var CSS_3D = [
   /* celular deitado (janela baixa): botões só com ícone em duas colunas finas à direita, mapa menor, manche menor, dica embaixo no meio, e a folha vira um painel de lado */
   '@media (max-height:520px){.p3d-lado{width:92px;max-width:none;flex-direction:row;flex-wrap:wrap;justify-content:flex-end;gap:4px;top:max(8px,env(safe-area-inset-top,0px))}.p3d-mapa{width:72px;height:72px}.p3d-lado .p3d-bt{width:44px;min-width:44px;padding:0;justify-content:center;position:relative}.p3d-lado .p3d-bt span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.p3d-manche,.p3d-com-folha .p3d-manche{width:104px;height:104px;bottom:calc(12px + env(safe-area-inset-bottom,0px))}.p3d-dica,.p3d-com-folha .p3d-dica{left:calc(50% + 12px);bottom:calc(10px + env(safe-area-inset-bottom,0px));max-width:min(42%,330px);font-size:12.5px;padding:6px 10px}.p3d-folha{left:auto;right:calc(104px + max(12px,env(safe-area-inset-right,0px)));top:max(8px,env(safe-area-inset-top,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px));width:min(48%,330px);max-height:none}.p3d-topo{padding:5px 9px}.p3d-folha .p3d-grade{max-height:none;min-height:52px;flex:1 1 auto}}',
   /* tela cheia (quem liga é o app, por Planta.tresd.foco): só a imagem, o controle de andar e a tela de espera; o canto de cima à direita fica livre para o botão do app */
-  '.p3d-foco .p3d-topo,.p3d-foco .p3d-lado,.p3d-foco .p3d-dica,.p3d-foco .p3d-lista,.p3d-foco .p3d-folha,.p3d-foco .p3d-refino{display:none!important}',
+  '.p3d-foco .p3d-topo,.p3d-foco .p3d-lado,.p3d-foco .p3d-dica,.p3d-foco .p3d-lista,.p3d-foco .p3d-folha,.p3d-foco .p3d-refino,.p3d-foco .p3d-rotulo{display:none!important}',
   '.p3d-foco .p3d-espera{padding-top:max(76px,calc(env(safe-area-inset-top,0px) + 70px))}'
 ].join('\n');
 var ICO = {
@@ -93,17 +96,21 @@ function criarInterface(cont, acao) {
 
   /* ---- folha de baixo dos modos Pintar e Móveis (etapa 2) ---- */
   function medirFolha() { raiz.style.setProperty('--p3d-folha', folha.hidden ? '0px' : (folha.offsetHeight + 8) + 'px'); if (folha.hidden) raiz.classList.remove('p3d-com-folha'); else raiz.classList.add('p3d-com-folha'); }
-  function cabFolha(titulo, sub) {
+  function cabFolha(titulo, sub, hist) {                                // hist: [há o que desfazer, há o que refazer] → botões ↶ ↷ ao lado do X
     folha.textContent = ''; folha.setAttribute('aria-label', titulo);
     var cab = el('div', 'p3d-cab', folha), t = el('div', 'p3d-tit', cab), fe;
     el('b', '', t).textContent = titulo; if (sub) el('span', '', t).textContent = sub;
+    if (hist) [['p3d-desfazer', '↶', 'Desfazer a última mudança da decoração', 'deco-desfazer', hist[0]], ['p3d-refazer', '↷', 'Refazer', 'deco-refazer', hist[1]]].forEach(function (q) {
+      var b = el('button', 'p3d-bt p3d-x', cab); b.type = 'button'; b.id = q[0]; b.textContent = q[1]; b.style.fontSize = '20px'; b.setAttribute('aria-label', q[2]); b.title = q[2]; b.disabled = !q[4];
+      b.addEventListener('click', function (e) { e.stopPropagation(); acao(q[3]); });
+    });
     fe = el('button', 'p3d-bt p3d-x', cab, ICO.fechar); fe.type = 'button'; fe.id = 'p3d-folha-fechar'; fe.setAttribute('aria-label', 'Fechar'); fe.addEventListener('click', function () { acao('modo', null); });
   }
   function item(pai, id, txt, fn) { var b = el('button', 'p3d-item', pai); b.type = 'button'; if (id) b.id = id; b.textContent = txt; b.addEventListener('click', function (e) { e.stopPropagation(); fn(); }); return b; }
   ui.modo = function (m) { bPintar.setAttribute('aria-pressed', m === 'pintar' ? 'true' : 'false'); bMoveis.setAttribute('aria-pressed', m === 'moveis' ? 'true' : 'false'); if (!m) { folha.hidden = true; medirFolha(); } else abrirLista(false); };
-  ui.folhaPintar = function (d) {                                      // d: null (falta escolher a parede) | { nome, fora, todo, cor }
+  ui.folhaPintar = function (d, hist) {                                // d: null (falta escolher a parede) | { nome, fora, todo, cor }; hist: [há o que desfazer, há o que refazer]
     var seg, g, rod, b;
-    folha.hidden = false; cabFolha('Pintar', d ? d.nome : 'Escolha uma parede');
+    folha.hidden = false; cabFolha('Pintar', d ? d.nome : 'Escolha uma parede', hist || [false, false]);
     if (!d) { el('p', 'p3d-txt', folha).textContent = 'Toque numa parede para escolher a cor dela. Azulejo, piso e teto não são pintados.'; medirFolha(); return; }
     seg = el('div', 'p3d-seg', folha);
     b = item(seg, 'p3d-so-parede', 'Só esta parede', function () { acao('pintar-alvo', false); }); b.setAttribute('aria-pressed', d.todo ? 'false' : 'true');
@@ -120,14 +127,32 @@ function criarInterface(cont, acao) {
   ui.folhaMoveis = function (d) {                                      // d: { cat, sofa, originais, sel: null | { nome, modelo } }
     var r, cs, g, b;
     folha.hidden = false;
-    if (d.sel) {
-      cabFolha(d.sel.nome, 'Arraste o móvel pelo chão para mudar de lugar');
-      r = el('div', 'p3d-acoes', folha);
-      item(r, 'p3d-girar', 'Girar', function () { acao('movel-girar'); }); if (d.sel.modelo) item(r, 'p3d-modelo', 'Modelo: ' + d.sel.modelo.toLowerCase(), function () { acao('movel-modelo'); });
-      item(r, 'p3d-remover', 'Remover', function () { acao('movel-remover'); }); item(r, 'p3d-pronto', 'Pronto', function () { acao('movel-soltar'); });
+    if (d.sel && d.sel.levar) {                                        // "Levar para…": os outros cômodos do andar
+      cabFolha(d.sel.nome, 'Levar para qual cômodo?'); g = el('div', 'p3d-grade', folha);
+      d.sel.levar.forEach(function (c) { item(g, '', c[1], function () { acao('movel-levar', c[0]); }).setAttribute('data-levar', c[0]); });
+      item(el('div', 'p3d-rod', folha), 'p3d-levar-voltar', 'Voltar', function () { acao('movel-levar'); });
       medirFolha(); return;
     }
-    cabFolha('Móveis', 'Toque numa peça para pôr aqui, ou num móvel da casa para mexer nele');
+    if (d.sel) {
+      cabFolha(d.sel.nome, 'Arraste pelo chão para mudar de lugar', d.desfaz);
+      r = el('div', 'p3d-acoes', folha);
+      b = item(r, 'p3d-girar-e', '↺', function () { acao('movel-girar', 15); }); b.className += ' p3d-seta'; b.setAttribute('aria-label', 'Girar 15 graus para a esquerda'); b.title = 'Girar 15°';
+      b = item(r, 'p3d-girar', '↻', function () { acao('movel-girar', -15); }); b.className += ' p3d-seta'; b.setAttribute('aria-label', 'Girar 15 graus para a direita'); b.title = 'Girar 15°';
+      item(r, 'p3d-duplicar', 'Duplicar', function () { acao('movel-duplicar'); }); item(r, 'p3d-remover', 'Remover', function () { acao('movel-remover'); }); item(r, 'p3d-pronto', 'Pronto', function () { acao('movel-soltar'); });
+      r = el('div', 'p3d-regua', folha); el('span', '', r).textContent = 'Giro';
+      var rg = el('input', '', r), val = el('b', '', r); rg.type = 'range'; rg.id = 'p3d-giro'; rg.min = '-180'; rg.max = '180'; rg.step = '5'; rg.value = String(d.sel.giro); rg.setAttribute('aria-label', 'Giro do móvel, de menos 180 a 180 graus'); val.textContent = d.sel.giro + '°';
+      rg.addEventListener('input', function () { val.textContent = rg.value + '°'; acao('movel-giro', +rg.value); });
+      rg.addEventListener('change', function () { acao('movel-giro-fim'); });
+      ['pointerdown', 'pointermove', 'pointerup'].forEach(function (n) { rg.addEventListener(n, function (e) { e.stopPropagation(); }); });
+      r = el('div', 'p3d-acoes', folha);
+      [['p3d-seta-e', '←', 'Esquerda', [-1, 0]], ['p3d-seta-f', '↑', 'Afastar', [0, 1]], ['p3d-seta-t', '↓', 'Aproximar', [0, -1]], ['p3d-seta-d', '→', 'Direita', [1, 0]]].forEach(function (q) {
+        b = el('button', 'p3d-item p3d-seta', r); b.type = 'button'; b.id = q[0]; b.textContent = q[1]; b.setAttribute('aria-label', q[2] + ' 1 centímetro'); b.title = q[2] + ' (1 cm)';
+        segurar(b, function () { acao('movel-empurra', q[3]); }, function () { acao('movel-empurra-fim'); });
+      });
+      item(r, 'p3d-levar', 'Levar para…', function () { acao('movel-levar'); }); if (d.sel.modelo) item(r, 'p3d-modelo', 'Modelo: ' + d.sel.modelo.toLowerCase(), function () { acao('movel-modelo'); });
+      medirFolha(); return;
+    }
+    cabFolha('Móveis', 'Toque numa peça para pôr aqui, ou num móvel da casa para mexer nele', d.desfaz);
     cs = el('div', 'p3d-cats', folha); g = el('div', 'p3d-grade', folha);
     CATEGORIAS.forEach(function (c) {
       b = item(cs, '', c[1], function () { acao('movel-cat', c[0]); }); b.setAttribute('data-cat', c[0]); b.setAttribute('aria-pressed', c[0] === d.cat ? 'true' : 'false');
@@ -139,6 +164,15 @@ function criarInterface(cont, acao) {
     medirFolha();
   };
   ui.foco = function (sim) { if (sim) { raiz.classList.add('p3d-foco'); abrirLista(false); } else raiz.classList.remove('p3d-foco'); medirFolha(); };
+  var rotulo = el('div', 'p3d-rotulo p3d-chip', raiz); rotulo.hidden = true;
+  ui.rotulo = function (t, x, y) { if (!t) { rotulo.hidden = true; return; } rotulo.textContent = t; rotulo.hidden = false; rotulo.style.left = clamp(x, 60, Math.max(60, raiz.clientWidth - 60)).toFixed(0) + 'px'; rotulo.style.top = clamp(y, 40, Math.max(40, raiz.clientHeight - 20)).toFixed(0) + 'px'; };
+  function segurar(b, fn, fim) {                                        // botão que repete enquanto fica apertado (setas de 1 cm)
+    var t = 0, iv = 0;
+    function para() { if (t || iv) { clearTimeout(t); clearInterval(iv); t = iv = 0; if (fim) fim(); } }
+    b.addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); para(); fn(); t = setTimeout(function () { iv = setInterval(fn, 80); }, 380); });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (n) { b.addEventListener(n, para); });
+    b.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn(); if (fim) fim(); } });
+  }
   var tAviso = 0;
   ui.aviso = function (texto) { dica.textContent = texto; dica.hidden = false; dica.style.opacity = '1'; clearTimeout(tAviso); tAviso = setTimeout(sumirDica, 3200); };
 
@@ -217,16 +251,22 @@ function criarInterface(cont, acao) {
   manche.addEventListener('pointermove', function (e) { if (e.pointerId === mId) { manchePos(e); e.preventDefault(); } });
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (t) { manche.addEventListener(t, function (e) { if (e.pointerId === mId) mancheSolta(); }); });
   /* nos modos Pintar e Móveis: toque curto (sem arrastar) escolhe parede ou móvel; arrastar continua sendo olhar, a não ser que comece em cima do móvel selecionado */
-  var toques = {}, pegou = null;
+  var toques = {}, pegou = null, tLongo = 0, uTq = null;
   function ndc(e) { var r = tela.getBoundingClientRect(); return [(e.clientX - r.left) / Math.max(r.width, 1) * 2 - 1, -((e.clientY - r.top) / Math.max(r.height, 1) * 2 - 1)]; }
   tela.addEventListener('pointerdown', function (e) {
     var g = ui.gesto, p = ndc(e);
     toques[e.pointerId] = [e.clientX, e.clientY, Date.now()];
     try { tela.setPointerCapture(e.pointerId); } catch (x) { /* ok */ }
     if (pegou === null && g && g.pegar && g.pegar(p[0], p[1])) pegou = e.pointerId; else olhar[e.pointerId] = [e.clientX, e.clientY];
+    clearTimeout(tLongo);
+    if (pegou === null && g && g.longo) tLongo = setTimeout(function () {             // toque longo num móvel: pega para arrastar (com um tremidinho, onde houver)
+      var tq = toques[e.pointerId]; if (!tq || tq[3] || pegou !== null) return;
+      if (g.longo(p[0], p[1])) { pegou = e.pointerId; delete olhar[e.pointerId]; tq[4] = true; try { if (navigator.vibrate) navigator.vibrate(12); } catch (x3) { /* sem vibração */ } }
+    }, 240);
     if (!lista.hidden) abrirLista(false); sumirDica(); if (e.pointerType === 'mouse') { try { tela.focus({ preventScroll: true }); } catch (x2) { /* ok */ } } e.preventDefault();
   });
   tela.addEventListener('pointermove', function (e) {
+    var tq0 = toques[e.pointerId]; if (tq0 && !tq0[3] && hyp(e.clientX - tq0[0], e.clientY - tq0[1]) > 8) { tq0[3] = true; clearTimeout(tLongo); }   // mexeu antes dos 240 ms: é olhar em volta
     if (e.pointerId === pegou) { var q = ndc(e); if (ui.gesto) ui.gesto.arrastar(q[0], q[1]); e.preventDefault(); return; }
     var o = olhar[e.pointerId]; if (!o || !ui.entrada) return;
     var k = e.pointerType === 'mouse' ? 0.0042 : 0.0052; ui.entrada.olharX += (e.clientX - o[0]) * k; ui.entrada.olharY += (e.clientY - o[1]) * k; o[0] = e.clientX; o[1] = e.clientY; e.preventDefault();
@@ -236,7 +276,12 @@ function criarInterface(cont, acao) {
       var tq = toques[e.pointerId], g = ui.gesto, p;
       delete olhar[e.pointerId]; delete toques[e.pointerId];
       if (e.pointerId === pegou) { pegou = null; if (g) g.soltar(); }
-      if (t === 'pointerup' && tq && g && g.toque && hyp(e.clientX - tq[0], e.clientY - tq[1]) < 9 && Date.now() - tq[2] < 700) { p = ndc(e); g.toque(p[0], p[1]); }
+      clearTimeout(tLongo);
+      if (t === 'pointerup' && tq && !tq[4] && g && g.toque && hyp(e.clientX - tq[0], e.clientY - tq[1]) < 9 && Date.now() - tq[2] < 700) {
+        p = ndc(e);
+        if (uTq && !uTq[3] && !(g.ocupado && g.ocupado()) && Date.now() - uTq[2] < 400 && hyp(e.clientX - uTq[0], e.clientY - uTq[1]) < 34 && g.duplo) { uTq = null; g.duplo(p[0], p[1]); }   // toque duplo no chão: andar até lá
+        else { uTq = [e.clientX, e.clientY, Date.now(), !!(g.ocupado && g.ocupado())]; g.toque(p[0], p[1]); }   // se o 1º toque foi em modo Pintar ou com móvel selecionado, o par não vira "andar"
+      }
     });
   });
   tela.addEventListener('contextmenu', function (e) { e.preventDefault(); });

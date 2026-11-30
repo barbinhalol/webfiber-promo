@@ -47,10 +47,23 @@ function lerDecoE(d) {
 function definirDeco(d) {                                             // devolve true se mudou alguma coisa
   var antes = JSON.stringify(S3.deco || null), n = lerDecoE(d) || decoVazio();
   if (n.sofa === null) n.sofa = S3.sofa; else S3.sofa = n.sofa;
-  S3.deco = n;
-  return JSON.stringify(n) !== antes;
+  S3.deco = n; S3.ultimo = JSON.stringify(n);
+  if (S3.ultimo !== antes) { S3.hist = []; S3.refaz = []; return true; }   // veio de fora (outro aparelho, arquivo): a pilha do Desfazer recomeça
+  return false;
 }
-function emitirDeco() { var d; try { d = JSON.parse(JSON.stringify(S3.deco)); } catch (e) { return; } emitir({ tipo: 'deco', deco: d }); }
+/* cada mudança da pessoa avisa o app e entra na pilha do Desfazer da decoração (até 40 estados; o Desfazer do croqui não mexe aqui) */
+function emitirDeco(semPilha) {
+  var j; try { j = JSON.stringify(S3.deco); } catch (e) { return; }
+  if (j === S3.ultimo) return;
+  if (!semPilha) { S3.hist.push(S3.ultimo || JSON.stringify(decoVazio())); if (S3.hist.length > 40) S3.hist.shift(); S3.refaz = []; }
+  S3.ultimo = j; emitir({ tipo: 'deco', deco: JSON.parse(j) });
+}
+function voltarDeco(refazer) {
+  var de = refazer ? S3.refaz : S3.hist, para = refazer ? S3.hist : S3.refaz, j = de.pop(), d;
+  if (!j) return;
+  para.push(S3.ultimo); d = lerDecoE(JSON.parse(j)) || decoVazio(); if (d.sofa === null) d.sofa = S3.sofa; else S3.sofa = d.sofa;
+  S3.deco = d; S3.levar = false; aplicarDeco(); emitirDeco(true);
+}
 function andarDe(casa, id) { for (var i = 0; i < casa.an.length; i++) if (casa.an[i].id === id) return i; return -1; }
 function regiaoDe(casa, ai, id) { var R = casa.an[ai] ? casa.an[ai].regioes : [], i; for (i = 0; i < R.length; i++) if (R[i].id === id) return R[i]; return null; }
 function refDe(casa, ai, id) { if (id === '#fora') return [0, 0]; var r = regiaoDe(casa, ai, id); return r ? [r.cx.x0, r.cx.y0] : null; }
@@ -164,24 +177,26 @@ function cantosItem(it, folga) { var e = eixosItem(it), hw = it.w / 2 - (folga |
 function dentroItem(it, x, y, folga) { var e = eixosItem(it), u = (x - it.x) * e.l[0] + (y - it.y) * e.l[1], v = (x - it.x) * e.f[0] + (y - it.y) * e.f[1]; return Math.abs(u) < it.w / 2 + (folga || 0) && Math.abs(v) < it.d / 2 + (folga || 0); }
 function podeFicar(casa, it, outros) {
   var pc = PECAS[it.k], A = casa.an[it.a], e, nu, nv, i, j, x, y, u, v, reg0 = null, reg, B, k, b, esc = casa.esc, P = [], o, c, nf;
-  if (!pc || !A) return false;
+  function nao(m) { S3.motivo = m; return false; }
+  S3.motivo = '';
+  if (!pc || !A) return nao('parede');
   e = eixosItem(it); nu = Math.max(2, Math.ceil(it.w / 0.12)); nv = Math.max(2, Math.ceil(it.d / 0.12));
   for (i = 0; i <= nu; i++) for (j = 0; j <= nv; j++) { u = (i / nu - 0.5) * it.w * 0.98; v = (j / nv - 0.5) * it.d * 0.98; P.push([it.x + e.l[0] * u + e.f[0] * v, it.y + e.l[1] * u + e.f[1] * v]); }
   B = casa.blocos[it.a] || []; nf = casa.nFixos ? casa.nFixos[it.a] : B.length;
   for (k = 0; k < P.length; k++) {
     x = P[k][0]; y = P[k][1];
-    reg = A.regiaoEm(x, y); if (!reg || (reg0 && reg !== reg0) || A.solido(x, y)) return false; reg0 = reg;
-    for (j = 0; j < nf && j < B.length; j++) { b = B[j]; if (b.poli ? pontoEmPoli(b.poli, x, y) : noRet(b, x, y, -0.005)) return false; }
-    for (j = 0; j < (casa.decks[it.a] || []).length; j++) if (noRet(casa.decks[it.a][j], x, y)) return false;
-    if (esc && it.a === 0 && (pontoEmPoli(esc.poli, x, y) || (casa.pePeca && pontoEmPoli(casa.pePeca, x, y)))) return false;
-    if (esc && it.a === 1) { for (j = 0; j < esc.vao.length; j++) if (noRet(esc.vao[j], x, y, 0.05)) return false; if (casa.topoPeca && pontoEmPoli(casa.topoPeca, x, y)) return false; }
-    if (!pc.chao) for (j = 0; j < A.vaos.length; j++) { o = A.vaos[j]; if (!o.passa) continue; u = (x - o.a[0]) * o.tx + (y - o.a[1]) * o.ty; v = (x - o.a[0]) * o.nx + (y - o.a[1]) * o.ny; if (u > o.q0 - 0.02 && u < o.q1 + 0.02 && v > o.d0 - 0.4 && v < o.d1 + 0.4) return false; }
+    reg = A.regiaoEm(x, y); if (!reg || (reg0 && reg !== reg0) || A.solido(x, y)) return nao('parede'); reg0 = reg;
+    for (j = 0; j < nf && j < B.length; j++) { b = B[j]; if (b.poli ? pontoEmPoli(b.poli, x, y) : noRet(b, x, y, -0.005)) return nao('fixo'); }
+    for (j = 0; j < (casa.decks[it.a] || []).length; j++) if (noRet(casa.decks[it.a][j], x, y)) return nao('fixo');
+    if (esc && it.a === 0 && (pontoEmPoli(esc.poli, x, y) || (casa.pePeca && pontoEmPoli(casa.pePeca, x, y)))) return nao('escada');
+    if (esc && it.a === 1) { for (j = 0; j < esc.vao.length; j++) if (noRet(esc.vao[j], x, y, 0.05)) return nao('escada'); if (casa.topoPeca && pontoEmPoli(casa.topoPeca, x, y)) return nao('escada'); }
+    if (!pc.chao) for (j = 0; j < A.vaos.length; j++) { o = A.vaos[j]; if (!o.passa) continue; u = (x - o.a[0]) * o.tx + (y - o.a[1]) * o.ty; v = (x - o.a[0]) * o.nx + (y - o.a[1]) * o.ny; if (u > o.q0 - 0.02 && u < o.q1 + 0.02 && v > o.d0 - 0.4 && v < o.d1 + 0.4) return nao('porta'); }
   }
   if (!pc.chao) for (k = 0; k < (outros || []).length; k++) {
     o = outros[k]; if (o === it || o.oculto || o.a !== it.a || !PECAS[o.k] || PECAS[o.k].chao || (PECAS[o.k].sofa && !FAZ_SOFA[o.m || S3.sofa])) continue;
     if (hyp(o.x - it.x, o.y - it.y) > (it.w + it.d + o.w + o.d) / 2) continue;
-    for (j = 0; j < P.length; j++) if (dentroItem(o, P[j][0], P[j][1], -0.01)) return false;
-    c = cantosItem(o, 0.01).concat([[o.x, o.y]]); for (j = 0; j < c.length; j++) if (dentroItem(it, c[j][0], c[j][1], -0.01)) return false;
+    for (j = 0; j < P.length; j++) if (dentroItem(o, P[j][0], P[j][1], -0.01)) return nao('movel');
+    c = cantosItem(o, 0.01).concat([[o.x, o.y]]); for (j = 0; j < c.length; j++) if (dentroItem(it, c[j][0], c[j][1], -0.01)) return nao('movel');
   }
   return true;
 }
@@ -246,7 +261,7 @@ function desenharSel() {
   G = S3.pint && S3.casa.grupos ? S3.casa.grupos[S3.pint.g] : null;
   M.definirExtra('marca', sel ? marcaItem(sel) : G ? marcaGrupo(G) : null);
 }
-function aplicarDeco() { S3.sel = null; S3.pint = null; S3.pego = null; resolverItens(); aplicarItens(); aplicarCores(); if (S3.passeio) S3.passeio.desencalhar(); folhaDoModo(); }
+function aplicarDeco() { S3.sel = null; S3.pint = null; S3.pego = null; S3.levar = false; resolverItens(); aplicarItens(); aplicarCores(); if (S3.passeio) S3.passeio.desencalhar(); folhaDoModo(); }
 
 /* ---------- modos Pintar e Móveis ---------- */
 function nomeDoGrupo(G) { var c = S3.casa, r = regiaoDe(c, G.andar, G.reg); return G.reg === '#fora' ? 'Fachada · ' + c.an[G.andar].nome : r ? r.nome : 'Parede'; }
@@ -256,16 +271,18 @@ function folhaDoModo() {
   ui.modo(S3.modo);
   if (S3.modo === 'pintar') {
     G = S3.pint ? S3.casa.grupos[S3.pint.g] : null; todo = !!(S3.pint && S3.pint.todo);
-    ui.folhaPintar(G ? { nome: nomeDoGrupo(G), fora: G.reg === '#fora', todo: todo, cor: todo ? corDoComodo(G) : G.cor } : null);
+    ui.folhaPintar(G ? { nome: nomeDoGrupo(G), fora: G.reg === '#fora', todo: todo, cor: todo ? corDoComodo(G) : G.cor } : null, [S3.hist.length > 0, S3.refaz.length > 0]);
   } else if (S3.modo === 'moveis') {
     pc = sel ? PECAS[sel.k] : null;
-    ui.folhaMoveis({ cat: S3.cat || 'sala', sofa: S3.sofa, originais: !S3.deco.moveis, sel: sel ? { nome: pc.nome, modelo: pc.modelos ? pc.modelos[((sel.m || S3.sofa || 1) - 1) % pc.modelos.length] : '' } : null });
+    ui.folhaMoveis({ cat: S3.cat || 'sala', sofa: S3.sofa, originais: !S3.deco.moveis, desfaz: [S3.hist.length > 0, S3.refaz.length > 0],
+      sel: sel ? { nome: pc.nome, modelo: pc.modelos ? pc.modelos[((sel.m || S3.sofa || 1) - 1) % pc.modelos.length] : '', giro: ((Math.round(sel.g) + 180) % 360 + 360) % 360 - 180,
+        levar: S3.levar ? S3.casa.an[sel.a].regioes.filter(function (r) { return r.id !== sel.r; }).map(function (r) { return [r.id, r.nome]; }) : null } : null });
   }
 }
 function corDoComodo(G) { var c = '', aId = S3.casa.an[G.andar].id; S3.deco.cores.forEach(function (e) { if (e.t === 1 && e.r === G.reg && (e.a === '*' || e.a === aId)) c = e.c; }); return c; }
 function trocarModo(m) {
   var tinha = S3.sel || S3.pint;
-  S3.modo = m && m !== S3.modo ? m : null; S3.pint = null; S3.pego = null;
+  S3.modo = m && m !== S3.modo ? m : null; S3.pint = null; S3.pego = null; S3.levar = false; if (S3.ui) S3.ui.rotulo(null);
   if (S3.sel) { S3.sel = null; aplicarItens(); } else if (tinha) desenharSel();
   folhaDoModo(); S3.motor.sujar();
 }
@@ -284,6 +301,11 @@ function pintarCor(id) {
   if (D.cores.length > MAX_CORES) D.cores = D.cores.slice(-MAX_CORES);
   aplicarCores(); emitirDeco(); folhaDoModo();
 }
+function olharPara(it) {                                             // vira a pessoa para o móvel e o deixa na metade de cima da tela (no celular a folha cobre a de baixo)
+  var P = S3.passeio, d = hyp(it.x - P.x, it.y - P.y), pc = PECAS[it.k];
+  if (!P || P.escada || d < 0.25) return;
+  P.yaw = Math.atan2(it.y - P.y, it.x - P.x); P.pitch = clamp(Math.atan2(it.a * ALT.andar + (pc.alt || 0.9) * 0.6 - (P.z + ALT.olhos), d) - 0.2, -1.15, 0.2);
+}
 function porPeca(k) {
   var P = S3.passeio, casa = S3.casa, pc = PECAS[k], A = casa.an[P.andar], reg = A && A.regiaoEm(P.x, P.y), it, dist, j, ang, ok = false;
   if (!pc || !pc.tam) return;
@@ -295,10 +317,52 @@ function porPeca(k) {
     ang = P.yaw + (j % 2 ? 1 : -1) * Math.ceil(j / 2) * 0.32; it.x = P.x + Math.cos(ang) * dist; it.y = P.y + Math.sin(ang) * dist; ok = podeFicar(casa, it, S3.itens);
   }
   if (!ok) { S3.ui.aviso('Não coube aqui. Vá para um lugar com mais espaço livre à frente.'); return; }
-  materializar(); it.e = entradaDe(casa, it); S3.deco.moveis.push(it.e); S3.itens.push(it); S3.sel = it;
+  materializar(); it.e = entradaDe(casa, it); S3.deco.moveis.push(it.e); S3.itens.push(it); S3.sel = it; olharPara(it);
   aplicarItens(); emitirDeco(); folhaDoModo();
 }
 function mudouItem(it) { var e = entradaDe(S3.casa, it), k; materializar(); if (!it.e) { it.e = e; S3.deco.moveis.push(e); } else { for (k in it.e) delete it.e[k]; for (k in e) it.e[k] = e[k]; } emitirDeco(); }
+var TXT_MOTIVO = { parede: 'Encostou na parede', fixo: 'Encostou num móvel fixo', movel: 'Encostou em outro móvel', porta: 'Na frente da porta não pode', escada: 'Na escada não pode' };
+/* leva o móvel para outro cômodo do mesmo andar: o lugar livre mais perto do meio dele; a pessoa vai junto para ver */
+function levarPara(it, id) {
+  var casa = S3.casa, A = casa.an[it.a], reg = regiaoDe(casa, it.a, id), P = S3.passeio, c, cand = [], x, y, k, g, x0 = it.x, y0 = it.y, g0 = it.g, r0 = it.r;
+  if (!reg) return false;
+  c = reg.rotulo && A.regiaoEm(reg.rotulo[0], reg.rotulo[1]) === reg ? reg.rotulo : [(reg.cx.x0 + reg.cx.x1) / 2, (reg.cx.y0 + reg.cx.y1) / 2];
+  for (x = reg.cx.x0 + 0.1; x < reg.cx.x1; x += 0.2) for (y = reg.cx.y0 + 0.1; y < reg.cx.y1; y += 0.2) if (A.regiaoEm(x, y) === reg) cand.push([hyp(x - c[0], y - c[1]), x, y]);
+  cand.sort(function (p, q) { return p[0] - q[0]; });
+  for (k = 0; k < cand.length; k++) for (g = 0; g < 2; g++) {
+    it.x = cand[k][1]; it.y = cand[k][2]; it.g = (g0 + g * 90) % 360;
+    if (podeFicar(casa, it, S3.itens)) {
+      it.r = id; P.irPara(it.a, id);
+      olharPara(it);
+      return true;
+    }
+  }
+  it.x = x0; it.y = y0; it.g = g0; it.r = r0; return false;
+}
+/* arrastar: tenta o lugar pedido; se não der, escorrega na parede; se o dedo já está em outro cômodo e há porta onde o móvel passe, ele muda de cômodo */
+function moverSel(x, y) {
+  var casa = S3.casa, sel = S3.sel, A = casa.an[sel.a], x0 = sel.x, y0 = sel.y, alvo, de, porta, motivo;
+  sel.x = x; sel.y = y;
+  if (podeFicar(casa, sel, S3.itens)) return true;
+  motivo = S3.motivo;
+  alvo = A.regiaoEm(x, y); de = A.regiaoEm(x0, y0);
+  if (alvo && de && alvo !== de) {                                      // o dedo já está em outro cômodo: passa se houver porta entre os dois onde o móvel caiba
+    porta = A.vaos.some(function (o) { return o.passa && ((o.ladoP === alvo && o.ladoN === de) || (o.ladoP === de && o.ladoN === alvo)) && (o.q1 - o.q0) >= Math.min(sel.w, sel.d) + 0.02; });
+    if (porta && encaixar(casa, sel, S3.itens, 0.6) && A.regiaoEm(sel.x, sel.y) === alvo) { S3.motivo = ''; return true; }
+    sel.x = x0; sel.y = y0; S3.motivo = porta ? motivo : 'passa'; return false;
+  }
+  sel.y = y0; if (podeFicar(casa, sel, S3.itens)) { S3.motivo = motivo; return true; }
+  sel.x = x0; sel.y = y; if (podeFicar(casa, sel, S3.itens)) { S3.motivo = motivo; return true; }
+  sel.y = y0; S3.motivo = motivo; return false;
+}
+function rotularSel() {                                               // etiqueta curta junto do móvel: o cômodo onde ele está, ou em que encostou
+  var sel = S3.sel, ui = S3.ui, reg, v, r, t;
+  if (!ui) return; if (!sel || !S3.pego) { ui.rotulo(null); return; }
+  reg = S3.casa.an[sel.a].regiaoEm(sel.x, sel.y);
+  t = S3.motivo === 'passa' ? 'Não passa por essa porta' : TXT_MOTIVO[S3.motivo] || (reg ? reg.nome : '');
+  v = new T3.Vector3(sel.x, sel.a * ALT.andar + (PECAS[sel.k].alt || 0.9) + 0.12, -sel.y).project(S3.motor.camera); r = ui.tela.getBoundingClientRect();
+  ui.rotulo(t, (v.x + 1) / 2 * r.width, (1 - v.y) / 2 * r.height);
+}
 function acaoDeco(nome, d) {                                          // devolve true se a ação era daqui
   var sel = S3.sel, pc = sel ? PECAS[sel.k] : null, g0, i;
   if (nome === 'modo') trocarModo(S3.foco ? null : d);                 // em tela cheia não se entra em modo nenhum
@@ -306,12 +370,34 @@ function acaoDeco(nome, d) {                                          // devolve
   else if (nome === 'pintar-cor') pintarCor(d);
   else if (nome === 'movel-cat') { S3.cat = d; folhaDoModo(); }
   else if (nome === 'movel-por') porPeca(d);
-  else if (nome === 'movel-soltar') { S3.sel = null; aplicarItens(); S3.passeio.desencalhar(); folhaDoModo(); }
+  else if (nome === 'movel-soltar') { S3.levar = false; S3.sel = null; aplicarItens(); S3.passeio.desencalhar(); folhaDoModo(); }
   else if (nome === 'movel-originais') { S3.deco.moveis = null; S3.sel = null; resolverItens(); aplicarItens(); S3.passeio.desencalhar(); emitirDeco(); folhaDoModo(); }
-  else if (nome === 'movel-girar' && sel) {
-    g0 = sel.g; sel.g = (sel.g + 90) % 360;
-    if (!podeFicar(S3.casa, sel, S3.itens) && !encaixar(S3.casa, sel, S3.itens, 0.6)) { sel.g = g0; S3.ui.aviso('Girado não cabe aqui. Afaste o móvel da parede e tente de novo.'); return true; }
-    mudouItem(sel); desenharSel();
+  else if (nome === 'deco-desfazer') voltarDeco(false);
+  else if (nome === 'deco-refazer') voltarDeco(true);
+  else if ((nome === 'movel-girar' || nome === 'movel-giro') && sel) {                 // girar: passos de 15° pelos botões, ou o ângulo da régua; sem espaço, não gira
+    g0 = sel.g; sel.g = nome === 'movel-giro' ? ((Math.round(+d || 0) % 360) + 360) % 360 : (((sel.g + (typeof d === 'number' ? d : 15)) % 360) + 360) % 360;
+    if (!podeFicar(S3.casa, sel, S3.itens)) { sel.g = g0; S3.ui.aviso('Não há espaço para girar aqui. Afaste o móvel da parede.'); if (nome === 'movel-giro') folhaDoModo(); return true; }
+    desenharSel(); if (nome === 'movel-girar') { mudouItem(sel); folhaDoModo(); }
+  } else if (nome === 'movel-giro-fim' && sel) { mudouItem(sel); folhaDoModo(); }
+  else if (nome === 'movel-empurra' && sel && d) {                                    // 1 cm por toque, no sentido da tela (pelo eixo da casa mais perto de para onde a pessoa olha)
+    var P = S3.passeio, fx = Math.cos(P.yaw), fy = Math.sin(P.yaw), x0 = sel.x, y0 = sel.y;
+    if (Math.abs(fx) > Math.abs(fy)) { fx = fx > 0 ? 1 : -1; fy = 0; } else { fy = fy > 0 ? 1 : -1; fx = 0; }
+    sel.x += (fy * d[0] + fx * d[1]) * 0.01; sel.y += (-fx * d[0] + fy * d[1]) * 0.01;
+    if (!podeFicar(S3.casa, sel, S3.itens)) { sel.x = x0; sel.y = y0; S3.ui.aviso(TXT_MOTIVO[S3.motivo] || 'Encostou em algo'); return true; }
+    desenharSel();
+  } else if (nome === 'movel-empurra-fim' && sel) mudouItem(sel);
+  else if (nome === 'movel-duplicar' && sel) {
+    if (S3.itens.length >= MAX_ITENS) { S3.ui.aviso('Já há móveis demais. Remova algum antes de pôr outro.'); return true; }
+    var e = eixosItem(sel), novo = { k: sel.k, a: sel.a, r: sel.r, x: 0, y: 0, g: sel.g, w: sel.w, d: sel.d, oculto: false }, ok = false;
+    if (sel.m) novo.m = sel.m;
+    [[sel.w + 0.05, 0], [-sel.w - 0.05, 0], [0, sel.d + 0.05], [0, -sel.d - 0.05]].forEach(function (q) { if (ok) return; novo.x = sel.x + e.l[0] * q[0] + e.f[0] * q[1]; novo.y = sel.y + e.l[1] * q[0] + e.f[1] * q[1]; ok = podeFicar(S3.casa, novo, S3.itens); });
+    if (!ok) { novo.x = sel.x; novo.y = sel.y; ok = encaixar(S3.casa, novo, S3.itens, 2.2); }
+    if (!ok) { S3.ui.aviso('Não coube outro igual aqui perto.'); return true; }
+    materializar(); novo.e = entradaDe(S3.casa, novo); S3.deco.moveis.push(novo.e); S3.itens.push(novo); S3.sel = novo; olharPara(novo); aplicarItens(); emitirDeco(); folhaDoModo();
+  } else if (nome === 'movel-levar' && sel) {
+    if (!d) { S3.levar = !S3.levar; folhaDoModo(); return true; }
+    if (!levarPara(sel, d)) { S3.ui.aviso('Não achei lugar livre para ele nesse cômodo.'); return true; }
+    S3.levar = false; mudouItem(sel); aplicarItens(); folhaDoModo();
   } else if (nome === 'movel-modelo' && sel && pc.modelos) { sel.m = ((sel.m || S3.sofa || 1) % pc.modelos.length) + 1; mudouItem(sel); desenharSel(); folhaDoModo(); }
   else if (nome === 'movel-remover' && sel) { materializar(); i = S3.itens.indexOf(sel); if (i >= 0) S3.itens.splice(i, 1); i = S3.deco.moveis.indexOf(sel.e); if (i >= 0) S3.deco.moveis.splice(i, 1); S3.sel = null; aplicarItens(); emitirDeco(); folhaDoModo(); }
   else return false;
@@ -338,16 +424,37 @@ var GESTO = {
     if (!S3.pronto || S3.modo !== 'moveis' || !sel || !P) return false;
     R = raioDaTela(nx, ny); m = tocarItem(R, P.andar); c = chaoSob(R, sel.a);
     if (!m || m.it !== sel || !c) return false;
-    S3.pego = { dx: sel.x - c[0], dy: sel.y - c[1], x0: sel.x, y0: sel.y }; return true;
+    S3.pego = { dx: sel.x - c[0], dy: sel.y - c[1], x0: sel.x, y0: sel.y }; S3.motivo = ''; rotularSel(); return true;
+  },
+  /* toque longo (~240 ms) num móvel: já pega para arrastar, mesmo fora do modo Móveis (menos em Pintar e em tela cheia) */
+  longo: function (nx, ny) {
+    var P = S3.passeio, R, w, m, c;
+    if (!S3.pronto || S3.foco || S3.modo === 'pintar' || !P || !S3.casa || P.escada) return false;
+    R = raioDaTela(nx, ny); w = tocarParede(R, P.andar); m = tocarItem(R, P.andar, w ? w.t : 1e9); c = m ? chaoSob(R, m.it.a) : null;
+    if (!m || !c) return false;
+    S3.modo = 'moveis'; S3.pint = null; S3.levar = false;
+    if (S3.sel !== m.it) { S3.sel = m.it; aplicarItens(); }
+    S3.pego = { dx: clamp(m.it.x - c[0], -1.2, 1.2), dy: clamp(m.it.y - c[1], -1.2, 1.2), x0: m.it.x, y0: m.it.y }; S3.motivo = '';
+    folhaDoModo(); rotularSel(); S3.motor.sujar(); return true;
+  },
+  ocupado: function () { return S3.modo === 'pintar' || !!S3.sel; },
+  /* toque duplo no chão: a pessoa anda até lá (para em parede e em móvel). Não vale em Pintar nem com móvel selecionado */
+  duplo: function (nx, ny) {
+    var P = S3.passeio, R, w, m, c, tc;
+    if (!S3.pronto || S3.modo === 'pintar' || S3.sel || !P || !S3.casa || P.escada) return false;
+    R = raioDaTela(nx, ny); c = chaoSob(R, P.andar); if (!c) return false;
+    tc = hyp(c[0] - R.o[0], c[1] - R.o[1]); w = tocarParede(R, P.andar); m = tocarItem(R, P.andar);
+    if ((w && w.t * hyp(R.d[0], R.d[1]) < tc - 0.05) || (m && m.t * hyp(R.d[0], R.d[1]) < tc - 0.05) || !S3.casa.an[P.andar].regiaoEm(c[0], c[1])) return false;
+    P.destino = { x: c[0], y: c[1], parado: 0 }; return true;
   },
   arrastar: function (nx, ny) {
-    var sel = S3.sel, pg = S3.pego, c, x0, y0, x, y;
+    var sel = S3.sel, pg = S3.pego, c, x0, y0;
     if (!sel || !pg) return;
     c = chaoSob(raioDaTela(nx, ny), sel.a); if (!c) return;
-    x0 = sel.x; y0 = sel.y; x = c[0] + pg.dx; y = c[1] + pg.dy;
-    sel.x = x; sel.y = y;
-    if (!podeFicar(S3.casa, sel, S3.itens)) { sel.y = y0; if (!podeFicar(S3.casa, sel, S3.itens)) { sel.x = x0; sel.y = y; if (!podeFicar(S3.casa, sel, S3.itens)) { sel.y = y0; return; } } }   // escorrega ao longo da parede
-    desenharSel();
+    x0 = sel.x; y0 = sel.y;
+    moverSel(c[0] + pg.dx, c[1] + pg.dy);
+    if (sel.x !== x0 || sel.y !== y0) desenharSel();
+    rotularSel();
   },
-  soltar: function () { var sel = S3.sel, pg = S3.pego; S3.pego = null; if (sel && pg && (Math.abs(sel.x - pg.x0) + Math.abs(sel.y - pg.y0) > 0.005)) mudouItem(sel); }
+  soltar: function () { var sel = S3.sel, pg = S3.pego; S3.pego = null; S3.motivo = ''; rotularSel(); if (sel && pg && (Math.abs(sel.x - pg.x0) + Math.abs(sel.y - pg.y0) > 0.005)) { mudouItem(sel); folhaDoModo(); } }
 };

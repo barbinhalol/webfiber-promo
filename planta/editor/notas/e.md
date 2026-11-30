@@ -392,3 +392,70 @@ conferidos num aparelho real.
   (Quarto Letícia azul, com cama e guarda-roupa), `4-catalogo`, `5-movel-selecionado` (poltrona com os controles), `6-terraco-moveis`
   (espreguiçadeira e ombrelone), `6b-sala-jantar`, `7-reaberto-escada` e `8-reaberto-quarto` (página recarregada só com o deco salvo).
 - Folhas de contato: `folha-e2-cel.png`, `folha-e2-pc.png`, `folha-e2-360.png`.
+
+
+---
+
+# FASE 2 — ETAPA 3, PARTE A (pôr, tirar e mover como no `quarto3d`)
+
+Li de `/home/user/webfiber-promo/quarto3d/js/40-app.js` (só leitura): toque longo de 240 ms com `navigator.vibrate(12)`, o deslocamento
+guardado de onde o móvel foi pego, a etiqueta que acompanha o móvel (`showMark`), o empurrão de 1 cm no eixo mais perto de para onde se
+olha (`nudge`), duplicar ao lado com alternativas (`duplicateSel`). A ideia veio de lá; o código é o do `tresd.js`, adaptado à planta.
+
+## O que a pessoa vê
+1. **Toque longo** (~240 ms) num móvel já o pega para arrastar, com um tremidinho onde o aparelho deixa. Vale fora de qualquer modo (entra
+   no modo Móveis com ele selecionado) e no modo Móveis; não vale em Pintar nem em tela cheia. Deslize rápido continua sendo olhar em
+   volta; toque curto continua selecionando (no modo Móveis); móvel já selecionado pega na hora. O móvel anda o mesmo que o dedo.
+2. **Etiqueta** junto do móvel durante o arraste: o cômodo onde ele está ("Sala") ou em que encostou ("Encostou na parede", "Encostou em
+   outro móvel", "Encostou num móvel fixo", "Na frente da porta não pode", "Na escada não pode", "Não passa por essa porta"). O contorno
+   laranja (base, topo e cantos) acompanha o móvel.
+3. **Giro livre**: botões ↺ ↻ de 15° e régua de −180° a 180°, de 5 em 5. Sem espaço: aviso curto e o móvel não gira (não é mais empurrado
+   para caber, como o giro de 90° da etapa 2 fazia).
+4. **Setas de 1 cm** (Esquerda, Afastar, Aproximar, Direita), no eixo da casa mais perto de para onde a pessoa olha; segurando, repetem.
+   Param em parede e em móvel, com aviso.
+5. **Duplicar**: outro igual ao lado (direita, esquerda, frente, atrás; senão o lugar livre mais perto, até 2,2 m), já selecionado.
+6. **Desfazer e Refazer** (↶ ↷ no cabeçalho das três folhas): pilha de até 40 estados do deco inteiro (pintura, móveis e modelo dos
+   sofás). Cada desfazer/refazer emite `deco`. Deco que chega de fora diferente do atual zera a pilha.
+7. **Levar para…**: lista os outros cômodos e áreas do mesmo andar; põe o móvel no lugar livre mais perto do meio do cômodo (tenta também
+   girado 90°) e leva a pessoa para lá, olhando para ele. **Arrastar pela porta**: quando o dedo já está em outro cômodo e existe porta
+   entre os dois com vão maior que o lado menor do móvel, ele passa para lá (encaixa até 60 cm do dedo).
+8. **Toque duplo no chão**: a pessoa vai até lá com a mesma colisão de quem anda (para em parede e em móvel); qualquer comando cancela.
+   Não vale em Pintar nem com móvel selecionado, nem se o toque foi numa parede ou num móvel. **Vale em tela cheia** (é só andar).
+
+## Como é feito
+- `podeFicar` passou a dizer o motivo (`S3.motivo`); `moverSel` concentra a regra do arraste (lugar pedido → outro cômodo pela porta →
+  escorregar num eixo). `emitirDeco` empilha o estado anterior; `voltarDeco` desfaz/refaz e reaplica com `aplicarDeco`.
+- `P.destino` no passeio (toque duplo). Gestos novos em `GESTO`: `longo`, `duplo`, `ocupado`.
+- O deco continua `v: 1`: giro livre já cabia em `g` (graus inteiros).
+
+## Testes e capturas
+- `node mover.test.js [larg alt]`: 30 verificações (toque duplo; toque longo, deslize, etiqueta, deslocamento do dedo; giro por botão e
+  régua, sem espaço; 1 cm; alvos de 44 px; duplicar; desfazer/refazer de móvel e de pintura, limite de 40; levar para; porta; caminho livre).
+- `node capturas4.js <larg> <alt> <qualidade>` → `saida/e4-cel-*` e `e4-pc-*`: `1-arrastando-com-marca`, `2-giro-pela-regua`, `3-desfazer`,
+  `4-levar-para`.
+
+## Números da parte A (sem GPU; versão final)
+| | 1280 × 800 | 400 × 820 |
+|---|---|---|
+| montagem da casa | 14,3 s | 10,9 s |
+| pior espera da página durante a montagem | 91 ms | 187 ms |
+| clique fora do 3D, parado (refinando) | 28 a 67 ms | 35 a 97 ms |
+| clique fora do 3D, andando | 33 a 46 ms | 37 a 53 ms |
+| `fechar()` | 2 ms | 1 ms |
+- Uma medição de cada tamanho. `integra.js`: aba 3D pronta em 12,5 s e 9,5 s; voltar ao Croqui 85 e 94 ms.
+- No modo do `tests/mocks-c/tresd-pc.js` o clique em "Croqui" chegou a levar 767 ms numa execução: caiu logo depois de a casa ficar pronta,
+  quando a imagem refina e, nesse modo, cada quadro mostrado segura a página ~0,2 s. Passei a dar, enquanto a imagem refina parada, uma
+  folga do tamanho do próprio quadro entre um quadro e outro (`50-motor.js`): 266, 62, 72 e 68 ms nas quatro execuções seguintes. O
+  refino da imagem parada fica mais lento nos aparelhos em que o quadro custa mais de 45 ms.
+- Teste de "nada vaza" do `deco.test.js`: passou a comparar a 2ª volta do mesmo esforço com a 1ª (a 1ª serve de aquecimento). `vaza.js`
+  repete o esforço 4 vezes: as contagens ficam paradas (110 geometrias, 90 texturas).
+- Ao pôr, duplicar ou levar um móvel, a pessoa é virada para ele e ele fica na metade de cima da tela (no celular a folha do móvel
+  selecionado ficou mais alta e cobria o móvel recém-posto).
+
+## O que NÃO foi feito ou verificado na parte A
+- **Dedo e vibração de verdade**: toque longo, arraste e toque duplo foram testados com mouse (o Playwright não segura um dedo parado);
+  a vibração não dá para conferir aqui.
+- **Arrastar pela porta com o dedo na tela**: testado pela mesma função do arraste (`moverSel`), não por um arraste de ponta a ponta.
+- **Marca no chão**: é o contorno do móvel no lugar onde ele fica (ele se move junto com o dedo); não há uma "sombra" separada do destino.
+- **Móvel que fecha passagem**: nada impede a pessoa de fechar um corredor com um móvel (só frente de porta e escada são protegidas).
+- **Parte B** (peças em cima de outras, peças de parede, miniaturas, peças novas, cor da peça): não começada.
