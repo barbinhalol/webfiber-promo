@@ -241,3 +241,20 @@ Mudanças feitas depois da primeira publicação. Onde este adendo contradiz o t
   caracteres). É o que a interface grava por padrão; `esticar` continua existindo para quem marca "Mudar também o
   desenho". `Planta.modelo.reiniciar(estado, base)` volta a geometria à base e mantém as medidas digitadas como anotação
   (menos as de cômodo que tinha coluna). O desenho não escreve mais a área dos cômodos.
+
+## ADENDO 3 — tela cheia e celular deitado
+
+- **Quem manda é o app.** O botão "Tela cheia" fica no topo (`#btn-tela-cheia`) e serve às duas abas. Ligado, o app põe a
+  classe `foco` em `#app`, esconde topo, barras, folhas, dica e avisos, e mostra só `#btn-foco-sair` ("Mostrar botões"),
+  fixo no canto de cima à direita (44 px de altura, até ~160 px de largura nos primeiros 3 s, depois só o ícone).
+  Onde o navegador deixa, o botão também pede a tela cheia de verdade; sair dela pelo navegador desliga a nossa.
+- **Celular deitado** (giro do aparelho por `screen.orientation`/`orientationchange`, tela com toque, janela com até
+  540 px de altura) liga a tela cheia sozinho; ficar de pé desliga só se foi o giro que ligou. Esc desliga.
+- **3D:** se `Planta.tresd.foco` existir, o app chama `foco(true|false)` ao ligar/desligar e logo depois de cada
+  `abrir`. Em tela cheia o passeio mostra só a imagem, o controle de andar e a tela de espera; tudo o mais (rótulo do
+  cômodo, minimapa, botões, dicas, listas, paleta, catálogo, seleção de móvel) some, e o canto de cima à direita
+  (180 × 64 px) fica livre para o botão do app. Enquanto o `tresd` não tiver o próprio modo, o `style.css` esconde
+  `.p3d-topo`, `.p3d-lado`, `.p3d-dica` e `.p3d-lista` com `#app.foco`; o contêiner `#vista3d` cresce para a janela
+  toda e o `tresd` acompanha pelo `ResizeObserver` que já tem.
+- `Planta.app.situacao()` ganhou `telaCheia` e `telaCheiaAuto`; `Planta.app.telaCheia(true|false)` liga e desliga.
+- Teste: `node tests/tela-cheia.e2e.js`.
