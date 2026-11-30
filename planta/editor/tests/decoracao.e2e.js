@@ -4,7 +4,8 @@
    Confere: no passeio, Pintar + toque numa parede + cor chega ao app (estado.deco) e é salvo; pôr um móvel pelo
    catálogo também; recarregar a página traz a cor e o móvel de volta; a tela cheia do app no meio do modo Pintar
    esconde a paleta e "Mostrar botões" devolve os botões; coluna nova no croqui e Desfazer não apagam a decoração;
-   abajur em cima do criado-mudo e quadro na parede (deco v: 2) voltam iguais ao recarregar;
+   abajur em cima do criado-mudo e quadro na parede (deco v: 2) voltam iguais ao recarregar; a cor escolhida para uma
+   peça (campo c) é salva e volta;
    nenhum erro de console. Usa a cópia local do three.js de tests/mocks-d/vendor. */
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http');
@@ -133,6 +134,32 @@ async function passo(nome, fn) { try { const d = await fn(); passou++; console.l
     exige(antesM === depoisM, 'os móveis mudaram ao recarregar');
     ab = await um('abajur'); const cm2 = await um('criado_mudo'); exige(ab.em === cm2.id && ab.z > 0.4, 'o abajur desceu do criado-mudo');
     return JSON.stringify(d).length + ' caracteres no deco v: 2';
+  });
+  await passo('cor da peça: pufe com outro tecido fica salvo e volta igual ao recarregar', async () => {
+    const tem = await p.evaluate(() => { const D = window.Planta.tresd.depurar; return typeof D.acao === 'function' && typeof D.pegar === 'function'; });
+    if (!tem) return 'este 3D ainda não tem cor da peça: nada a conferir';
+    const mv = async () => (await dep('estado')).moveis, um = async (k) => (await mv()).filter((i) => i.k === k).pop();
+    await dep('colocar', 0, 1.6, 4.6, 90, 0); await p.waitForTimeout(300);
+    await p.evaluate(() => { const Dp = window.Planta.tresd.depurar; if (Dp.estado().modo !== 'moveis') Dp.acao('modo', 'moveis'); Dp.acao('movel-por', 'pufe'); });
+    await p.waitForTimeout(700);
+    exige(await um('pufe'), 'o pufe não entrou no cômodo');
+    const cores = await p.evaluate(() => [...document.querySelectorAll('[data-corpeca]')].map((b) => b.getAttribute('data-corpeca')));
+    exige(cores.length >= 3, 'sem amostras de cor na folha do pufe: ' + JSON.stringify(cores));
+    const alvo = cores[cores.length - 1];
+    const lado = await p.evaluate((c) => { const r = document.querySelector('[data-corpeca="' + c + '"]').getBoundingClientRect(); return Math.round(Math.min(r.width, r.height)); }, alvo);
+    exige(lado >= 40, 'amostra pequena demais para o dedo: ' + lado + ' px');
+    await p.tap('[data-corpeca="' + alvo + '"]'); await p.waitForTimeout(1500);
+    let pf = await um('pufe'); exige(pf && pf.c === alvo, 'a cor não chegou ao pufe: ' + JSON.stringify(pf));
+    exige(await p.evaluate((c) => document.querySelector('[data-corpeca="' + c + '"]').getAttribute('aria-pressed') === 'true', alvo), 'a amostra escolhida não ficou marcada');
+    const d = await deco(), sv = await salvo();
+    exige(d && d.moveis && d.moveis.some((m) => m.k === 'pufe' && m.c === alvo), 'cor fora do deco do app');
+    exige(sv && sv.moveis && sv.moveis.some((m) => m.k === 'pufe' && m.c === alvo), 'cor não foi salva');
+    await p.evaluate(() => window.Planta.tresd.depurar.acao('movel-soltar')); await p.waitForTimeout(600);
+    const antesD = JSON.stringify(await deco());
+    await p.reload({ waitUntil: 'load' }); await abrir3d();
+    exige(JSON.stringify(await deco()) === antesD, 'o deco mudou ao recarregar');
+    pf = await um('pufe'); exige(pf && pf.c === alvo, 'o pufe voltou sem a cor: ' + JSON.stringify(pf));
+    return cores.length + ' amostras de ' + lado + ' px; cor "' + alvo + '" salva e de volta';
   });
   await passo('nenhum erro de console', async () => { exige(erros.length === 0, erros.slice(0, 3).join(' | ')); });
   console.log('\nRESULTADO: ' + passou + ' passaram, ' + falhou + ' falharam');
