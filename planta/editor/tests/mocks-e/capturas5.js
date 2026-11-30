@@ -1,0 +1,30 @@
+// capturas da etapa 3, parte B (1ª leva): abajur em cima do criado-mudo, quadro e TV na parede, catálogo com miniaturas, arraste com a base clara. uso: node capturas5.js <larg> <alt> <qualidade>
+const { chromium } = require('playwright'); const path = require('path'); const http = require('http'); const fs = require('fs');
+const [W, H, Q] = [+process.argv[2] || 400, +process.argv[3] || 820, process.argv[4] || 'alta'], raiz = path.resolve(__dirname, '..', '..');
+const srv = http.createServer((rq, rs) => { const f = path.join(raiz, decodeURIComponent(rq.url.split('?')[0])); if (!f.startsWith(raiz) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { rs.writeHead(404); rs.end(); return; } rs.writeHead(200, { 'content-type': { '.html': 'text/html', '.js': 'text/javascript' }[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(rs); });
+(async () => {
+  await new Promise(r => srv.listen(0, '127.0.0.1', r));
+  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const p = await b.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1, hasTouch: true }); const logs = [];
+  p.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') logs.push(m.text().slice(0, 300)); }); p.on('pageerror', e => logs.push('PAGEERROR ' + String(e.stack || e).slice(0, 600)));
+  await p.goto('http://127.0.0.1:' + srv.address().port + '/tests/mocks-e/teste.html?fechado=1'); await p.evaluate(() => { try { sessionStorage.removeItem('decoTeste'); } catch (e) {} });
+  await p.goto('http://127.0.0.1:' + srv.address().port + '/tests/mocks-e/teste.html', { waitUntil: 'load' });
+  await p.waitForFunction(() => { const e = window.Planta.tresd.depurar.estado(); return e.pronto || e.erro; }, null, { timeout: 240000 });
+  await p.evaluate(q => { window.Planta.tresd.depurar.qualidade(q, true); const d = document.querySelector('.p3d-dica'); if (d) d.hidden = true; }, Q);
+  const dep = (nome, ...a) => p.evaluate(([n, a]) => window.Planta.tresd.depurar[n](...a), [nome, a]);
+  const poe = k => p.evaluate(k => { const Dp = window.Planta.tresd.depurar; if (Dp.estado().modo !== 'moveis') Dp.acao('modo', 'moveis'); Dp.acao('movel-por', k); }, k);
+  const um = async k => (await dep('estado')).moveis.filter(i => i.k === k).pop();
+  const foto = async nome => { await p.waitForTimeout(500); try { await p.waitForFunction(() => window.Planta.tresd.depurar.estado().refinado, null, { timeout: 600000, polling: 400 }); } catch (e) { logs.push(nome + ' sem refino'); } await p.screenshot({ path: path.join(__dirname, 'saida', 'e5-' + (W < 600 ? 'cel-' : 'pc-') + nome + '-' + W + '.png'), timeout: 300000 }); console.log(nome); };
+  await dep('colocar', 0, 0.9, 2.2, 90, -25); await p.click('#p3d-moveis');
+  await p.waitForFunction(() => { const S = window.Planta.tresd.depurar.interno.S3; return !S.bomba && Object.keys(S.minis).length >= 30; }, null, { timeout: 240000, polling: 300 });
+  await foto('1-catalogo-miniaturas');
+  await poe('criado_mudo'); const cm = await um('criado_mudo'); await p.evaluate(() => window.Planta.tresd.depurar.acao('movel-soltar')); await poe('abajur'); await dep('moverSel', cm.x, cm.y);
+  await dep('colocar', 0, cm.x + 0.25, cm.y - 1.25, 100, W < 600 ? -50 : -18); await foto('2-abajur-no-criado-mudo');
+  await p.evaluate(() => window.Planta.tresd.depurar.acao('movel-soltar')); await dep('colocar', 0, 1.2, 4.9, 0, W < 600 ? 14 : 4); await poe('quadro'); await foto('3-quadro-na-parede');
+  await p.evaluate(() => window.Planta.tresd.depurar.acao('modo', null)); await dep('colocar', 0, 0.9, 2.0, 90, W < 600 ? -52 : -26);
+  const c2 = await um('criado_mudo'), q = await dep('paraTela', c2.x, c2.y, 0.3), a = await dep('paraTela', c2.x + 0.3, c2.y + 0.35, 0.3);
+  await p.mouse.move(q.x, q.y); await p.mouse.down(); await p.waitForTimeout(340);   // toque longo de verdade: pega o criado-mudo (com o abajur em cima) await p.mouse.move((q.x + a.x) / 2, (q.y + a.y) / 2, { steps: 3 }); await p.mouse.move(a.x, a.y, { steps: 3 });
+  await foto('4-arrastando-com-base-clara'); await p.mouse.up();
+  console.log('erros:', [...new Set(logs)].slice(0, 10).join('\n') || 'nenhum');
+  await b.close(); srv.close();
+})().catch(e => { console.error('ERRO', String(e.stack || e).slice(0, 800)); process.exit(1); });

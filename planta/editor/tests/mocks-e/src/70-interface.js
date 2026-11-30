@@ -47,6 +47,7 @@ var CSS_3D = [
   '.p3d-rotulo{position:absolute;transform:translate(-50%,-100%);padding:4px 9px;font-size:12.5px;font-weight:600;white-space:nowrap;pointer-events:none}',
   '.p3d-regua{display:flex;align-items:center;gap:8px;flex:none}.p3d-regua input{flex:1 1 auto;min-width:0;height:44px;margin:0;accent-color:var(--pl-sel,#d4460c);touch-action:none;cursor:pointer}.p3d-regua b{min-width:3.4em;text-align:right;font-family:var(--pl-fonte-num,ui-monospace,Menlo,Consolas,monospace)}',
   '.p3d-acoes .p3d-seta{flex:0 0 44px;min-width:44px;padding:0;font-size:19px;line-height:1}',
+  '.p3d-peca{display:flex;flex-direction:column;align-items:center;gap:3px;padding:5px 4px;min-height:92px;text-align:center;font-size:12px;line-height:1.15;font-weight:500}.p3d-peca img{width:60px;height:60px;flex:none;border-radius:6px;background:var(--pl-papel-2,#edf1f4)}.p3d-folha .p3d-grade{grid-template-columns:repeat(auto-fill,minmax(84px,1fr))}',
   '.p3d-com-folha .p3d-manche{bottom:calc(var(--p3d-folha,0px) + 14px + env(safe-area-inset-bottom,0px))}',
   '.p3d-com-folha .p3d-dica{bottom:calc(var(--p3d-folha,0px) + 150px + env(safe-area-inset-bottom,0px))}',
   '.p3d [hidden]{display:none!important}',
@@ -54,9 +55,9 @@ var CSS_3D = [
   /* tela estreita: os botões viram só ícones, em duas colunas debaixo do mapa (o nome continua no rótulo de acessibilidade) */
   '@media (max-width:520px){.p3d-bt{min-width:0;padding:0 11px 0 9px;gap:7px}.p3d-mapa{width:96px;height:96px}.p3d-manche{width:116px;height:116px}.p3d-lado{width:96px;flex-direction:row;flex-wrap:wrap;justify-content:flex-end;gap:8px}.p3d-lado .p3d-bt{width:44px;min-width:44px;padding:0;justify-content:center;position:relative}.p3d-lado .p3d-bt span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}',
   /* celular: as folhas ficam baixas (a paleta em duas fileiras que rolam de lado, o catálogo em duas linhas que rolam), para sobrar tela para tocar nas paredes e nos móveis */
-  '@media (max-width:520px),(max-height:700px){.p3d-cores{grid-template-columns:none;grid-auto-flow:column;grid-template-rows:repeat(2,44px);grid-auto-columns:44px;overflow-x:auto;touch-action:pan-x;padding-bottom:2px}.p3d-folha .p3d-grade{max-height:104px;overflow-y:auto;touch-action:pan-y;flex:none}.p3d-folha{max-height:min(53%,344px)}.p3d-tit span{font-size:12px}}',
+  '@media (max-width:520px),(max-height:700px){.p3d-cores{grid-template-columns:none;grid-auto-flow:column;grid-template-rows:repeat(2,44px);grid-auto-columns:44px;overflow-x:auto;touch-action:pan-x;padding-bottom:2px}.p3d-folha .p3d-grade{display:flex;gap:6px;overflow-x:auto;overflow-y:hidden;touch-action:pan-x;min-height:100px;flex:none;padding-bottom:2px}.p3d-folha .p3d-grade .p3d-item{flex:0 0 132px}.p3d-folha .p3d-grade .p3d-peca{flex:0 0 86px}.p3d-folha{max-height:min(53%,344px)}.p3d-tit span{font-size:12px}}',
   /* celular deitado (janela baixa): botões só com ícone em duas colunas finas à direita, mapa menor, manche menor, dica embaixo no meio, e a folha vira um painel de lado */
-  '@media (max-height:520px){.p3d-lado{width:92px;max-width:none;flex-direction:row;flex-wrap:wrap;justify-content:flex-end;gap:4px;top:max(8px,env(safe-area-inset-top,0px))}.p3d-mapa{width:72px;height:72px}.p3d-lado .p3d-bt{width:44px;min-width:44px;padding:0;justify-content:center;position:relative}.p3d-lado .p3d-bt span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.p3d-manche,.p3d-com-folha .p3d-manche{width:104px;height:104px;bottom:calc(12px + env(safe-area-inset-bottom,0px))}.p3d-dica,.p3d-com-folha .p3d-dica{left:calc(50% + 12px);bottom:calc(10px + env(safe-area-inset-bottom,0px));max-width:min(42%,330px);font-size:12.5px;padding:6px 10px}.p3d-folha{left:auto;right:calc(104px + max(12px,env(safe-area-inset-right,0px)));top:max(8px,env(safe-area-inset-top,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px));width:min(48%,330px);max-height:none}.p3d-topo{padding:5px 9px}.p3d-folha .p3d-grade{max-height:none;min-height:52px;flex:1 1 auto}}',
+  '@media (max-height:520px){.p3d-lado{width:92px;max-width:none;flex-direction:row;flex-wrap:wrap;justify-content:flex-end;gap:4px;top:max(8px,env(safe-area-inset-top,0px))}.p3d-mapa{width:72px;height:72px}.p3d-lado .p3d-bt{width:44px;min-width:44px;padding:0;justify-content:center;position:relative}.p3d-lado .p3d-bt span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.p3d-manche,.p3d-com-folha .p3d-manche{width:104px;height:104px;bottom:calc(12px + env(safe-area-inset-bottom,0px))}.p3d-dica,.p3d-com-folha .p3d-dica{left:calc(50% + 12px);bottom:calc(10px + env(safe-area-inset-bottom,0px));max-width:min(42%,330px);font-size:12.5px;padding:6px 10px}.p3d-folha{left:auto;right:calc(104px + max(12px,env(safe-area-inset-right,0px)));top:max(8px,env(safe-area-inset-top,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px));width:min(48%,330px);max-height:none}.p3d-topo{padding:5px 9px}.p3d-folha .p3d-grade{display:grid;overflow-x:hidden;overflow-y:auto;touch-action:pan-y;max-height:none;min-height:52px;flex:1 1 auto}}',
   /* tela cheia (quem liga é o app, por Planta.tresd.foco): só a imagem, o controle de andar e a tela de espera; o canto de cima à direita fica livre para o botão do app */
   '.p3d-foco .p3d-topo,.p3d-foco .p3d-lado,.p3d-foco .p3d-dica,.p3d-foco .p3d-lista,.p3d-foco .p3d-folha,.p3d-foco .p3d-refino,.p3d-foco .p3d-rotulo{display:none!important}',
   '.p3d-foco .p3d-espera{padding-top:max(76px,calc(env(safe-area-inset-top,0px) + 70px))}'
@@ -134,29 +135,39 @@ function criarInterface(cont, acao) {
       medirFolha(); return;
     }
     if (d.sel) {
-      cabFolha(d.sel.nome, 'Arraste pelo chão para mudar de lugar', d.desfaz);
+      cabFolha(d.sel.nome, d.sel.tipo === 'parede' ? 'Arraste ao longo da parede; as setas sobem e descem' : 'Arraste pelo chão para mudar de lugar', d.desfaz);
+      var tp = d.sel.tipo, par = tp === 'parede';
       r = el('div', 'p3d-acoes', folha);
-      b = item(r, 'p3d-girar-e', '↺', function () { acao('movel-girar', 15); }); b.className += ' p3d-seta'; b.setAttribute('aria-label', 'Girar 15 graus para a esquerda'); b.title = 'Girar 15°';
-      b = item(r, 'p3d-girar', '↻', function () { acao('movel-girar', -15); }); b.className += ' p3d-seta'; b.setAttribute('aria-label', 'Girar 15 graus para a direita'); b.title = 'Girar 15°';
-      item(r, 'p3d-duplicar', 'Duplicar', function () { acao('movel-duplicar'); }); item(r, 'p3d-remover', 'Remover', function () { acao('movel-remover'); }); item(r, 'p3d-pronto', 'Pronto', function () { acao('movel-soltar'); });
-      r = el('div', 'p3d-regua', folha); el('span', '', r).textContent = 'Giro';
-      var rg = el('input', '', r), val = el('b', '', r); rg.type = 'range'; rg.id = 'p3d-giro'; rg.min = '-180'; rg.max = '180'; rg.step = '5'; rg.value = String(d.sel.giro); rg.setAttribute('aria-label', 'Giro do móvel, de menos 180 a 180 graus'); val.textContent = d.sel.giro + '°';
-      rg.addEventListener('input', function () { val.textContent = rg.value + '°'; acao('movel-giro', +rg.value); });
-      rg.addEventListener('change', function () { acao('movel-giro-fim'); });
-      ['pointerdown', 'pointermove', 'pointerup'].forEach(function (n) { rg.addEventListener(n, function (e) { e.stopPropagation(); }); });
+      if (!par) {
+        b = item(r, 'p3d-girar-e', '↺', function () { acao('movel-girar', 15); }); b.className += ' p3d-seta'; b.setAttribute('aria-label', 'Girar 15 graus para a esquerda'); b.title = 'Girar 15°';
+        b = item(r, 'p3d-girar', '↻', function () { acao('movel-girar', -15); }); b.className += ' p3d-seta'; b.setAttribute('aria-label', 'Girar 15 graus para a direita'); b.title = 'Girar 15°';
+      }
+      if (tp === 'chao') item(r, 'p3d-duplicar', 'Duplicar', function () { acao('movel-duplicar'); });
+      item(r, 'p3d-remover', 'Remover', function () { acao('movel-remover'); }); item(r, 'p3d-pronto', 'Pronto', function () { acao('movel-soltar'); });
+      if (!par) {
+        r = el('div', 'p3d-regua', folha); el('span', '', r).textContent = 'Giro';
+        var rg = el('input', '', r), val = el('b', '', r); rg.type = 'range'; rg.id = 'p3d-giro'; rg.min = '-180'; rg.max = '180'; rg.step = '5'; rg.value = String(d.sel.giro); rg.setAttribute('aria-label', 'Giro do móvel, de menos 180 a 180 graus'); val.textContent = d.sel.giro + '°';
+        rg.addEventListener('input', function () { val.textContent = rg.value + '°'; acao('movel-giro', +rg.value); });
+        rg.addEventListener('change', function () { acao('movel-giro-fim'); });
+        ['pointerdown', 'pointermove', 'pointerup'].forEach(function (n) { rg.addEventListener(n, function (e) { e.stopPropagation(); }); });
+      }
       r = el('div', 'p3d-acoes', folha);
-      [['p3d-seta-e', '←', 'Esquerda', [-1, 0]], ['p3d-seta-f', '↑', 'Afastar', [0, 1]], ['p3d-seta-t', '↓', 'Aproximar', [0, -1]], ['p3d-seta-d', '→', 'Direita', [1, 0]]].forEach(function (q) {
+      [['p3d-seta-e', '←', 'Esquerda', [-1, 0]], ['p3d-seta-f', '↑', par ? 'Subir' : 'Afastar', [0, 1]], ['p3d-seta-t', '↓', par ? 'Descer' : 'Aproximar', [0, -1]], ['p3d-seta-d', '→', 'Direita', [1, 0]]].forEach(function (q) {
         b = el('button', 'p3d-item p3d-seta', r); b.type = 'button'; b.id = q[0]; b.textContent = q[1]; b.setAttribute('aria-label', q[2] + ' 1 centímetro'); b.title = q[2] + ' (1 cm)';
         segurar(b, function () { acao('movel-empurra', q[3]); }, function () { acao('movel-empurra-fim'); });
       });
-      item(r, 'p3d-levar', 'Levar para…', function () { acao('movel-levar'); }); if (d.sel.modelo) item(r, 'p3d-modelo', 'Modelo: ' + d.sel.modelo.toLowerCase(), function () { acao('movel-modelo'); });
+      if (tp === 'chao') item(r, 'p3d-levar', 'Levar para…', function () { acao('movel-levar'); }); if (d.sel.modelo) item(r, 'p3d-modelo', 'Modelo: ' + d.sel.modelo.toLowerCase(), function () { acao('movel-modelo'); });
       medirFolha(); return;
     }
     cabFolha('Móveis', 'Toque numa peça para pôr aqui, ou num móvel da casa para mexer nele', d.desfaz);
     cs = el('div', 'p3d-cats', folha); g = el('div', 'p3d-grade', folha);
     CATEGORIAS.forEach(function (c) {
       b = item(cs, '', c[1], function () { acao('movel-cat', c[0]); }); b.setAttribute('data-cat', c[0]); b.setAttribute('aria-pressed', c[0] === d.cat ? 'true' : 'false');
-      if (c[0] === d.cat) c[2].forEach(function (k) { item(g, '', PECAS[k].nome, function () { acao('movel-por', k); }).setAttribute('data-peca', k); });
+      if (c[0] === d.cat) c[2].forEach(function (k) {
+        var bp = item(g, '', '', function () { acao('movel-por', k); }), im = el('img', '', bp); bp.className += ' p3d-peca'; bp.setAttribute('data-peca', k); im.alt = ''; im.width = 60; im.height = 60;
+        if (d.minis && d.minis[k]) im.src = d.minis[k]; else im.style.visibility = 'hidden';
+        el('span', '', bp).textContent = PECAS[k].nome;
+      });
     });
     r = el('div', 'p3d-rod', folha);
     item(r, 'p3d-sofas', d.sofa ? 'Sofás: ' + NOME_SOFA[d.sofa].toLowerCase() : 'Sem sofá', function () { acao('sofa'); }).setAttribute('aria-label', 'Modelo de todos os sofás: ' + NOME_SOFA[d.sofa] + '. Toque para trocar');
@@ -165,7 +176,11 @@ function criarInterface(cont, acao) {
   };
   ui.foco = function (sim) { if (sim) { raiz.classList.add('p3d-foco'); abrirLista(false); } else raiz.classList.remove('p3d-foco'); medirFolha(); };
   var rotulo = el('div', 'p3d-rotulo p3d-chip', raiz); rotulo.hidden = true;
-  ui.rotulo = function (t, x, y) { if (!t) { rotulo.hidden = true; return; } rotulo.textContent = t; rotulo.hidden = false; rotulo.style.left = clamp(x, 60, Math.max(60, raiz.clientWidth - 60)).toFixed(0) + 'px'; rotulo.style.top = clamp(y, 40, Math.max(40, raiz.clientHeight - 20)).toFixed(0) + 'px'; };
+  ui.rotulo = function (t, x, y) {
+    if (!t) { rotulo.hidden = true; return; }
+    var Lr = lado.getBoundingClientRect(), Rr = raiz.getBoundingClientRect();
+    if (!lado.hidden && Lr.width > 0 && x > Lr.left - Rr.left - 74 && y < Lr.bottom - Rr.top + 34) x = Lr.left - Rr.left - 74;   // não cai em cima da coluna de botões
+    rotulo.textContent = t; rotulo.hidden = false; rotulo.style.left = clamp(x, 60, Math.max(60, raiz.clientWidth - 60)).toFixed(0) + 'px'; rotulo.style.top = clamp(y, 40, Math.max(40, raiz.clientHeight - 20)).toFixed(0) + 'px'; };
   function segurar(b, fn, fim) {                                        // botão que repete enquanto fica apertado (setas de 1 cm)
     var t = 0, iv = 0;
     function para() { if (t || iv) { clearTimeout(t); clearInterval(iv); t = iv = 0; if (fim) fim(); } }
@@ -173,6 +188,7 @@ function criarInterface(cont, acao) {
     ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (n) { b.addEventListener(n, para); });
     b.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn(); if (fim) fim(); } });
   }
+  ui.miniatura = function (k, url) { var im = folha.querySelector('[data-peca="' + k + '"] img'); if (im) { im.src = url; im.style.visibility = ''; } };
   var tAviso = 0;
   ui.aviso = function (texto) { dica.textContent = texto; dica.hidden = false; dica.style.opacity = '1'; clearTimeout(tAviso); tAviso = setTimeout(sumirDica, 3200); };
 

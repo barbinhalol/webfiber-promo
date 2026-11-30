@@ -459,3 +459,54 @@ olha (`nudge`), duplicar ao lado com alternativas (`duplicateSel`). A ideia veio
 - **Marca no chão**: é o contorno do móvel no lugar onde ele fica (ele se move junto com o dedo); não há uma "sombra" separada do destino.
 - **Móvel que fecha passagem**: nada impede a pessoa de fechar um corredor com um móvel (só frente de porta e escada são protegidas).
 - **Parte B** (peças em cima de outras, peças de parede, miniaturas, peças novas, cor da peça): não começada.
+
+
+---
+
+# FASE 2 — ETAPA 3, PARTE B, 1ª LEVA (itens 9, 10 e 11 + dois ajustes)
+
+Do `quarto3d` vieram as ideias de `tops` (superfícies de apoio com folga de altura), `mount: 'wall'`, dependentes que andam com o apoio e
+caem para o piso quando ele é removido, e a miniatura de cada peça. O código é o do `tresd.js`.
+
+## O que a pessoa vê
+- **Peças em cima de outras (9)**: peça pequena (`pequeno`: abajur, livros, porta-retrato) arrastada por cima de um tampo encaixa nele; o
+  rótulo diz "Em cima: criado-mudo". Apoios: criado-mudo, mesa de centro, mesa de jantar, escrivaninha, aparador, rack (dos lados da TV),
+  mesinha, prateleira do painel de TV, mesinha de fibra, prateleira de parede, as 4 prateleiras da estante (folga de 30 cm) e o tampo de
+  madeira da **bancada da cozinha**. Duas peças não ocupam o mesmo lugar do tampo. Mover ou girar o apoio leva junto o que está em cima;
+  remover o apoio põe as peças no chão ali perto. Peça pequena posta pelo catálogo já nasce em cima do apoio que estiver à frente, se couber.
+- **Peças de parede (10)**: quadro, espelho de parede, TV de parede e prateleira de parede. Nascem na parede para onde a pessoa olha
+  (centro a 1,5 m; TV 1,3 m; prateleira 1,4 m). Arrastar leva ao longo da parede, na mesma altura; ← → andam 1 cm e ↑ ↓ sobem e descem
+  1 cm. Param em porta, janela, canto e outra peça de parede. Se o dedo passa para outra parede, a peça só muda de parede se couber
+  inteira lá; senão para no canto. Sem giro, duplicar nem "levar para".
+- **Miniaturas (11)**: cada peça do catálogo tem um desenho próprio (os triângulos da peça pintados do mais longe para o mais perto, com
+  a cor média do material e luz simples, num canvas 2D), feito um por vez, primeiro os da categoria aberta, guardado em memória. Tela
+  estreita (até 520 px): uma fileira de cartões (miniatura + nome) que rola de lado, para a folha não passar de ~35% da tela; nas outras,
+  grade que rola para baixo. Categoria nova "Parede".
+- **Ajustes pedidos**: a etiqueta do arraste desvia da coluna de botões; durante o arraste aparece a base do móvel, clara, no piso (ou no
+  tampo) onde ele assenta.
+
+## Deco `v: 2` (o `v: 1` salvo continua sendo lido)
+- **O deco só sai como `v: 2` quando tem peça em cima de outra ou de parede** (o que um leitor de `v: 1` não entende). Sem isso continua
+  saindo `v: 1`, agora com `id` em cada móvel (campo a mais, ignorado por quem lê `v: 1`).
+- Cada móvel ganhou `id` (`m1`, `m2`, …). Em cima de outra peça: `z` (altura da base) e `em` (id do apoio), ou `ef: 1` (bancada fixa).
+  De parede: `pa: 1`, `n` (direção da parede) e `z`; `x, y` continuam relativos ao canto do cômodo (`'#fora'` = fachada).
+- Ao abrir: peça de parede procura a face de mesma direção mais perto (até 80 cm) e assenta nela (segue a parede que andou); sem parede,
+  fica guardada e some. Peça em cima de apoio vai com o apoio (inclusive se ele foi empurrado); sem o apoio, desce para o chão.
+- Limite de móveis subiu de 80 para 150. O maior deco possível (150 móveis com todos os campos + 300 cores) é conferido no teste contra
+  `Planta.modelo.MAX_DECO`.
+
+## Testes e capturas
+- `node apoio.test.js [larg alt]`: abajur no criado-mudo, lugar ocupado, apoio leva junto (mover e girar), remover apoio, Desfazer, bancada
+  da cozinha; quadro na parede, setas, arraste, canto, vão de porta, caminho livre; v: 2 ida e volta, esticar + coluna + reiniciar, v: 1
+  antigo, maior deco; miniaturas, grade que rola, etiqueta fora dos botões.
+- `node capturas5.js <larg> <alt> <qualidade>` → `saida/e5-cel-*` e `e5-pc-*`: `1-catalogo-miniaturas`, `2-abajur-no-criado-mudo`,
+  `3-quadro-na-parede`, `4-arrastando-com-base-clara`.
+
+## O que NÃO foi feito ou verificado nesta leva
+- **2ª leva inteira** (itens 12, 13 e 14): as outras peças novas (só entraram abajur, livros, porta-retrato, quadro, espelho de parede, TV
+  de parede e prateleira de parede), neon, cor da peça e a checagem do GRAFICOS.md.
+- **Espelho de parede** não reflete (é cromo liso; o espelho de verdade do banheiro usa um plano de reflexo por parede).
+- **Peças em cima**: só as marcadas como pequenas sobem; não se empilha peça pequena sobre peça pequena; duplicar e "levar para" valem só
+  para peças no chão. Peça em cima de um apoio que ficou sem lugar (some) desce para o chão.
+- **Miniaturas** são desenho chapado (sem textura nem sombra) e não mostram o modelo/cor escolhido.
+- **Dedo de verdade** continua sem teste (mouse e toque emulado).

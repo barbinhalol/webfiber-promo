@@ -243,6 +243,7 @@ function mobiliar(casa) {
           portas(i, { x0: Math.min(c0[0], c1[0]), y0: Math.min(c0[1], c1[1]), x1: Math.max(c0[0], c1[0]), y1: Math.max(c0[1], c1[1]) }, zb, 0.2, pt[2], 0.5, null, null, lado);
         });
         Nk.gira = false; frenteLoc(Nk, r, lado, zb);
+        niveis.forEach(function (pt) { var c0 = ptLoc(r, lado, pt[0], 0), c1 = ptLoc(r, lado, pt[1], q.D - 0.03); casa.apoios[i].push({ x0: Math.min(c0[0], c1[0]), y0: Math.min(c0[1], c1[1]), x1: Math.max(c0[0], c1[0]), y1: Math.max(c0[1], c1[1]), z: pt[2] + 0.04, folga: 0.55 }); });   // tampo da bancada: apoio para peças pequenas (etapa 3B)
         niveis.forEach(function (pt) { Nk.bloco(pt[0], -0.025, pt[2], pt[1], q.D, pt[2] + 0.04, 0.004, emk); Nk.caixa(pt[0], q.D - 0.02, pt[2] + 0.04, pt[1], q.D, pt[2] + 0.1, emk, 4 | 1 | 2 | 32); });
         partes.forEach(function (pt) {                                   // armário suspenso (fotos): fica um vão embaixo; nas pontas de cada trecho, um pé de painel de madeira
           if (pt[1] - pt[0] < 0.2) return;

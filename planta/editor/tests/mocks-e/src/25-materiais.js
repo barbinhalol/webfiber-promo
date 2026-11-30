@@ -153,6 +153,7 @@ function* fazerMateriais(S, prog) {
   t = X.granP = yield* texGranito(s2, 131, [150, 143, 124], 0.6); M.granito = fis({ map: t.map, roughnessMap: t.ro, roughness: 1, clearcoat: 0.5, clearcoatRoughness: 0.1 }); ok(); yield;   // bancadas: granito bege-esverdeado
   t = X.tec = yield* texTecido(256, 171, 26, 1.6, 0.22);
   M.tecCinza = comRel(fis({ map: t.map, color: hex('#868a90'), roughness: 0.95, sheen: 0.5, sheenRoughness: 0.6, sheenColor: hex('#c9ccd2') }), t, 0.7);
+  M.mostarda = std({ color: hex('#c9973a'), roughness: 0.8 });
   M.tecBranco = comRel(std({ map: t.map, color: hex('#efede7'), roughness: 0.95 }), t, 0.5);                     // roupa de cama
   M.tecEscuro = comRel(std({ map: t.map, color: hex('#3d4046'), roughness: 0.95 }), t, 0.7);
   M.tecBege = comRel(fis({ map: t.map, color: hex('#cfc0a4'), roughness: 0.9, sheen: 0.8, sheenRoughness: 0.5, sheenColor: hex('#f1e7d2') }), t, 0.45); yield;

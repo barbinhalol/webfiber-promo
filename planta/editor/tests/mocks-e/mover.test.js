@@ -27,8 +27,7 @@ let falhas = 0; const ok = (c, n, x) => { if (!c) falhas++; console.log((c ? '  
   ok(fim[2] && fim[0] < 2.85, 'com parede no caminho, para na parede (não atravessa)', fim);
   await dep('colocar', 0, 1.0, 2.6, 90, pitch); await p.click('#p3d-pintar'); await p.mouse.click(q.x, q.y, { delay: 30 }); await p.waitForTimeout(90); await p.mouse.click(q.x, q.y, { delay: 30 });
   ok(!(await dep('estado')).destino, 'no modo Pintar o toque duplo não faz a pessoa andar'); await D(() => window.Planta.tresd.depurar.acao('modo', null));
-  await D(() => { const Dp = window.Planta.tresd.depurar, S = Dp.interno.S3; Dp.acao('modo', 'moveis'); S.sel = S.itens[0]; });
-  await dep('colocar', 0, 1.0, 2.6, 90, pitch); await p.mouse.click(q.x, q.y, { delay: 30 }); await p.waitForTimeout(90); await p.mouse.click(q.x, q.y, { delay: 30 });
+  await dep('colocar', 0, 1.0, 2.6, 90, pitch); await D(q => { const Dp = window.Planta.tresd.depurar, S = Dp.interno.S3, r = S.ui.tela.getBoundingClientRect(); Dp.acao('modo', 'moveis'); S.sel = S.itens[0]; S.ui.gesto.duplo((q.x - r.left) / r.width * 2 - 1, -((q.y - r.top) / r.height * 2 - 1)); }, q);   // direto no gesto: com a folha aberta, o 2º toque cairia em cima do catálogo
   ok(!(await dep('estado')).destino, 'com móvel selecionado também não'); await D(() => window.Planta.tresd.depurar.acao('modo', null));
   console.log('— pegar com toque longo (' + W + ' × ' + H + ')');
   let sofa = (await mv()).find(i => i.k === 'sofa2' && i.r === 'sala'); await dep('colocar', 0, 1.0, 4.4, 97, pitch);
@@ -49,7 +48,8 @@ let falhas = 0; const ok = (c, n, x) => { if (!c) falhas++; console.log((c ? '  
 
   console.log('— giro livre');
   await dep('moverSel', 0.9, 3.0); let g0 = (await sel()).g; n0 = await nDeco();
-  await p.click('#p3d-girar'); ok((await sel()).g === (g0 + 345) % 360 && await nDeco() === n0 + 1, 'botão ↻ gira 15°', [(await sel()).g, g0]);
+  await p.click('#p3d-girar'); if ((await sel()).g === g0) console.log('    (depuração)', JSON.stringify(await D(() => { const Dp = window.Planta.tresd.depurar, S = Dp.interno.S3, d = document.querySelector('.p3d-dica'); return [S.motivo, d.hidden ? '' : d.textContent, S.sel && [S.sel.k, S.sel.x, S.sel.y, S.sel.z, S.sel.pa], Dp.estado().moveis.filter(m => m.a === 0 && m.r === 'sala').map(m => [m.k, m.x, m.y, m.z])]; })).slice(0, 600));
+  ok((await sel()).g === (g0 + 345) % 360 && await nDeco() === n0 + 1, 'botão ↻ gira 15°', [(await sel()).g, g0]);
   await p.click('#p3d-girar-e'); await p.click('#p3d-girar-e'); ok((await sel()).g === (g0 + 15) % 360, 'botão ↺ gira 15° para o outro lado');
   n0 = await nDeco(); await D(() => { const r = document.getElementById('p3d-giro'); r.value = '90'; r.dispatchEvent(new Event('input', { bubbles: true })); r.dispatchEvent(new Event('change', { bubbles: true })); });
   const rg = await D(() => { const r = document.getElementById('p3d-giro'); return [r.min, r.max, r.step, r.value, Math.round(r.getBoundingClientRect().height)]; });

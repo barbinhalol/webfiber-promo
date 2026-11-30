@@ -96,6 +96,43 @@ function pecaCama(B, W, D, m) {                                       // base de
   for (k in N) PECAS[k] = N[k];
   for (k in T) if (PECAS[k]) { PECAS[k].tam = T[k][0]; PECAS[k].alt = T[k][1]; }
   PECAS.sofa2.modelos = PECAS.sofa3.modelos = ['Cinza', 'Bege', 'Couro'];
+  /* etapa 3B — superfícies de apoio: [u0, v0, u1, v1 (frações da largura e da profundidade), altura do tampo, folga de altura] */
+  var AP = { criado_mudo: [[0, 0, 1, 1, 0.525, 0.9]], mesa_centro: [[0, 0, 1, 1, 0.4, 0.9]], mesa_jantar: [[0, 0.253, 1, 0.747, 0.76, 0.9]], escrivaninha: [[0, 0, 1, 1, 0.755, 0.9]], aparador_cafe: [[0, 0, 1, 1, 0.752, 0.9]],
+    rack_tv: [[0, 0, 0.2, 1, 0.56, 0.9], [0.8, 0, 1, 1, 0.56, 0.9]], mesinha: [[0, 0, 1, 1, 0.492, 0.5]], painel_tv: [[0, 0, 1, 1, 0.64, 0.3]], mesa_fibra: [[0, 0, 1, 1, 0.37, 0.9]], prateleira_parede: [[0, 0, 1, 1, 0.035, 0.6]],
+    estante: [[0.03, 0.05, 0.97, 1, 0.426, 0.3], [0.03, 0.05, 0.97, 1, 0.77, 0.3], [0.03, 0.05, 0.97, 1, 1.114, 0.3], [0.03, 0.05, 0.97, 1, 1.458, 0.3]] };
+  var NB = {
+    abajur: { nome: 'Abajur', tam: [0.22, 0.22], alt: 0.42, pequeno: true, redondo: true, faz: function (it, B) {
+      var c = it.w / 2;
+      B('louca').pecaLoc(new T3.CylinderGeometry(0.035, 0.06, 0.2, 16), c, c, 0.1); B('inox').tuboLoc([c, c, 0.2], [c, c, 0.27], 0.006, 6);
+      B('tecBege').pecaLoc(new T3.CylinderGeometry(0.075, 0.105, 0.16, 20, 1, true), c, c, 0.33); B('luzFora').pecaLoc(new T3.SphereGeometry(0.03, 10, 8), c, c, 0.31);
+    } },
+    livros: { nome: 'Livros', tam: [0.24, 0.17], alt: 0.1, pequeno: true, faz: function (it, B) {
+      B('vermelho').bloco(0, 0.005, 0, it.w, it.d, 0.03, 0.003, 1, true); B('laca').caixa(0.004, 0.012, 0.004, it.w - 0.002, it.d + 0.001, 0.026, 1, 2 | 8);
+      B('tecEscuro').bloco(0.012, 0, 0.03, it.w - 0.01, it.d - 0.012, 0.062, 0.003, 1, true); B('verde').bloco(0.02, 0.012, 0.062, it.w - 0.03, it.d - 0.02, 0.088, 0.003, 1, true);
+    } },
+    porta_retrato: { nome: 'Porta-retrato', tam: [0.19, 0.07], alt: 0.2, pequeno: true, faz: function (it, B) {
+      var W = it.w, m = B('mad');
+      m.face([0, 0.01, 0], [W, 0.01, 0], [W, 0.05, 0.19], [0, 0.05, 0.19], [0, -1, 0.2], ESC.mad); m.face([0, 0.016, 0], [W, 0.016, 0], [W, 0.056, 0.19], [0, 0.056, 0.19], [0, 1, -0.2], ESC.mad);
+      B('tecBege').face([0.02, 0.0175, 0.02], [W - 0.02, 0.0175, 0.02], [W - 0.02, 0.0535, 0.172], [0.02, 0.0535, 0.172], [0, 1, -0.2], 1); m.caixa(W / 2 - 0.006, 0.0, 0, W / 2 + 0.006, 0.012, 0.13, 1);
+    } },
+    /* peças de PAREDE: y = 0 é a parede; desenhadas a partir da base (z = 0 é o pé da peça) */
+    quadro: { nome: 'Quadro', tam: [0.7, 0.035], alt: 0.5, parede: 1.5, faz: function (it, B) {
+      var W = it.w, H = 0.5, m = B('preto');
+      m.bloco(0, 0, 0, W, 0.03, H, 0.004, 1); B('laca').caixa(0.03, 0.03, 0.03, W - 0.03, 0.032, H - 0.03, 1, 8);
+      B('tecBege').caixa(0.09, 0.032, 0.09, W - 0.09, 0.0335, H - 0.09, 1, 8); B('mostarda').caixa(0.14, 0.0335, 0.13, W * 0.55, 0.0345, H - 0.16, 1, 8); B('tecEscuro').caixa(W * 0.45, 0.0345, 0.17, W - 0.15, 0.0355, H - 0.12, 1, 8);
+    } },
+    espelho_parede: { nome: 'Espelho de parede', tam: [0.5, 0.03], alt: 1.2, parede: 1.25, faz: function (it, B) {
+      B('mad').bloco(0, 0, 0, it.w, 0.026, 1.2, 0.004, ESC.mad); B('cromo').caixa(0.035, 0.026, 0.035, it.w - 0.035, 0.028, 1.165, 1, 8);
+    } },
+    tv_parede: { nome: 'TV de parede', tam: [1.1, 0.07], alt: 0.64, parede: 1.3, faz: function (it, B) {
+      B('preto').caixa(it.w / 2 - 0.15, 0, 0.22, it.w / 2 + 0.15, 0.03, 0.42, 1); B('tela').bloco(0, 0.03, 0, it.w, 0.065, 0.64, 0.006, 1);
+    } },
+    prateleira_parede: { nome: 'Prateleira de parede', tam: [0.8, 0.22], alt: 0.035, parede: 1.4, faz: function (it, B) {
+      B('mad').bloco(0, 0, 0, it.w, it.d, 0.035, 0.004, ESC.mad); B('preto').caixa(0.1, 0, -0.12, 0.115, 0.16, 0, 1); B('preto').caixa(it.w - 0.115, 0, -0.12, it.w - 0.1, 0.16, 0, 1);
+    } }
+  };
+  for (k in NB) PECAS[k] = NB[k];
+  for (k in AP) if (PECAS[k]) PECAS[k].tops = AP[k];
 })();
 /* categorias do catálogo (ordem em que aparecem na folha "Móveis") */
 var CATEGORIAS = [
@@ -103,5 +140,6 @@ var CATEGORIAS = [
   ['quarto', 'Quarto', ['cama_casal', 'cama_solteiro', 'criado_mudo', 'guarda_roupa', 'escrivaninha', 'cadeira', 'espelho_apoiado']],
   ['jantar', 'Jantar e cozinha', ['mesa_jantar', 'cadeira', 'geladeira', 'maquina']],
   ['fora', 'Varanda e terraço', ['sofa_fibra', 'poltrona_fibra', 'mesa_fibra', 'espreguicadeira', 'ombrelone', 'vaso_planta']],
-  ['enfeite', 'Enfeites', ['vaso_planta', 'luminaria_piso', 'tapete', 'espelho_apoiado', 'estante']]
+  ['enfeite', 'Enfeites', ['abajur', 'livros', 'porta_retrato', 'vaso_planta', 'luminaria_piso', 'tapete', 'espelho_apoiado']],
+  ['parede', 'Parede', ['quadro', 'espelho_parede', 'tv_parede', 'prateleira_parede']]
 ];

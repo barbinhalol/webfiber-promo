@@ -60,12 +60,15 @@ qualidade (o passeio baixa a carga sozinho quando o aparelho não dá conta).
   volta à arrumação das fotos. Segurar o dedo num móvel já o pega para arrastar; giro livre de 15° ou pela régua;
   setas de 1 cm; Duplicar; "Levar para…" outro cômodo (ou arrastar pela porta, se ele passar); Desfazer e Refazer da
   pintura e dos móveis (até 40 passos). Toque duplo no chão anda até lá.
+- Peças pequenas (abajur, livros, porta-retrato) encaixam em cima de criado-mudo, mesas, rack, aparador, estante e
+  bancada da cozinha, e andam junto com o apoio; peças de parede (quadro, espelho, TV de parede, prateleira) deslizam
+  ao longo da parede. O catálogo mostra uma miniatura de cada peça.
 - Cores e móveis ficam em `estado.deco` (formato no `notas/e.md`) e são salvos junto com as anotações, na nuvem quando
   aberto pelo Claude. Paredes são guardadas por cômodo e direção, móveis em coordenadas do cômodo: sobrevivem a coluna
   nova, parede esticada e Reiniciar.
 - Tela cheia (`Planta.tresd.foco`): só a imagem e o controle de andar. Celular deitado: botões em grade de ícones à direita.
 - O arquivo é a concatenação de `tests/mocks-e/src/*.js` (`bash tests/mocks-e/juntar.sh`); também dá para editar direto.
-- Testes em `editor/tests/mocks-e/` (`passeio.test.js`, `moveis.test.js`, `deco.test.js`, `mover.test.js`, `foco.test.js`,
+- Testes em `editor/tests/mocks-e/` (`passeio.test.js`, `moveis.test.js`, `deco.test.js`, `mover.test.js`, `apoio.test.js`, `foco.test.js`,
   `coluna.test.js`, `robustez.test.js`, `integra.js`, `resposta.js`) e, no editor inteiro, `tests/decoracao.e2e.js`. Eles e o
   `tests/e2e.js` atendem o three.js por uma cópia local que não fica no repositório: baixe
   `three@0.147.0/build/three.min.js` para `tests/mocks-d/vendor/` e `tests/mocks-e/vendor/`.
