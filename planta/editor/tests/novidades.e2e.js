@@ -22,7 +22,7 @@ async function passo(nome, fn) { try { const d = await fn(); passou++; console.l
   await ctx.route('**/*', (r) => { const u = r.request().url(); if (u.includes('three.min.js') && fs.existsSync(THREE)) return r.fulfill({ body: fs.readFileSync(THREE), contentType: 'text/javascript' }); if (u.startsWith('http://127.0.0.1')) return r.continue(); return r.abort(); });
   const p = await ctx.newPage(); const erros = [];
   p.on('pageerror', (e) => erros.push('pageerror: ' + e.message)); p.on('console', (m) => { if (m.type() === 'error' && !/ERR_FAILED/.test(m.text())) erros.push('console: ' + m.text().slice(0, 200)); });
-  const url = 'http://127.0.0.1:' + srv.address().port + '/index.html';
+  const url = 'http://127.0.0.1:' + srv.address().port + '/index.html?aba=croqui';   // a página abre no 3D; este teste parte do croqui
   const est = () => p.evaluate(() => { const e = window.Planta.app.estado(), M = window.Planta.modelo; return { q2: M.regiao(M.andar(e, 'a1'), 'quarto2').pts.length, geo: JSON.stringify(e.andares), obs: Object.keys(e.obs || {}).length, medidas: Object.keys(e.medidas || {}).length }; });
   const sit = () => p.evaluate(() => window.Planta.app.situacao());
   const centro = (id) => p.evaluate((id) => { const pol = document.querySelector('#planta [data-regiao="' + id + '"], #planta [data-id="' + id + '"]'); const M = window.Planta.modelo, e = window.Planta.app.estado(); const r = M.regiao(M.andar(e, window.Planta.app.situacao().andarId), id), c = M.centro(r); return c; }, id);

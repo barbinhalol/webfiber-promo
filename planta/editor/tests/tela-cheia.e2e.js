@@ -17,7 +17,7 @@ function exige(c, m) { if (!c) throw new Error(m); }
 async function passo(nome, fn) { try { const d = await fn(); passou++; console.log('  ok      ' + nome + (d ? ' — ' + d : '')); } catch (e) { falhou++; console.log('  FALHOU  ' + nome + ' — ' + String(e.message).split('\n')[0]); } }
 (async () => {
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
-  const url = 'http://127.0.0.1:' + srv.address().port + '/index.html';
+  const url = 'http://127.0.0.1:' + srv.address().port + '/index.html?aba=croqui';   // a página abre no 3D; este teste parte do croqui
   const nav = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const erros = [];
   async function abrir(w, h) {
