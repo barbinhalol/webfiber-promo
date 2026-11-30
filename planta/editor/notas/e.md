@@ -253,3 +253,142 @@ conferidos num aparelho real.
   `baixa-sala_sofas-dia-400.png`, `baixa-terraco_mata-dia-1280.png`.
 - Folhas de contato: `folha-cel-dia.png`, `folha-cel-noite.png`, `folha-pc-dia.png`, `folha-pc-noite.png`, `folha-foto-escada.png`,
   `folha-cel-escada.png`, `folha-baixa.png`.
+
+
+---
+
+# FASE 2 — ETAPA 2 (pintar paredes, catálogo de móveis, decoração salva em `estado.deco`)
+
+## O que a pessoa vê
+- **Pintar** (botão do rolo): liga o modo. Um toque curto numa parede abre a folha de baixo com 24 cores de nome genérico (brancos, areia,
+  amarelos, terrosos, cinzas, **grafite e preto**, verdes, azuis), "Só esta parede" / "O cômodo todo" (na fachada: "A fachada toda") e
+  "Voltar à cor original". Fora do modo, tocar e arrastar continua sendo só olhar e andar. Azulejo, piso e teto não se pintam (aviso curto).
+  Fachada e paredes de fora da varanda/terraço são pintáveis; as muretas mudam junto com "A fachada toda".
+- **Móveis** (botão do sofá): catálogo por categoria (Sala, Quarto, Jantar e cozinha, Varanda e terraço, Enfeites). Tocar numa peça a põe no
+  cômodo onde a pessoa está, à frente dela, já selecionada. Tocar num móvel (inclusive os originais das fotos) seleciona: contorno laranja e
+  os botões **Girar**, **Modelo** (quando há), **Remover**, **Pronto**; arrastar o móvel selecionado pelo chão muda o lugar (para em parede,
+  em outro móvel, na frente de porta e na escada; escorrega ao longo da parede). "Sofás: …" (o antigo botão Sofás) e "Móveis originais"
+  (volta aos móveis originais) ficam no pé do catálogo.
+- Peças novas: poltrona (3 modelos), mesa de centro, rack com TV, estante, luminária de piso, mesa de jantar com 4 cadeiras, cadeira,
+  cama de casal e de solteiro (3 colchas), criado-mudo, guarda-roupa, escrivaninha, espreguiçadeira, ombrelone. Com as 13 da etapa 1: 27.
+- **Tela estreita (até 520 px)**: os 6 botões viram só ícones, em duas colunas debaixo do mapa (96 px de largura; o nome continua no rótulo
+  de acessibilidade). A folha fica baixa (paleta em duas fileiras que rolam de lado; catálogo em duas linhas que rolam) e o manche sobe
+  para cima dela. No computador a folha fica no canto de baixo à direita e os botões continuam com texto.
+- Fecham a folha: o X, Esc, o próprio botão do modo, ou um toque curto fora (em piso, teto ou céu).
+
+## `estado.deco` (formato `v: 1`; opaco para o app)
+```
+{ v: 1, sofa: 0..3,
+  cores:  [ { a: andar ('*' = todos), r: cômodo ('#fora' = fachada), t: 1, c: cor }      // o cômodo todo
+          | { a, r, n: [nx, ny], p: [x, y], L: comprimento, c: cor } ],                  // uma parede
+  moveis: null | [ { k: peça, a: andar, r: cômodo, x, y, g: giro, w?, d?, m?: modelo } ] }
+```
+- `c` é o id da paleta (`''` = cor original, usado quando o cômodo todo tem cor e uma parede volta ao original).
+- **Parede**: guardada por cômodo + direção (`n`) + meio da parede (`p`, medido a partir do canto de menor x e y do cômodo) + comprimento.
+  Nunca pelo índice do lado. Ao abrir, cada entrada procura a parede de mesma direção que se sobrepõe àquele trecho (até 80 cm de
+  afastamento). As faces viram **grupos**: trechos na mesma linha (separados por coluna ou por outra parede até 66 cm) são uma parede só,
+  e as faces de uma coluna entram no grupo da parede de onde ela sai. O trecho pintado por cima do 2º lance da escada faz parte da parede
+  do fundo da sala. Entrada que não acha parede (cômodo que sumiu) fica guardada e sem efeito.
+- **Móveis**: `null` = os originais, pelas regras da tabela `MOBILIA` (seguem a planta). Na primeira mudança a lista vira explícita, com
+  `x, y` relativos ao canto do cômodo. Ao abrir, móvel que ficou dentro de parede é empurrado até 1,2 m para o lugar livre mais perto; se
+  não há lugar, continua na lista e não é desenhado (volta quando a planta voltar).
+- Limites: 300 cores, 80 móveis (cabe com folga em `Planta.modelo.MAX_DECO`). Lixo, `v` desconhecido, peça ou cômodo que não existe,
+  número inválido: descartado em silêncio (`lerDecoE`).
+- **Sofá**: `deco.sofa` manda; `localStorage['planta.tresd.sofa']` só vale quando não há deco. Móvel com `m` próprio não segue o modelo geral.
+- Evento `{ tipo: 'deco', deco }` ao escolher cor, pôr, soltar depois de arrastar, girar, trocar modelo, remover, trocar sofás e voltar aos
+  originais. Nunca a cada quadro, nem ao abrir.
+- `atualizar(estado)`: compara só `estado.andares` com a planta montada. Igual → no máximo aplica o deco novo (cor e móveis), sem remontar.
+  Diferente → remonta e reaplica o deco. `abrir()` com a casa já pronta também confere o deco.
+
+## Como é feito
+- **Cor**: `pint`, `pext` e `mureta` têm cor por vértice (`vertexColors`); cada face de parede guarda o intervalo de vértices dela
+  (`casa.tintas`). Pintar reescreve esses vértices (cor escolhida ÷ cor de base do material): o relevo, a luz e a sombra da tinta ficam.
+- **Toque**: raio da câmera contra as faces de parede em planta (portas e janelas deixam passar; azulejo barra) e contra a caixa de cada móvel.
+- **Móveis**: `S3.itens` (posições absolutas) → `construirItens()` refaz só o grupo dos móveis e a barreira deles; o selecionado é
+  desenhado num grupo à parte enquanto é arrastado.
+- Arquivos novos em `tests/mocks-e/src/`: `36-catalogo.js` (peças e categorias) e `80-deco.js` (paleta, validação, grupos de parede, toque,
+  regras de lugar, modos). Mexidos: `30-casa.js` (unidades de pintura, porta), `34-sofas.js`, `50-motor.js` (grupos avulsos),
+  `70-interface.js` (botões, folha, gestos), `90-api.js`.
+
+## Acertos da etapa 1
+- **Porta do lavabo**: folha aberta que ficaria na frente de outra porta tenta as outras posições e, em último caso, fica entreaberta (20°).
+  Com a planta de hoje só a do lavabo mudou: fica encostada na parede (172°) e não tapa mais a porta de entrada. As outras continuam iguais.
+- **Falha intermitente do `passeio.test.js real`**: era a contagem de TEXTURAS dos dois testes de vazamento (geometrias sempre iguais). O
+  orçamento de quadro cria e solta alvos de desenho conforme o degrau de qualidade, e a contagem variava de 2 ou 3. O teste passou a
+  contar sempre no mesmo degrau. Não era vazamento.
+- **Pior espera da montagem**: no Chromium SEM as opções de vídeo dos meus testes (é assim que roda o `tests/mocks-c/tresd-pc.js`) havia
+  uma pausa de ~2,4 s no fim da montagem, quando saía o primeiro quadro inteiro. Ela já existia na etapa 1; não aparecia porque aquele
+  roteiro clica aos 9,3 s e a pausa vinha depois. Na etapa 2 a montagem mudou de duração e o clique caiu em cima dela (2,5 a 3,3 s).
+  Causa: o aquecimento desenhava cada malha num alvo de formato diferente do alvo da cena, então o primeiro quadro de verdade preparava
+  tudo de novo, de uma vez. Corrigido em `50-motor.js`: (1) aquecimento no mesmo formato da cena; (2) o primeiro quadro sai no degrau
+  mais leve; (3) a sombra do sol e uma passada da cena inteira num alvo minúsculo ganham fatias próprias (fora da tela não seguram a
+  página). Ficou em ~0,24 s, que é o custo de um quadro nesse modo.
+- **O que sobrou nesse modo**: com a casa pronta, cada quadro mostrado segura a página ~0,2 s (mesmo no degrau mais leve). Com as opções
+  de vídeo dos meus testes isso não acontece (cliques em 30 a 90 ms). Não achei jeito barato de baixar.
+
+## Testes novos
+- `node deco.test.js [larg alt]` (com `js/dados.js` e `js/modelo.js`): botões e folhas (44 px, compactos, sem encostar no manche); pintar só
+  no modo; parede, cômodo todo, fachada, azulejo; ida e volta do deco (cores e móveis); `atualizar` com o mesmo deco não remonta e com deco
+  diferente aplica sem remontar; coluna nova, parede esticada e Reiniciar com deco presente; catálogo, pôr, arrastar, parede barra, girar,
+  modelo, remover móvel original, caminho livre; deco inválido; 30 pinturas e 20 móveis sem aumentar geometrias nem texturas.
+- `node capturas2.js <larg> <alt> <qualidade> [prefixo]`: as capturas da etapa 2. `bash todos.sh`: todos os testes em sequência.
+- `teste.html` passou a guardar o deco como o app faz (`estado.deco`) e a ler `sessionStorage.decoTeste` para simular o que estava salvo.
+
+## O que NÃO funciona ou não foi verificado
+- **Dedo de verdade**: os toques foram testados com o mouse e com o toque emulado do Playwright; arrastar móvel com o dedo num celular
+  real não foi testado. Desempenho em celular real continua sem medir.
+- **Mudar móvel de cômodo arrastando**: não passa pela porta (o móvel tem de caber inteiro num cômodo). É remover e pôr de novo no outro.
+- **Pintar parede de outro andar**: só as paredes do andar onde a pessoa está (do 1º andar não se pinta a parede vista pelo vão da escada).
+- **Não se pintam**: teto, azulejo, a faixa branca em dente de serra da escada e o fechamento debaixo dela, rodapé e roda-teto. A mureta
+  só muda com "A fachada toda".
+- **Folha no celular** cobre a parte de baixo da tela: para tocar numa parede ou num móvel é preciso que ele apareça acima dela (olhar
+  para cima ou para baixo arrastando). Numa tela de 360 × 640 sobra pouco.
+- **Peças de parede** (painel de TV, espelho apoiado) ficam soltas no ar se a pessoa as afasta da parede; nada as prende.
+- **Móvel novo** cai a ~1 m à frente, no giro de 90° mais perto de "de frente para a pessoa"; não há giro livre nem ajuste fino de posição.
+- **Cor muito escura** no cômodo todo escurece a luz rebatida só no olho: a "luz em planta" não recalcula com a cor da parede.
+- **`tests/e2e.js` e `tests/novidades.e2e.js`**: não rodei (são da coordenação).
+
+## Tela cheia e celular deitado (acréscimo à etapa 2; ADENDO 3 do contrato)
+- **`Planta.tresd.foco(ligado)`**: ligado, o contêiner ganha a classe `p3d-foco` e somem `.p3d-topo`, `.p3d-lado` (mapa e botões),
+  `.p3d-dica`, `.p3d-lista`, `.p3d-folha` (paleta, catálogo, controles do móvel) e a barrinha de refino. Ficam a imagem, o manche e a tela
+  de espera (com o texto empurrado para baixo de 76 px, para o canto de cima à direita ficar livre). Sai do modo Pintar/Móveis e solta a
+  parede ou o móvel selecionado; em tela cheia não se entra em modo nenhum e um toque na tela só olha. Desligado, os botões voltam; **o
+  modo que estava ligado não é religado** (a seleção foi solta de propósito). Não emite evento. Pode ser chamado antes do `abrir`
+  (fica guardado) e quantas vezes for.
+- **Celular deitado sem tela cheia** (janela com até 520 px de altura): os 6 botões ficam só com ícone (com `aria-label` e `title`), em
+  duas colunas finas debaixo de um mapa de 72 px, no canto de cima à direita (104 px de largura, até 224 px de altura: cabe em 640 × 320);
+  manche de 104 px; a dica vai para baixo, no meio, mais estreita; a paleta e o catálogo abrem como **painel de lado** (à esquerda da
+  coluna de botões, da altura da tela), sem cobrir o manche. Uma coluna só de 6 botões não cabe em 320 px de altura, por isso são duas.
+- Teste: `node foco.test.js` (abrir já em tela cheia; foco no meio do modo Pintar e do modo Móveis; toque não pinta; 40 × liga/desliga sem
+  vazar nem emitir; fechar e abrir em tela cheia; deitado em 844 × 390, 740 × 360 e 640 × 320: botões, dica, paleta, catálogo e tela cheia).
+- Capturas: `node capturas3.js` → `saida/e3-deitado-<LxA>.png`, `e3-deitado-pintar-…`, `e3-deitado-moveis-…`, `e3-deitado-tela-cheia-…`
+  (844 × 390 e 640 × 320), `e3-em-pe-tela-cheia-400x820.png`, `e3-em-pe-400x820.png`; folhas `folha-e3-844.png` e `folha-e3-640.png`.
+- **Não verificado**: o botão "Mostrar botões" é do app e não existe na minha página de teste; conferi só que nada meu ocupa o canto de
+  180 × 64 px. `tests/tela-cheia.e2e.js` é da coordenação.
+
+## Números da etapa 2 (sem GPU; versão final)
+| | 1280 × 800 | 400 × 820 |
+|---|---|---|
+| montagem da casa | 15,5 s (outras medições: 16,2 a 20,5 s) | 12,4 s (outras: 12,2 a 15,6 s) |
+| pior espera da página durante a montagem | 94 ms (outras: 70 a 114) | **342 ms** (outras: 105, 295, 456) |
+| clique fora do 3D, parado (refinando) | 30 a 77 ms | 31 a 66 ms |
+| clique fora do 3D, andando | 30 a 47 ms | 31 a 48 ms |
+| `fechar()` | 1 ms | 2 ms |
+- Com as opções de vídeo dos meus testes a pior espera do tamanho de celular NÃO ficou sempre abaixo de 300 ms (4 medições: 105, 295, 342
+  e 456 ms; a de 456 foi com a máquina ocupada). É durante a tela de espera da montagem.
+- No modo do `tests/mocks-c/tresd-pc.js` (Chromium sem opções de vídeo): a pausa do fim da montagem caiu de ~2,4 s para ~0,22 s; o clique
+  em "Croqui" voltou a 58 a 79 ms (3 execuções). `tests/tela-cheia.e2e.js` (só leitura): 13 de 13.
+- `integra.js`: aba 3D pronta em 13,9 s (400 × 747) e 11,5 s (1280 × 800); voltar ao Croqui 68 e 87 ms.
+- O deco das capturas (duas paredes grafite, um quarto pintado, 4 móveis postos) tem 1.646 caracteres.
+- `passeio.test.js real`: 10 execuções seguidas, 10 certas (57 verificações cada); saídas em `tests/mocks-e/saida/t-passeio-real-N.txt`.
+  As três falhas da rodada anterior (antes de fixar o degrau na contagem) estão em `saida/falhas-antes/`.
+- Os testes de "nada vaza" contam geometrias e texturas com a imagem parada e num degrau fixo: alvos de desenho e texturas de material só
+  são criados na primeira vez em que um quadro os usa, e contar no meio disso dava diferenças de 2 a 8 texturas que não eram vazamento.
+
+## Capturas da etapa 2 (`tests/mocks-e/saida/`)
+- Celular 400 × 820 (alta): `e2-cel-<n>-<nome>-400.png`; computador 1280 × 800 (média): `e2-pc-<n>-<nome>-1280.png`; tela pequena
+  360 × 640 (leve): `e2-360-…-360.png`.
+- `1-pintar-paleta` (modo Pintar com a folha de cores), `2-escada-grafite` (parede do fundo e do lado da escada), `3-quarto-pintado`
+  (Quarto Letícia azul, com cama e guarda-roupa), `4-catalogo`, `5-movel-selecionado` (poltrona com os controles), `6-terraco-moveis`
+  (espreguiçadeira e ombrelone), `6b-sala-jantar`, `7-reaberto-escada` e `8-reaberto-quarto` (página recarregada só com o deco salvo).
+- Folhas de contato: `folha-e2-cel.png`, `folha-e2-pc.png`, `folha-e2-360.png`.

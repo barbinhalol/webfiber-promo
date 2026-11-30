@@ -45,6 +45,7 @@ function malhasDe(O, G) {
   Object.keys(O.m).forEach(function (ch) {
     var geo = O.m[ch].pronta(), mat = MAT[ch] || (ch === 'luzTeto' || ch === 'luzFora' ? MAT.luzOff : MAT.conc), r = REGRA[ch] || {}, mesh;
     if (!geo) return;
+    if (mat.vertexColors && !geo.attributes.color) { var cv = new Float32Array(geo.attributes.position.count * 3); cv.fill(1); geo.setAttribute('color', new T3.BufferAttribute(cv, 3)); }   // materiais pintáveis: cor por vértice (branco = cor original)
     mesh = new T3.Mesh(geo, mat); mesh.name = ch; mesh.userData.chave = ch;
     mesh.castShadow = r.sombra !== false && ch.indexOf('luz') !== 0; mesh.receiveShadow = ch.indexOf('luz') !== 0;
     if (r.camada) mesh.layers.set(r.camada);
@@ -67,8 +68,8 @@ function sofaFibra(A, W, D, lug) {                                    // fibra s
   for (k = 0; k < lug; k++) { a.almofada(x0 + wa + k * ws + 0.006, y0, 0.27, x0 + wa + (k + 1) * ws - 0.006, y0 + D - 0.1, 0.37, 0.035, ESC.tec, [2, 1, 0.012]); a.almofada(x0 + wa + k * ws + 0.012, y0 + D - 0.2, 0.37, x0 + wa + (k + 1) * ws - 0.012, y0 + D - 0.09, 0.7, 0.04, ESC.tec, [1, -1, 0.015]); }
 }
 var PECAS = {
-  sofa2: { nome: 'Sofá de 2 lugares', sofa: true, faz: function (it, B, A, cfg) { if (FAZ_SOFA[cfg.sofa]) FAZ_SOFA[cfg.sofa](A, it.w, it.d, 2); } },
-  sofa3: { nome: 'Sofá de 3 lugares', sofa: true, faz: function (it, B, A, cfg) { if (FAZ_SOFA[cfg.sofa]) FAZ_SOFA[cfg.sofa](A, it.w, it.d, 3); } },
+  sofa2: { nome: 'Sofá de 2 lugares', sofa: true, faz: function (it, B, A, cfg) { var m = it.m || cfg.sofa; if (FAZ_SOFA[m]) FAZ_SOFA[m](A, it.w, it.d, 2); } },
+  sofa3: { nome: 'Sofá de 3 lugares', sofa: true, faz: function (it, B, A, cfg) { var m = it.m || cfg.sofa; if (FAZ_SOFA[m]) FAZ_SOFA[m](A, it.w, it.d, 3); } },
   painel_tv: { nome: 'Painel de TV', alto: [0.2, 2.1], faz: function (it, B) {      // painel de madeira com prateleira, gavetas e a TV (foto da sala)
     var W = it.w, D = it.d, m = B('mad'), x;
     m.bloco(0, 0, 0.66, W, 0.035, 1.3, 0.003, ESC.mad); m.bloco(0, 0, 1.305, W, 0.035, 1.96, 0.003, ESC.mad);
@@ -146,8 +147,9 @@ var PECAS = {
    cfg.sofa = modelo dos sofás (0 = sem sofá). É refeito sozinho, sem tocar na casa, quando a lista ou o modelo mudam. */
 function construirItens(casa, cfg) {
   var O = new Obra(), segs = casa.an.map(function () { return []; });
-  (casa.itens || []).forEach(function (it) {
-    var pc = PECAS[it.k]; if (!pc || it.oculto || (pc.sofa && !FAZ_SOFA[cfg.sofa]) || it.a >= casa.an.length) return;
+  (cfg.itens || casa.itens || []).forEach(function (it) {
+    var pc = PECAS[it.k]; if (!pc || it.oculto || (pc.sofa && !FAZ_SOFA[it.m || cfg.sofa]) || it.a >= casa.an.length) return;
+    if ((cfg.menos && it === cfg.menos) || (cfg.so && it !== cfg.so)) return;
     var zb = it.a * ALT.andar, g = it.g * Math.PI / 180, fx = Math.cos(g), fy = Math.sin(g), xb = [fy, -fx], ob = [it.x - xb[0] * it.w / 2 - fx * it.d / 2, it.y - xb[1] * it.w / 2 - fy * it.d / 2];
     var aA = Math.atan2(fx, -fy) * 180 / Math.PI, aB = Math.atan2(-fx, fy) * 180 / Math.PI, p1 = [ob[0] + xb[0] * it.w, ob[1] + xb[1] * it.w], poli = [ob, p1, [p1[0] + fx * it.d, p1[1] + fy * it.d], [ob[0] + fx * it.d, ob[1] + fy * it.d]];
     pc.faz(it, function (ch) { return O.de(ch).em(ob[0], ob[1], zb, aB); }, function (ch) { return O.de(ch).em(it.x, it.y, zb, aA); }, cfg, O, zb);

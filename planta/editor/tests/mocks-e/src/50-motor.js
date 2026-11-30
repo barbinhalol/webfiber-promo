@@ -218,8 +218,15 @@ function criarMotor(canvas) {
     E.sofas = g || null; if (g) cena.add(g);
     E.sombraSuja = true; E.sujo = true;
   };
+  /* grupos avulsos da etapa 2: o móvel selecionado (desenhado à parte enquanto é arrastado) e as marcas de seleção */
+  E.extras = {};
+  E.definirExtra = function (nome, g) {
+    var a = E.extras[nome]; if (a) { cena.remove(a); a.traverse(function (o) { if (o.geometry) o.geometry.dispose(); }); }
+    E.extras[nome] = g || null; if (g) cena.add(g);
+    E.sombraSuja = true; E.sujo = true;
+  };
   E.retirarCasa = function () {
-    E.definirSofas(null);
+    E.definirSofas(null); Object.keys(E.extras).forEach(function (k) { E.definirExtra(k, null); });
     if (!E.casa) return;
     cena.remove(E.casa.grupo); E.casa.grupo.traverse(function (o) { if (o.geometry) o.geometry.dispose(); });
     if (UNI.uPlCampo.value) UNI.uPlCampo.value.dispose(); if (UNI.uPlVis.value) UNI.uPlVis.value.dispose();
@@ -380,7 +387,7 @@ function criarMotor(canvas) {
     gl.deleteSync(f); return agoraMs() - t0;
   }
   E.aquecer = function* (prog) {
-    var todos = cena.children, lista = [], j, mats = [aoMat, blurMat, compMat, claroMat, desceMat, sobeMat, finalMat, accMat, blitMat], mini = mk({}), n, vistos = [], c;
+    var todos = cena.children, lista = [], j, mats = [aoMat, blurMat, compMat, claroMat, desceMat, sobeMat, finalMat, accMat, blitMat], mini = mk({ type: hdr }), n, vistos = [], c;   // mesmo formato do alvo da cena: num aparelho sem placa, o 1º quadro de verdade não precisa preparar tudo de novo de uma vez
     ambiente(E.noite); yield* esperarPlaca();
     if (E.casa) E.casa.grupo.children.forEach(function (m) { lista.push(m); });
     if (E.sofas) E.sofas.children.forEach(function (m) { lista.push(m); });
@@ -400,9 +407,19 @@ function criarMotor(canvas) {
     [UNI.uPlCampo.value, UNI.uPlVis.value, UNI.uOndas.value, UNI.uPast.value].forEach(function (tx) { if (tx) { try { renderer.initTexture(tx); } catch (e) { /* ok */ } } });
     yield* esperarPlaca();
     for (j = 0; j < mats.length; j++) { passe(mats[j], mini); if (prog) prog((lista.length + j + 1) / n); yield* esperarPlaca(); }
+    if (!E.forcar && E.grau !== 0) { aplicarGrau(0); yield* esperarPlaca(); }   // o 1º quadro inteiro sai no degrau mais leve (sem suavização nem reflexo): num aparelho sem placa ele custava mais de 1 s de uma vez
+    /* os passes de tela cheia, cada um no alvo de verdade dele (formato e profundidade diferentes do alvo de aquecimento), um por fatia */
+    var aquec = [[finalMat, null], [finalMat, ldrRT], [accMat, accB], [blitMat, null], [compMat, corRT], [aoMat, aoRT], [blurMat, aoRT2]];
+    for (j = 0; j < aquec.length; j++) { try { passe(aquec[j][0], aquec[j][1]); } catch (e) { /* prepara no primeiro uso */ } yield* esperarPlaca(); }
+    /* a sombra do sol, uma vez, numa fatia só dela: a câmera olha para longe de tudo, então só o mapa de sombra é desenhado */
+    var camFora = new T3.PerspectiveCamera(20, 1, 0.1, 2); camFora.position.set(0, -9000, 0); camFora.lookAt(0, -9999, 0); camFora.layers.enable(1); camFora.updateMatrixWorld();
+    renderer.shadowMap.needsUpdate = true; E.sombraSuja = false; tremido = false;
+    var tS0 = agoraMs(); try { renderer.setRenderTarget(mini); renderer.render(cena, camFora); } catch (e) { renderer.shadowMap.needsUpdate = true; }
+    var tS1 = agoraMs(); yield* esperarPlaca(); if (prog) prog(1); E.calibre = 'sombra:' + Math.round(tS1 - tS0) + '+' + Math.round(agoraMs() - tS1) + ' ';
+    var tM0 = agoraMs(); try { renderer.setRenderTarget(mini); renderer.render(cena, camera); } catch (e) { /* ok */ }
+    var tM1 = agoraMs(); yield* esperarPlaca(); E.calibre += 'cenaMini:' + Math.round(tM1 - tM0) + '+' + Math.round(agoraMs() - tM1) + ' ';
     renderer.setRenderTarget(null); mini.dispose();
-    renderer.shadowMap.needsUpdate = true; E.sombraSuja = false;        // a sombra do sol, uma vez
-    renderizar(0, false, false, false); yield* esperarPlaca();
+    var tQ0 = agoraMs(); renderizar(0, false, false, false); var tQ1 = agoraMs(); yield* esperarPlaca(); E.calibre += 'quadro1:' + Math.round(tQ1 - tQ0) + '+' + Math.round(agoraMs() - tQ1) + ' ';
     if (!E.forcar) {                                                    // calibração: do degrau mais leve para cima, até onde o quadro couber
       var graus = [0, 2, 4, 5], melhor = 0;
       for (j = 0; j < graus.length && graus[j] <= E.teto; j++) {

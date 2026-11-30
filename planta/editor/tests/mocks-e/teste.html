@@ -25,7 +25,9 @@
   window.eventos = [];
   var P = window.Planta, base = P.BASE;
   window.estado = P.modelo && P.modelo.novoEstado ? P.modelo.novoEstado(base) : { versaoBase: base.versao, andares: JSON.parse(JSON.stringify(base.andares)), medidas: {}, obs: {} };
-  P.tresd.aoEvento(function (e) { window.eventos.push(e); });
+  /* decoração como o app faz: guarda o que o 3D avisa em estado.deco (sem chamar atualizar de volta); sessionStorage.decoTeste simula o que estava salvo */
+  try { var dt = sessionStorage.getItem('decoTeste'); if (dt) window.estado.deco = JSON.parse(dt); } catch (e) { /* sem armazenamento */ }
+  P.tresd.aoEvento(function (e) { window.eventos.push(e); if (e && e.tipo === 'deco') window.estado.deco = JSON.parse(JSON.stringify(e.deco)); });
   if (!q.get('fechado')) P.tresd.abrir(document.getElementById('vista3d'), window.estado, { andarId: q.get('andar') || 'a1' });
 </script>
 </body>

@@ -138,12 +138,12 @@ function* fazerMateriais(S, prog) {
   M.ppedra = comRel(std({ map: t.map, roughnessMap: t.ro, roughness: 1 }), t, 1.0); ok(); yield;
   t = X.pedra = yield* texPedraParede(S, 61); M.pedra = comRel(std({ map: t.map, roughness: 0.92 }), t, 1.3); ok(); yield;
   t = X.pint = yield* texPintura(s2, 71, false);
-  M.pint = comRel(std({ map: t.map, color: hex('#f3efe6'), roughness: 0.9 }), t, 0.13);
+  M.pint = comRel(std({ map: t.map, color: hex('#f3efe6'), roughness: 0.9, vertexColors: true }), t, 0.13);   // pintável: a cor escolhida entra por vértice, o relevo da tinta fica
   M.teto = comRel(std({ map: t.map, color: hex('#f8f7f3'), roughness: 0.95 }), t, 0.06);
   M.guarda = comRel(std({ map: t.map, color: hex('#f4f2ed'), roughness: 0.8 }), t, 0.12); ok(); yield;
   t = X.pext = yield* texPintura(s2, 81, true);
-  M.pext = comRel(std({ map: t.map, color: hex('#e6d181'), roughness: 0.94 }), t, 0.6);          // fachada, varanda e terraço: amarelo texturado
-  M.mureta = comRel(std({ map: t.map, color: hex('#e3cd7c'), roughness: 0.94 }), t, 0.6); ok(); yield;
+  M.pext = comRel(std({ map: t.map, color: hex('#e6d181'), roughness: 0.94, vertexColors: true }), t, 0.6);          // fachada, varanda e terraço: amarelo texturado
+  M.mureta = comRel(std({ map: t.map, color: hex('#e3cd7c'), roughness: 0.94, vertexColors: true }), t, 0.6); ok(); yield;
   t = X.azul = yield* texAzulejo(s2, 91, null, 6, 5); M.azul = comRel(std({ map: t.map, roughnessMap: t.ro, roughness: 1 }), t, 0.35); yield;
   t = X.azulB = yield* texAzulejo(s2, 93, [218, 208, 192], 2, 2); M.azulB = comRel(std({ map: t.map, roughnessMap: t.ro, roughness: 1 }), t, 0.35); ok(); yield;   // banheiros: revestimento bege grande
   t = X.deck = yield* texMadeira(S, 101, [[58, 40, 28], [102, 74, 52], [142, 108, 78]], 10); M.deck = comRel(std({ map: t.map, roughnessMap: t.ro, roughness: 1 }), t, 1.0); ok(); yield;
@@ -153,6 +153,7 @@ function* fazerMateriais(S, prog) {
   t = X.granP = yield* texGranito(s2, 131, [150, 143, 124], 0.6); M.granito = fis({ map: t.map, roughnessMap: t.ro, roughness: 1, clearcoat: 0.5, clearcoatRoughness: 0.1 }); ok(); yield;   // bancadas: granito bege-esverdeado
   t = X.tec = yield* texTecido(256, 171, 26, 1.6, 0.22);
   M.tecCinza = comRel(fis({ map: t.map, color: hex('#868a90'), roughness: 0.95, sheen: 0.5, sheenRoughness: 0.6, sheenColor: hex('#c9ccd2') }), t, 0.7);
+  M.tecBranco = comRel(std({ map: t.map, color: hex('#efede7'), roughness: 0.95 }), t, 0.5);                     // roupa de cama
   M.tecEscuro = comRel(std({ map: t.map, color: hex('#3d4046'), roughness: 0.95 }), t, 0.7);
   M.tecBege = comRel(fis({ map: t.map, color: hex('#cfc0a4'), roughness: 0.9, sheen: 0.8, sheenRoughness: 0.5, sheenColor: hex('#f1e7d2') }), t, 0.45); yield;
   t = X.couro = yield* texCouro(256, 181);

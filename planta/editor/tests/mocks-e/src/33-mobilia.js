@@ -324,6 +324,9 @@ function mobiliaDasFotos(casa, H) {
     return r;
   }
 
+  /* para a etapa 2 (móveis que a pessoa arruma): o que já é fixo de obra, e a faixa livre no pé e no topo da escada */
+  casa.nFixos = casa.blocos.map(function (b) { return b.length; });
+  if (casa.esc) { var eE = casa.esc; casa.pePeca = [eE.pt.gA, eE.pt.eB, soma(eE.pt.eB, eE.d1, -0.45), soma(eE.pt.gA, eE.d1, -0.45)]; casa.topoPeca = [eE.pt.topo0, eE.pt.exT, soma(eE.pt.exT, eE.d2, 0.6), soma(eE.pt.topo0, eE.d2, 0.6)]; }
   /* ---------- percorre a tabela ---------- */
   an.forEach(function (A, i) {
     A.regioes.forEach(function (reg) {

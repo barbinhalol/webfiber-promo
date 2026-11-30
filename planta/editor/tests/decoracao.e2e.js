@@ -1,0 +1,119 @@
+#!/usr/bin/env node
+/* Teste de ponta a ponta da decoração do 3D dentro do editor (celular 400 × 820, toque):
+     node tests/decoracao.e2e.js
+   Confere: no passeio, Pintar + toque numa parede + cor chega ao app (estado.deco) e é salvo; pôr um móvel pelo
+   catálogo também; recarregar a página traz a cor e o móvel de volta; a tela cheia do app no meio do modo Pintar
+   esconde a paleta e "Mostrar botões" devolve os botões; coluna nova no croqui e Desfazer não apagam a decoração;
+   nenhum erro de console. Usa a cópia local do three.js de tests/mocks-d/vendor. */
+'use strict';
+const fs = require('fs'), path = require('path'), http = require('http');
+const { chromium } = require('playwright');
+const EDITOR = path.resolve(__dirname, '..');
+const THREE = path.join(__dirname, 'mocks-d', 'vendor', 'three.min.js');
+const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css' };
+const srv = http.createServer((rq, rs) => { const f = path.join(EDITOR, decodeURIComponent(rq.url.split('?')[0])); if (!f.startsWith(EDITOR) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { rs.writeHead(404); rs.end(); return; } rs.writeHead(200, { 'content-type': TIPOS[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(rs); });
+let passou = 0, falhou = 0;
+function exige(c, m) { if (!c) throw new Error(m); }
+async function passo(nome, fn) { try { const d = await fn(); passou++; console.log('  ok      ' + nome + (d ? ' — ' + d : '')); } catch (e) { falhou++; console.log('  FALHOU  ' + nome + ' — ' + String(e.message).split('\n')[0]); } }
+(async () => {
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  const url = 'http://127.0.0.1:' + srv.address().port + '/index.html';
+  const nav = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const ctx = await nav.newContext({ viewport: { width: 400, height: 820 }, hasTouch: true, isMobile: true });
+  await ctx.route('**/*', (r) => { const u = r.request().url(); if (u.includes('three.min.js') && fs.existsSync(THREE)) return r.fulfill({ body: fs.readFileSync(THREE), contentType: 'text/javascript' }); if (u.startsWith('http://127.0.0.1')) return r.continue(); return r.abort(); });
+  const p = await ctx.newPage(); const erros = [];
+  p.on('pageerror', (e) => erros.push('pageerror: ' + e.message)); p.on('console', (m) => { if (m.type() === 'error' && !/ERR_FAILED/.test(m.text())) erros.push('console: ' + m.text().slice(0, 200)); });
+  const dep = (nome, ...a) => p.evaluate(([nome, a]) => window.Planta.tresd.depurar[nome](...a), [nome, a]);
+  const deco = () => p.evaluate(() => { const d = window.Planta.app.estado().deco; return d ? JSON.parse(JSON.stringify(d)) : null; });
+  const salvo = () => p.evaluate(() => { try { const t = localStorage.getItem('planta-editor:v1:anotacoes'); const o = t ? JSON.parse(t) : null; const a = o && o.dados; return a && a.deco ? a.deco : null; } catch (e) { return 'erro: ' + e.message; } });
+  const visivel = (q) => p.evaluate((q) => { const e = document.querySelector(q); if (!e || e.hidden) return false; const s = getComputedStyle(e), r = e.getBoundingClientRect(); return s.display !== 'none' && s.visibility !== 'hidden' && r.width > 0 && r.height > 0; }, q);
+  async function abrir3d() {
+    await p.waitForFunction(() => window.Planta && window.Planta.app && window.Planta.app.situacao().pronto); await p.waitForTimeout(400);
+    const d = await p.$('#btn-dica-fechar'); if (d && await d.isVisible()) { await d.tap(); await p.waitForTimeout(200); }
+    await p.tap('#aba-3d');
+    await p.waitForFunction(() => { const e = window.Planta.tresd.depurar.estado(); return e.pronto || e.erro; }, null, { timeout: 180000 });
+    await p.waitForTimeout(800);
+  }
+  // toca com o dedo no ponto (x, y, z) da casa, em metros
+  const tocar = async (x, y, z) => { const q = await dep('paraTela', x, y, z); exige(q.frente, 'ponto atrás da câmera'); await p.touchscreen.tap(q.x, q.y); await p.waitForTimeout(500); return q; };
+
+  await p.goto(url, { waitUntil: 'load' });
+  await abrir3d();
+
+  await passo('Pintar com o dedo: a cor chega ao app e é salva', async () => {
+    exige(!(await deco()), 'já começou com decoração');
+    await p.tap('#p3d-pintar'); await p.waitForTimeout(400);
+    await dep('colocar', 0, 2.3, 3.0, -90, 8); await p.waitForTimeout(300);
+    await tocar(2.6, -0.25, 1.9);
+    exige(await p.evaluate(() => document.querySelectorAll('.p3d-cor').length) === 24, 'a paleta não abriu');
+    await p.tap('.p3d-cor[data-cor="grafite"]'); await p.waitForTimeout(1500);
+    const d = await deco(); exige(d && d.v === 1 && d.cores && d.cores.some((c) => c.c === 'grafite'), 'deco no app: ' + JSON.stringify(d));
+    const s = await salvo(); exige(s && s.cores && s.cores.some((c) => c.c === 'grafite'), 'não salvou: ' + JSON.stringify(s));
+    const g = (await dep('paredes')).filter((x) => x.cor === 'grafite'); exige(g.length === 1 && g[0].reg === 'sala', 'paredes grafite: ' + JSON.stringify(g));
+    return JSON.stringify(d).length + ' caracteres no deco; parede da sala de ' + g[0].L + ' m';
+  });
+  await passo('tela cheia no meio do modo Pintar esconde a paleta e "Mostrar botões" devolve os botões', async () => {
+    exige(await visivel('#p3d-folha'), 'a paleta devia estar aberta');
+    await p.evaluate(() => { document.documentElement.requestFullscreen = () => Promise.reject(new Error('sem tela cheia no teste')); });
+    await p.tap('#btn-tela-cheia'); await p.waitForTimeout(700);
+    for (const q of ['#p3d-folha', '#p3d-pintar', '#p3d-mapa', '#barra-topo']) exige(!(await visivel(q)), q + ' continua à vista');
+    exige(await visivel('#p3d-manche') && await visivel('#btn-foco-sair'), 'sem manche ou sem botão de sair');
+    const n = JSON.stringify(await deco());
+    await p.touchscreen.tap(200, 300); await p.waitForTimeout(500);
+    exige(JSON.stringify(await deco()) === n && !(await visivel('#p3d-folha')), 'um toque em tela cheia pintou ou abriu a paleta');
+    await p.tap('#btn-foco-sair'); await p.waitForTimeout(700);
+    exige(await visivel('#p3d-pintar') && await visivel('#barra-topo'), 'os botões não voltaram');
+  });
+  await passo('pôr um móvel pelo catálogo chega ao app e é salvo', async () => {
+    await p.tap('#p3d-moveis'); await p.waitForTimeout(500);
+    const peca = await p.evaluate(() => { const b = [...document.querySelectorAll('[data-peca]')].find((x) => /poltrona/i.test(x.getAttribute('data-peca') + ' ' + x.textContent)); return b ? b.getAttribute('data-peca') : null; });
+    exige(peca, 'sem poltrona no catálogo');
+    await dep('colocar', 0, 1.6, 4.6, 90, 0); await p.waitForTimeout(300);
+    await p.tap('[data-peca="' + peca + '"]'); await p.waitForTimeout(1500);
+    const d = await deco(); exige(d && Array.isArray(d.moveis) && d.moveis.some((m) => m.k === peca), 'móveis no deco: ' + JSON.stringify(d && d.moveis));
+    const s = await salvo(); exige(s && Array.isArray(s.moveis) && s.moveis.some((m) => m.k === peca), 'não salvou o móvel');
+    const pronto = await p.$('#p3d-folha-fechar'); if (pronto) { await pronto.tap(); await p.waitForTimeout(400); }
+    return d.moveis.length + ' móveis na lista; ' + d.moveis.filter((m) => m.k === peca).length + ' ' + peca;
+  });
+  let antes = null;
+  await passo('recarregar a página traz a cor e o móvel de volta', async () => {
+    antes = await deco();
+    await p.reload({ waitUntil: 'load' });
+    await abrir3d();
+    const d = await deco(); exige(JSON.stringify(d) === JSON.stringify(antes), 'deco mudou ao recarregar');
+    const g = (await dep('paredes')).filter((x) => x.cor === 'grafite'); exige(g.length === 1 && g[0].rgb[0] < 0.2, 'parede grafite não voltou: ' + JSON.stringify(g));
+    const dd = await dep('deco'); exige(JSON.stringify(dd.moveis) === JSON.stringify(antes.moveis), 'móveis diferentes no 3D');
+  });
+  await passo('coluna nova no croqui (a planta muda) e Desfazer: a decoração continua no 3D', async () => {
+    await p.tap('#aba-croqui'); await p.waitForTimeout(800);
+    const q0 = await p.evaluate(() => { const M = window.Planta.modelo; return M.regiao(M.andar(window.Planta.app.estado(), 'a1'), 'quarto2').pts.length; });
+    const pt = await p.evaluate(() => { const M = window.Planta.modelo, a = M.andar(window.Planta.app.estado(), 'a1'), c = M.centro(M.regiao(a, 'quarto2')); const svg = document.querySelector('#planta'); const g = svg.querySelector('.pl-etq[data-regiao="quarto2"]'); const m = g.parentNode.getScreenCTM(); const q = svg.createSVGPoint(); q.x = c[0]; q.y = -c[1]; const t = q.matrixTransform(m); return [t.x, t.y]; });
+    for (const d of [[0, 0], [-14, 0], [14, 0], [0, -10]]) {
+      await p.touchscreen.tap(pt[0] + d[0], pt[1] + d[1]); await p.waitForTimeout(800);
+      if (await p.isVisible('#dialogo-medida')) { await p.tap('#btn-medida-fechar'); await p.waitForTimeout(300); continue; }
+      if ((await p.evaluate(() => window.Planta.app.situacao().folha)) === 'comodo') break;
+    }
+    await p.tap('#lado-1'); await p.waitForTimeout(500);
+    await p.tap('#btn-medida-coluna'); await p.waitForTimeout(500);
+    await p.fill('#coluna-larg', '40'); await p.fill('#coluna-prof', '25'); await p.fill('#coluna-dist', '120');
+    await p.tap('#btn-coluna-salvar'); await p.waitForTimeout(800);
+    const q1 = await p.evaluate(() => { const M = window.Planta.modelo; return M.regiao(M.andar(window.Planta.app.estado(), 'a1'), 'quarto2').pts.length; });
+    exige(q1 === q0 + 4, 'a coluna não entrou: ' + q0 + ' -> ' + q1);
+    exige(JSON.stringify(await deco()) === JSON.stringify(antes), 'a coluna mexeu no deco');
+    await p.tap('#aba-3d'); await p.waitForFunction(() => { const e = window.Planta.tresd.depurar.estado(); return e.pronto || e.erro; }, null, { timeout: 180000 }); await p.waitForTimeout(800);
+    let g = (await dep('paredes')).filter((x) => x.cor === 'grafite'); exige(g.length === 1 && g[0].rgb[0] < 0.2, 'com a coluna, a parede grafite sumiu: ' + JSON.stringify(g));
+    let dd = await dep('deco'); exige(JSON.stringify(dd.moveis) === JSON.stringify(antes.moveis), 'móveis mudaram com a coluna');
+    await p.tap('#aba-croqui'); await p.waitForTimeout(600);
+    await p.tap('#btn-desfazer'); await p.waitForTimeout(600);
+    const q2 = await p.evaluate(() => { const M = window.Planta.modelo; return M.regiao(M.andar(window.Planta.app.estado(), 'a1'), 'quarto2').pts.length; });
+    exige(q2 === q0, 'Desfazer não tirou a coluna');
+    exige(JSON.stringify(await deco()) === JSON.stringify(antes), 'Desfazer mexeu no deco');
+    await p.tap('#aba-3d'); await p.waitForFunction(() => { const e = window.Planta.tresd.depurar.estado(); return e.pronto || e.erro; }, null, { timeout: 180000 }); await p.waitForTimeout(800);
+    g = (await dep('paredes')).filter((x) => x.cor === 'grafite'); exige(g.length === 1, 'depois do Desfazer, a parede grafite sumiu');
+    return 'quarto com ' + q0 + ' -> ' + q1 + ' -> ' + q2 + ' pontos; cor e móveis no lugar';
+  });
+  await passo('nenhum erro de console', async () => { exige(erros.length === 0, erros.slice(0, 3).join(' | ')); });
+  console.log('\nRESULTADO: ' + passou + ' passaram, ' + falhou + ' falharam');
+  await nav.close(); srv.close();
+  process.exit(falhou ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(2); });

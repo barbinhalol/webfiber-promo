@@ -77,14 +77,17 @@ function ok(cond, nome, extra) { if (!cond) falhas++; console.log((cond ? '  ok 
   ok(['sofa3@sala', 'sofa2@sala', 'painel_tv@sala', 'tapete@sala', 'mesinha@sala', 'aparador_cafe@sala', 'geladeira@cozinha', 'maquina@cozinha', 'sofa_fibra@varanda', 'sofa2@sala_sup'].every(k => its.includes(k)), 'os móveis das fotos estão na lista de itens', its);
   await D(() => window.Planta.tresd.depurar.colocar(0, 1.2, 5.3, 0)); r = await ir(2.6, 5.3, 5); ok(!r.chegou && r.x < 1.95, 'o sofá barra a passagem', r);
   await D(() => window.Planta.tresd.depurar.sofa(0)); await D(() => window.Planta.tresd.depurar.colocar(0, 1.2, 5.3, 0)); r = await ir(2.6, 5.3, 5); ok(r.chegou, 'sem sofá, passa', r);
-  const conta = async () => { const m = await D(() => { const m = window.Planta.tresd.depurar.subirTudo(); return { geometrias: m.geometries, texturas: m.textures }; }); return m; };
+  /* a contagem é feita sempre no mesmo degrau de qualidade: o orçamento de quadro cria e solta alvos de desenho conforme o degrau, e isso
+     fazia a contagem de texturas variar de 2 ou 3 de uma execução para outra (era a falha intermitente da etapa 1) */
+  const conta = async () => D(() => { const Dp = window.Planta.tresd.depurar, S = Dp.interno.S3, ped = S.pedido, fo = S.forcar; Dp.qualidade('baixa', true); const m = Dp.subirTudo(), r = { geometrias: m.geometries, texturas: m.textures }; Dp.qualidade(ped, fo); return r; });
   for (let k = 1; k < 4; k++) { await D(m => window.Planta.tresd.depurar.sofa(m), k); await conta(); }       // aquece: cada modelo sobe os seus materiais uma vez
   await D(() => window.Planta.tresd.depurar.sofa(1)); const g0 = await conta();
   for (let k = 0; k < 24; k++) await D(m => window.Planta.tresd.depurar.sofa(m), k % 4);
   await D(() => window.Planta.tresd.depurar.sofa(1)); const g1 = await conta();
   ok(g1.geometrias === g0.geometrias && g1.texturas === g0.texturas, 'trocar de sofá 25 vezes não acumula geometria nem textura', { antes: g0, depois: g1 });
-  await p.click('#p3d-sofas'); let es = await D(() => ({ s: window.Planta.tresd.depurar.estado().sofa, t: document.getElementById('p3d-sofas').textContent, g: (() => { try { return localStorage.getItem('planta.tresd.sofa'); } catch (e) { return 'sem'; } })() }));
-  ok(es.s === 2 && /bege/.test(es.t) && (es.g === '2' || es.g === 'sem'), 'botão Sofás troca o modelo (cinza → bege) e guarda a escolha no aparelho', es);
+  await p.click('#p3d-moveis'); await p.click('#p3d-sofas'); let es = await D(() => ({ s: window.Planta.tresd.depurar.estado().sofa, t: document.getElementById('p3d-sofas').textContent, g: (() => { try { return localStorage.getItem('planta.tresd.sofa'); } catch (e) { return 'sem'; } })() }));
+  ok(es.s === 2 && /bege/.test(es.t) && (es.g === '2' || es.g === 'sem'), 'botão Sofás (agora dentro da folha Móveis) troca o modelo (cinza → bege) e guarda a escolha no aparelho', es);
+  await D(() => window.Planta.tresd.depurar.acao('modo', null));
   console.log('— lista de cômodos');
   const lista = await D(() => { const S = window.Planta.tresd.depurar.interno.S3, out = []; S.casa.an.forEach((A, i) => A.regioes.forEach(r => { const okk = S.passeio.irPara(i, r.id); out.push([r.id, okk && S.passeio.regiao === r.id && S.passeio.livreEm(i, S.passeio.x, S.passeio.y)]); })); return out; });
   ok(lista.every(x => x[1]), 'ir direto a cada cômodo e área cai dentro dele, em lugar livre', lista.filter(x => !x[1]));
@@ -107,7 +110,7 @@ function ok(cond, nome, extra) { if (!cond) falhas++; console.log((cond ? '  ok 
   await p.dispatchEvent('#p3d-tela', 'pointerup', { pointerId: 9, pointerType: 'touch', clientX: 260, clientY: 300, bubbles: true });
   await p.waitForFunction(y => Math.abs(window.Planta.tresd.depurar.estado().pos.yaw - y) > 0.1, y0, { timeout: 120000 }).catch(() => {});
   e = await D(() => window.Planta.tresd.depurar.estado()); ok(Math.abs(e.pos.yaw - y0) > 0.1, 'arrastar a tela gira o olhar', { antes: y0, depois: e.pos.yaw });
-  const bts = await D(() => ['p3d-subir', 'p3d-comodos', 'p3d-dia', 'p3d-qualidade'].map(id => { const r = document.getElementById(id).getBoundingClientRect(), c = document.getElementById('vista3d').getBoundingClientRect(); return { id, w: r.width, h: r.height, dentro: r.left >= c.left && r.right <= c.right && r.top >= c.top && r.bottom <= c.bottom }; }));
+  const bts = await D(() => ['p3d-subir', 'p3d-comodos', 'p3d-dia', 'p3d-pintar', 'p3d-moveis', 'p3d-qualidade'].map(id => { const r = document.getElementById(id).getBoundingClientRect(), c = document.getElementById('vista3d').getBoundingClientRect(); return { id, w: r.width, h: r.height, dentro: r.left >= c.left && r.right <= c.right && r.top >= c.top && r.bottom <= c.bottom }; }));
   ok(bts.every(x => x.w >= 44 && x.h >= 44 && x.dentro), 'botões com 44 px ou mais, dentro do contêiner', bts);
   await p.click('#p3d-comodos'); ok(await p.isVisible('#p3d-lista'), 'lista de cômodos abre');
   await p.click('#p3d-lista .p3d-item[data-id="suite"]'); e = await D(() => window.Planta.tresd.depurar.estado()); ok(e.pos.regiao === 'suite' && !(await p.isVisible('#p3d-lista')), 'toque na lista leva à suíte e fecha a lista', e.pos);
