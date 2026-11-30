@@ -149,8 +149,8 @@ function construirItens(casa, cfg) {
   var O = new Obra(), segs = casa.an.map(function () { return []; });
   (cfg.itens || casa.itens || []).forEach(function (it) {
     var pc = PECAS[it.k]; if (!pc || it.oculto || (pc.sofa && !FAZ_SOFA[it.m || cfg.sofa]) || it.a >= casa.an.length) return;
-    if ((cfg.menos && it === cfg.menos) || (cfg.so && it !== cfg.so)) return;
-    var zb = it.a * ALT.andar, g = it.g * Math.PI / 180, fx = Math.cos(g), fy = Math.sin(g), xb = [fy, -fx], ob = [it.x - xb[0] * it.w / 2 - fx * it.d / 2, it.y - xb[1] * it.w / 2 - fy * it.d / 2];
+    if (cfg.menos && cfg.menos.indexOf(it) >= 0) return;
+    var zb = it.a * ALT.andar + (it.z || 0), g = it.g * Math.PI / 180, fx = Math.cos(g), fy = Math.sin(g), xb = [fy, -fx], ob = [it.x - xb[0] * it.w / 2 - fx * it.d / 2, it.y - xb[1] * it.w / 2 - fy * it.d / 2];
     var aA = Math.atan2(fx, -fy) * 180 / Math.PI, aB = Math.atan2(-fx, fy) * 180 / Math.PI, p1 = [ob[0] + xb[0] * it.w, ob[1] + xb[1] * it.w], poli = [ob, p1, [p1[0] + fx * it.d, p1[1] + fy * it.d], [ob[0] + fx * it.d, ob[1] + fy * it.d]];
     pc.faz(it, function (ch) { return O.de(ch).em(ob[0], ob[1], zb, aB); }, function (ch) { return O.de(ch).em(it.x, it.y, zb, aA); }, cfg, O, zb);
     Object.keys(O.m).forEach(function (ch) { O.m[ch].em(); O.m[ch].gira = false; });
@@ -158,7 +158,7 @@ function construirItens(casa, cfg) {
       var cq = 0.3 * Math.min(it.w, it.d), hw = it.w / 2, hd = it.d / 2;
       poli = [[-hw + cq, -hd], [hw - cq, -hd], [hw, -hd + cq], [hw, hd - cq], [hw - cq, hd], [-hw + cq, hd], [-hw, hd - cq], [-hw, -hd + cq]].map(function (q) { return [it.x + xb[0] * q[0] + fx * q[1], it.y + xb[1] * q[0] + fy * q[1]]; });
     }
-    if (!pc.chao) poli.forEach(function (a, k) { var b = poli[(k + 1) % poli.length]; segs[it.a].push([a[0], a[1], b[0], b[1]]); });
+    if (!pc.chao && !(it.z > 0)) poli.forEach(function (a, k) { var b = poli[(k + 1) % poli.length]; segs[it.a].push([a[0], a[1], b[0], b[1]]); });
   });
   return { grupo: malhasDe(O, new T3.Group()), segs: segs };
 }

@@ -66,7 +66,7 @@ let falhas = 0; const ok = (c, n, x) => { if (!c) falhas++; console.log((c ? '  
 
   console.log('— ida e volta do deco: cores');
   const salvo = await D(() => JSON.stringify(window.estado.deco));
-  ok(salvo.length < 150000 && JSON.parse(salvo).v === 1, 'o deco é JSON pequeno, com versão', salvo.length);
+  ok(salvo.length < 150000 && JSON.parse(salvo).v === 1, 'o deco é JSON pequeno, com versão (v: 1 enquanto não há peça em cima de outra nem de parede)', salvo.length);
   const antesCores = (await dep('paredes')).map(g => [g.reg, g.andar, g.p, g.cor]);
   await D(s => sessionStorage.setItem('decoTeste', s), salvo); await abre();
   ok(JSON.stringify((await dep('paredes')).map(g => [g.reg, g.andar, g.p, g.cor])) === JSON.stringify(antesCores), 'reabrindo com o deco salvo, as mesmas paredes voltam com as mesmas cores');

@@ -4,7 +4,7 @@
    ===================================================================================================== */
 var S3 = { cont: null, ui: null, motor: null, passeio: null, casa: null, estado: null, pendente: null, aberto: false, carregando: false, pronto: false, erro: null,
   ouvintes: [], noite: false, sofa: 1, pedido: 'auto', forcar: false, andarPedido: 0, primeira: true, obs: null, fraco: false, tarefa: null, refazendo: null, fase: '', fatias: { pior: 0, onde: '' },
-  deco: null, itens: [], sel: null, pint: null, pego: null, modo: null, cat: 'sala', assinatura: '', matMarca: null, hist: [], refaz: [], ultimo: '', motivo: '', levar: false };
+  deco: null, itens: [], sel: null, pint: null, pego: null, modo: null, cat: 'sala', assinatura: '', matMarca: null, hist: [], refaz: [], ultimo: '', motivo: '', levar: false, minis: {}, bomba: 0, seq: 0, emCima: '', canto: false, matBase: null };
 function assinar(estado) { try { return JSON.stringify(estado.andares); } catch (e) { return ''; } }   // só a geometria: se não mudou, não remonta a casa
 function emitir(ev) {
   var ui = S3.ui, c = S3.casa;
@@ -133,6 +133,8 @@ function desmontar() {
   MAT = null; TEX = null; UNI = null; REMENDOS = null;
   if (S3.ui) S3.ui.destruir();
   if (S3.matMarca) { S3.matMarca.dispose(); S3.matMarca = null; }
+  if (S3.matBase) { S3.matBase.dispose(); S3.matBase = null; }
+  clearTimeout(S3.bomba); S3.bomba = 0; S3.minis = {};
   S3.ui = null; S3.motor = null; S3.passeio = null; S3.casa = null; S3.pronto = false; S3.carregando = false; S3.erro = null;
   S3.deco = null; S3.itens = []; S3.sel = null; S3.pint = null; S3.pego = null; S3.modo = null; S3.assinatura = ''; S3.hist = []; S3.refaz = []; S3.ultimo = ''; S3.levar = false;
 }
@@ -195,8 +197,8 @@ Planta.tresd = {
     estado: function () {
       var P = S3.passeio, M = S3.motor;
       return { pronto: S3.pronto, aberto: S3.aberto, carregando: S3.carregando, erro: S3.erro, noite: S3.noite, pedido: S3.pedido, sofa: S3.sofa,
-        mobilia: S3.casa ? S3.casa.mobilia : [], itens: S3.casa ? S3.casa.itens : [], modo: S3.modo, foco: !!S3.foco, desfaz: [S3.hist.length, S3.refaz.length], destino: P && P.destino ? [P.destino.x, P.destino.y] : null,
-        moveis: S3.itens.map(function (it) { return { k: it.k, a: it.a, r: it.r, x: +it.x.toFixed(3), y: +it.y.toFixed(3), g: it.g, w: it.w, d: it.d, m: it.m || 0, oculto: !!it.oculto, sel: it === S3.sel }; }),
+        mobilia: S3.casa ? S3.casa.mobilia : [], itens: S3.casa ? S3.casa.itens : [], modo: S3.modo, foco: !!S3.foco, minis: Object.keys(S3.minis).filter(function (k) { return S3.minis[k]; }).length, desfaz: [S3.hist.length, S3.refaz.length], destino: P && P.destino ? [P.destino.x, P.destino.y] : null,
+        moveis: S3.itens.map(function (it) { return { k: it.k, a: it.a, r: it.r, x: +it.x.toFixed(3), y: +it.y.toFixed(3), g: it.g, w: it.w, d: it.d, m: it.m || 0, oculto: !!it.oculto, sel: it === S3.sel, id: it.id, z: +(it.z || 0).toFixed(3), em: it.em || '', pa: it.pa ? 1 : 0 }; }),
         fatias: S3.fatias, calibre: M ? M.calibre : '', nivel: M ? M.nivel : null, grau: M ? M.grau : -1, custo: M ? Math.round(M.custo) : 0, tela: M ? M.tela() : null, atualizando: !!S3.refazendo,
         ativo: M ? M.ativo() : false, amostra: M ? M.amostra : 0, refinado: M ? M.pronto() : false, quadros: M ? M.quadros : 0, exposicao: M ? M.exposicao : 0, ms: M ? M.emaMs : 0,
         pos: P ? { x: P.x, y: P.y, z: P.z, h: P.h, andar: P.andar, escada: P.escada, yaw: P.yaw, pitch: P.pitch, regiao: P.regiao } : null,

@@ -4,6 +4,7 @@
    Confere: no passeio, Pintar + toque numa parede + cor chega ao app (estado.deco) e é salvo; pôr um móvel pelo
    catálogo também; recarregar a página traz a cor e o móvel de volta; a tela cheia do app no meio do modo Pintar
    esconde a paleta e "Mostrar botões" devolve os botões; coluna nova no croqui e Desfazer não apagam a decoração;
+   abajur em cima do criado-mudo e quadro na parede (deco v: 2) voltam iguais ao recarregar;
    nenhum erro de console. Usa a cópia local do three.js de tests/mocks-d/vendor. */
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http');
@@ -111,6 +112,27 @@ async function passo(nome, fn) { try { const d = await fn(); passou++; console.l
     await p.tap('#aba-3d'); await p.waitForFunction(() => { const e = window.Planta.tresd.depurar.estado(); return e.pronto || e.erro; }, null, { timeout: 180000 }); await p.waitForTimeout(800);
     g = (await dep('paredes')).filter((x) => x.cor === 'grafite'); exige(g.length === 1, 'depois do Desfazer, a parede grafite sumiu');
     return 'quarto com ' + q0 + ' -> ' + q1 + ' -> ' + q2 + ' pontos; cor e móveis no lugar';
+  });
+  await passo('abajur em cima do criado-mudo e quadro na parede: salvo (deco v: 2) e de volta ao recarregar', async () => {
+    const tem = await p.evaluate(() => { const D = window.Planta.tresd.depurar; return typeof D.acao === 'function' && typeof D.moverSel === 'function'; });
+    if (!tem) return 'este 3D ainda não tem peças em cima de outras nem de parede: nada a conferir';
+    const mv = async () => (await dep('estado')).moveis, um = async (k) => (await mv()).filter((i) => i.k === k).pop();
+    const poe = (k) => p.evaluate((k) => { const Dp = window.Planta.tresd.depurar; if (Dp.estado().modo !== 'moveis') Dp.acao('modo', 'moveis'); Dp.acao('movel-por', k); }, k);
+    await dep('colocar', 0, 0.9, 2.2, 90, -25); await poe('criado_mudo'); const cm = await um('criado_mudo'); await p.evaluate(() => window.Planta.tresd.depurar.acao('movel-soltar'));
+    await poe('abajur'); const r = await dep('moverSel', cm.x, cm.y); let ab = await um('abajur');
+    exige(r.ok && ab.em === cm.id && ab.z > 0.4, 'o abajur não subiu no criado-mudo: ' + JSON.stringify([r, ab]));
+    await p.evaluate(() => window.Planta.tresd.depurar.acao('movel-soltar'));
+    await dep('colocar', 0, 1.6, 1.0, 0, 0); await poe('quadro'); const qd = await um('quadro');
+    exige(qd && qd.pa, 'o quadro não foi para a parede: ' + JSON.stringify(qd));
+    await p.evaluate(() => window.Planta.tresd.depurar.acao('movel-soltar')); await p.waitForTimeout(1500);
+    const d = await deco(), sv = await salvo();
+    exige(d && d.v === 2 && sv && sv.v === 2, 'deco no app ' + (d && d.v) + ', salvo ' + (sv && sv.v));
+    const antesM = JSON.stringify((await mv()).map((i) => [i.k, i.r, i.x, i.y, i.z, i.em, i.pa, i.g]));
+    await p.reload({ waitUntil: 'load' }); await abrir3d();
+    const depoisM = JSON.stringify((await mv()).map((i) => [i.k, i.r, i.x, i.y, i.z, i.em, i.pa, i.g]));
+    exige(antesM === depoisM, 'os móveis mudaram ao recarregar');
+    ab = await um('abajur'); const cm2 = await um('criado_mudo'); exige(ab.em === cm2.id && ab.z > 0.4, 'o abajur desceu do criado-mudo');
+    return JSON.stringify(d).length + ' caracteres no deco v: 2';
   });
   await passo('nenhum erro de console', async () => { exige(erros.length === 0, erros.slice(0, 3).join(' | ')); });
   console.log('\nRESULTADO: ' + passou + ' passaram, ' + falhou + ' falharam');
