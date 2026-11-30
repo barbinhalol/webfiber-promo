@@ -52,19 +52,19 @@ var k, linhas;
    1º ANDAR  (ref/planta_1andar.py)
    ===================================================================================================== */
 linhas = [];
-for (k = 1; k <= 4; k++) { linhas.push(ln(2.1, 2.45 - k * 0.32, 2.98, 2.45 - k * 0.32)); }          // degraus do 1º lance
-linhas.push(ln(2.1, 0.85, 2.98, 0.3)); linhas.push(ln(2.1, 0.85, 2.55, -0.23));                      // canto em leque (diagonais)
-linhas.push(ln(1.775, -0.23, 1.775, 0.85));                                                          // começo do 2º lance
-for (k = 1; k <= 8; k++) { linhas.push(ln(1.45 - k * 0.29, -0.23, 1.45 - k * 0.29, 0.83, true)); }   // degraus por cima do lavabo e do hall
-linhas.push(ln(-0.1, 0.85, -1.08, 0.85, true));                                                      // borda da escada sobre o hall
+/* escada como nas fotos da sala e do canto: 2 degraus retos, 4 em leque e 8 para o oeste (22,5 cm cada), até x = 0,30 */
+linhas.push(ln(2.1, 1.12, 2.98, 1.12));                                                              // 1º lance: só dois degraus retos
+linhas.push(ln(2.1, 0.85, 2.98, 0.486)); linhas.push(ln(2.1, 0.85, 2.98, -0.03)); linhas.push(ln(2.1, 0.85, 2.547, -0.23));   // canto em leque: 4 degraus
+for (k = 1; k <= 2; k++) { linhas.push(ln(2.1 - k * 0.225, -0.23, 2.1 - k * 0.225, 0.85)); }         // começo do 2º lance
+for (k = 3; k <= 8; k++) { linhas.push(ln(2.1 - k * 0.225, -0.23, 2.1 - k * 0.225, 0.83, true)); }   // degraus por cima do lavabo (acima do corte)
 
 var A1 = {
   id: 'a1', nome: '1º andar',
   comodos: [
     comodo('sala', 'Sala', 40, [P(-1.1, -0.25), P(-1.1, 4.55), P(0, 4.55), P(0, 7.2), P(3.0, 7.2), P(3.0, 3.65), P(4.45, 3.65), P(4.45, 2.5), P(3.0, 2.5), P(3.0, -0.25)], 1.2, 4.0),
-    comodo('suite', 'Suíte', 40, [P(3.15, 3.8), P(3.15, 7.2), P(5.0, 7.2), P(5.95, 6.25), P(5.95, 3.8)], 4.5, 5.6),
+    comodo('suite', 'Quarto Vovô e Vovó', 40, [P(3.15, 3.8), P(3.15, 7.2), P(5.0, 7.2), P(5.95, 6.25), P(5.95, 3.8)], 4.5, 5.6),
     comodo('banho_suite', 'Banho suíte', 0, [P(6.1, 3.8), P(6.1, 6.1), P(8.0, 4.2), P(8.0, 3.8)], 6.75, 4.78),
-    comodo('quarto2', 'Quarto 2', 40, ret(4.6, 0.9, 8.0, 3.65), 6.3, 2.35),
+    comodo('quarto2', 'Quarto Letícia', 40, ret(4.6, 0.9, 8.0, 3.65), 6.3, 2.35),
     comodo('banho_social', 'Banho social', 0, ret(3.3, 0.6, 4.45, 2.35), 3.87, 2.12),
     comodo('cozinha', 'Cozinha', 30, [P(-3.2, 0.9), P(-3.2, 7.2), P(-2.05, 7.2), P(-2.05, 4.55), P(-1.25, 4.55), P(-1.25, 0.9)], -1.95, 3.1),
     comodo('quarto_servico', 'Quarto de serviço', 40, ret(-1.9, 4.7, -0.15, 7.2), -1.35, 6.2),
@@ -101,11 +101,11 @@ var A1 = {
   ],
   escadas: [
     { id: 'escada',
-      caixas: [cx(2.1, 0.85, 2.98, 2.45),      // 1º lance, encostado na parede dos quartos
+      caixas: [cx(2.1, 0.85, 2.98, 1.39),      // 1º lance: dois degraus encostados na parede dos quartos
                cx(2.1, -0.23, 2.98, 0.85),     // canto em leque
                cx(1.45, -0.23, 2.1, 0.85)],    // começo do 2º lance
       linhas: linhas,
-      seta: { pts: [P(2.55, 2.36), P(2.55, 0.31), P(1.55, 0.31)] },       // ponta da seta no último ponto
+      seta: { pts: [P(2.55, 1.32), P(2.55, 0.31), P(1.55, 0.31)] },       // ponta da seta no último ponto
       corrimao: null }
   ],
   moveis: [
@@ -142,7 +142,7 @@ var A1 = {
     rot('r_ar_suite', 5.2, 6.55, 'ar-cond.', 11, 'apagado', 400, 45),
     rot('r_papel_parede', 6.3, 3.36, 'papel de parede', 11, 'apagado'),
     rot('r_escada', 0.85, 1.5, 'ESCADA', 12, 'tinta', 700),
-    rot('r_escada_sobe', 0.85, 1.3, 'sobe em L, por cima do lavabo e do hall', 11, 'apagado', 500),
+    rot('r_escada_sobe', 0.85, 1.3, 'sobe em L, por cima do lavabo', 11, 'apagado', 500),
     rot('r_hall', -0.6, 1.08, 'HALL', 11, 'tinta', 700),
     rot('r_circulacao', 3.72, 3.12, 'circulação', 11, 'apagado', 500),
     rot('r_lavabo_nota', 0.65, -0.62, 'lavabo embaixo da escada, de frente para a porta de entrada', 11, 'apagado', 500),
@@ -164,9 +164,9 @@ var A1 = {
    Mesmo sistema de coordenadas do 1º andar: a escada e as paredes coincidem.
    ===================================================================================================== */
 linhas = [];
-for (k = 1; k <= 5; k++) { linhas.push(ln(0.3 + k * 0.3, -0.23, 0.3 + k * 0.3, 0.85)); }             // lance encostado na parede do fundo
-linhas.push(ln(2.1, 0.85, 2.98, 0.3)); linhas.push(ln(2.1, 0.85, 2.55, -0.23));                      // canto em leque (diagonais)
-linhas.push(ln(2.1, 1.08, 2.98, 1.08));                                                              // começo do 1º lance (um degrau à vista)
+for (k = 1; k <= 7; k++) { linhas.push(ln(0.3 + k * 0.225, -0.23, 0.3 + k * 0.225, 0.85)); }         // lance encostado na parede do fundo: 8 degraus
+linhas.push(ln(2.1, 0.85, 2.98, 0.486)); linhas.push(ln(2.1, 0.85, 2.98, -0.03)); linhas.push(ln(2.1, 0.85, 2.547, -0.23));   // canto em leque: 4 degraus
+linhas.push(ln(2.1, 1.12, 2.98, 1.12));                                                              // 1º lance: dois degraus
 
 var A2 = {
   id: 'a2', nome: '2º andar',
@@ -174,7 +174,7 @@ var A2 = {
     comodo('sala_sup', 'Sala de cima', 40, ret(-0.6, -0.25, 3.0, 4.2), 1.45, 2.95),
     comodo('hall_sup', 'Hall', 40, ret(-1.55, -0.25, -0.75, 1.3), -1.15, 0.62),
     comodo('banho_sup', 'Banheiro', 0, ret(-3.35, -0.25, -1.7, 1.3), -2.75, 0.75),
-    comodo('quarto_sup', 'Quarto de cima', 40, ret(-3.35, 1.45, -0.75, 4.2), -2.1, 3.1)
+    comodo('quarto_sup', 'Quarto Pai e Mãe', 40, ret(-3.35, 1.45, -0.75, 4.2), -2.1, 3.1)
   ],
   areas: [
     /* terraço em L: faixa na frente do bloco + área do lado da avenida, com um canto chanfrado a 45° */
@@ -200,10 +200,10 @@ var A2 = {
     { id: 'escada_sup',                           // vão da escada visto de cima
       caixas: [cx(0.3, -0.23, 2.1, 0.85),         // lance encostado na parede do fundo
                cx(2.1, -0.23, 2.98, 0.85),        // canto em leque
-               cx(2.1, 0.85, 2.98, 1.3)],         // começo do 1º lance
+               cx(2.1, 0.85, 2.98, 1.39)],        // 1º lance (dois degraus)
       linhas: linhas,
-      seta: { pts: [P(0.45, 0.31), P(2.55, 0.31), P(2.55, 1.2)] },                    // ponta da seta no último ponto
-      corrimao: { pts: [P(0.3, 0.85), P(2.1, 0.85), P(2.1, 1.3), P(2.98, 1.3)] } }     // guarda-corpo branco
+      seta: { pts: [P(0.45, 0.31), P(2.55, 0.31), P(2.55, 1.3)] },                    // ponta da seta no último ponto
+      corrimao: { pts: [P(0.3, 0.85), P(2.1, 0.85), P(2.1, 1.39), P(2.98, 1.39)] } }     // guarda-corpo branco
   ],
   moveis: [
     /* sala de cima */
@@ -255,7 +255,7 @@ var A2 = {
 };
 
 Planta.BASE = {
-  versao: 1, T: 0.15, ancora: [-1.1, -0.25],        // âncora: canto da entrada/escada; a planta cresce para longe dela
+  versao: 2, T: 0.15, ancora: [-1.1, -0.25],        // âncora: canto da entrada/escada; a planta cresce para longe dela
   andares: [A1, A2]
 };
 

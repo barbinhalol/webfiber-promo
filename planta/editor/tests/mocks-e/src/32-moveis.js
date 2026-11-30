@@ -45,11 +45,21 @@ function mobiliar(casa) {
     }
     return r;
   }
-  function portas(i, r, zb, z0, z1, modulo, chCorpo, chPorta) {       // armário com portas (frisos escuros entre elas) e puxadores
-    var lado = ladoLivre(i, r), C = O.de(chCorpo || 'borracha'), Pm = O.de(chPorta || 'armario'), X = O.de('inox'), q = frenteLoc(C, r, lado, zb), n = Math.max(1, Math.round(q.L / modulo)), w = q.L / n, j;
+  function portas(i, r, zb, z0, z1, modulo, chCorpo, chPorta, ladoDado) {   // armário com portas (frisos escuros entre elas) e puxadores
+    var lado = ladoDado || ladoLivre(i, r), C = O.de(chCorpo || 'borracha'), Pm = O.de(chPorta || 'armario'), X = O.de('inox'), q = frenteLoc(C, r, lado, zb), n = Math.max(1, Math.round(q.L / modulo)), w = q.L / n, j;
     C.caixa(0.003, 0.016, z0, q.L - 0.003, q.D, z1 - 0.003, 1); C.em();
     frenteLoc(Pm, r, lado, zb); frenteLoc(X, r, lado, zb);
+    if (ladoDado && z1 - z0 < 1.0) { Pm.caixa(0, 0.002, z0 - 0.003, 0.0035, q.D, z1 - 0.002, 1); Pm.caixa(q.L - 0.0035, 0.002, z0 - 0.003, q.L, q.D, z1 - 0.002, 1); Pm.caixa(0, 0.002, z0 - 0.003, q.L, q.D, z0, 1, 16 | 4); }   // cozinha: laterais e fundo brancos (o corpo escuro só aparece nos frisos)
     for (j = 0; j < n; j++) {
+      if (ladoDado && z1 - z0 < 1.0) {                                  // cozinha (fotos): módulos de gavetas e de porta, puxadores de barra metálica
+        var hz = j % 2 ? [z0, z1] : [z0, z0 + (z1 - z0) * 0.42, z0 + (z1 - z0) * 0.71, z1], gk, zb2, xa = j * w, xb = (j + 1) * w;
+        for (gk = 0; gk + 1 < hz.length; gk++) {
+          Pm.bloco(xa + 0.002, 0, hz[gk] + 0.002, xb - 0.002, 0.019, hz[gk + 1] - 0.002, 0.0025, 1);
+          if (j % 2) { zb2 = z1 - 0.3; X.caixa(xa + 0.05, -0.03, zb2, xa + 0.062, -0.018, zb2 + 0.22, 1); X.caixa(xa + 0.05, -0.02, zb2 + 0.02, xa + 0.062, 0, zb2 + 0.032, 1); X.caixa(xa + 0.05, -0.02, zb2 + 0.19, xa + 0.062, 0, zb2 + 0.202, 1); }
+          else { zb2 = hz[gk + 1] - 0.055; X.caixa(xa + w * 0.2, -0.03, zb2, xb - w * 0.2, -0.018, zb2 + 0.012, 1); X.caixa(xa + w * 0.24, -0.02, zb2, xa + w * 0.24 + 0.012, 0, zb2 + 0.012, 1); X.caixa(xb - w * 0.24 - 0.012, -0.02, zb2, xb - w * 0.24, 0, zb2 + 0.012, 1); }
+        }
+        continue;
+      }
       Pm.bloco(j * w + 0.002, 0, z0, (j + 1) * w - 0.002, 0.019, z1, 0.0025, 1);
       var px = j % 2 ? j * w + 0.045 : (j + 1) * w - 0.045, pz = z1 - z0 > 1.5 ? 1.05 : z1 - 0.09;
       if (z1 - z0 > 1.5) X.caixa(px - 0.006, -0.028, pz - 0.09, px + 0.006, 0, pz + 0.09, 1); else X.caixa(px - 0.07 * (j % 2 ? -1 : 1) - 0.06, -0.026, pz - 0.006, px - 0.07 * (j % 2 ? -1 : 1) + 0.06, 0, pz + 0.006, 1);
@@ -147,16 +157,38 @@ function mobiliar(casa) {
       }
       if (m.tipo === 'pia') {
         if (mv.some(function (o) { return o.tipo === 'caixa' && /bancada/i.test(String(o.id)) && noRet(ret2(o.pts), cx, cy); })) return;   // pia de cozinha: sai junto com a bancada
-        lado = ladoLivre(i, r); M = O.de('mad'); M.gira = true; q = frenteLoc(M, r, lado, zb);
-        M.bloco(0, 0.02, 0.52, q.L, q.D, 0.8, 0.004, ESC.mad); M.gira = false; M.em();
-        M = O.de('soleira'); frenteLoc(M, r, lado, zb); M.bloco(-0.01, -0.01, 0.8, q.L + 0.01, q.D, 0.83, 0.004, ESC.gran); M.em();
-        var rb = Math.min(q.L, q.D) * 0.4, lz = O.de('louca');
-        frenteLoc(lz, r, lado, zb); lz.pecaLoc(torno([[0.05, 0], [rb * 0.55, 0.012], [rb * 0.9, 0.06], [rb, 0.12], [rb - 0.012, 0.12], [rb * 0.86, 0.066], [rb * 0.5, 0.026], [0.012, 0.02]]), q.L / 2, q.D * 0.46, 0.83); lz.em();
-        var tp = ptLoc(r, lado, q.L / 2, q.D - 0.045); torneira(O.de('cromo'), angFrente(lado), tp[0], tp[1], zb + 0.83, 0.2, 0.11);
+        /* banheiro (foto do banho social): bancada de granito presa na parede, cuba oval branca embutida, espelho em cima */
+        r = encostar(i, r); lado = r.frente || ladoLivre(i, r);
+        var G = O.de('granito'), eg = ESC.gran, zt = 0.86, reg = A.comodoEm(cx, cy), acab = (reg && ACABAMENTO[reg.id]) || {}, oval = [], kk;
+        q = frenteLoc(G, r, lado, zb);
+        var ea = Math.min(q.L * 0.36, 0.2), eb = Math.min(q.D * 0.3, 0.15), ex = q.L / 2, ey = q.D * 0.48;
+        for (kk = 0; kk < 20; kk++) oval.push([ex + Math.cos(kk * 0.314159) * ea, ey + Math.sin(kk * 0.314159) * eb]);
+        G.chapa([[-0.02, -0.02], [q.L + 0.02, -0.02], [q.L + 0.02, q.D], [-0.02, q.D]], zt, true, function (x, y) { return [x * eg, y * eg]; }, oval);
+        G.caixa(-0.02, -0.02, zt - 0.11, q.L + 0.02, 0, zt, eg, 4 | 1 | 2 | 16); G.caixa(-0.02, 0, zt - 0.03, 0, q.D, zt, eg, 1 | 16); G.caixa(q.L, 0, zt - 0.03, q.L + 0.02, q.D, zt, eg, 2 | 16);
+        G.caixa(-0.02, q.D - 0.02, zt, q.L + 0.02, q.D, zt + 0.09, eg, 4 | 1 | 2 | 32); G.em();
+        M = O.de('louca'); frenteLoc(M, r, lado, zb);
+        var an = [[1, 0], [0.93, 0.045], [0.72, 0.095], [0.36, 0.118], [0.08, 0.124]], ia, ib, pA, pB, c0, s0, c1, s1;
+        for (ia = 0; ia + 1 < an.length; ia++) for (ib = 0; ib < 20; ib++) {
+          c0 = Math.cos(ib * 0.314159); s0 = Math.sin(ib * 0.314159); c1 = Math.cos((ib + 1) * 0.314159); s1 = Math.sin((ib + 1) * 0.314159); pA = an[ia]; pB = an[ia + 1];
+          M.face([ex + c0 * ea * pA[0], ey + s0 * eb * pA[0], zt - pA[1]], [ex + c1 * ea * pA[0], ey + s1 * eb * pA[0], zt - pA[1]], [ex + c1 * ea * pB[0], ey + s1 * eb * pB[0], zt - pB[1]], [ex + c0 * ea * pB[0], ey + s0 * eb * pB[0], zt - pB[1]], [-(c0 + c1), -(s0 + s1), 1.2], 1);
+        }
+        M.em();
+        var tp = ptLoc(r, lado, q.L / 2, q.D - 0.05); torneira(O.de('cromo'), angFrente(lado), tp[0], tp[1], zb + zt, 0.13, 0.11);
+        [-0.1, 0.1].forEach(function (dxk) { var pk = ptLoc(r, lado, q.L / 2 + dxk, q.D - 0.05); O.de('cromo').peca(new T3.CylinderGeometry(0.02, 0.024, 0.045, 12), pk[0], pk[1], zb + zt + 0.022); });
+        /* espelho em cima da bancada (moldura dourada trabalhada no banho social; simples nos outros) */
+        var mw = Math.max(0.5, Math.min(0.75, q.L + 0.2)), mz0 = 1.08, mz1 = 1.92, mo = acab.espelho === 'dourado' ? 0.085 : 0.02, Fm = O.de(acab.espelho === 'dourado' ? 'dourado' : 'alu'), Em = O.de('espelho'), eo = 1 / 0.17;
+        frenteLoc(Fm, r, lado, zb); frenteLoc(Em, r, lado, zb);
+        var mx0 = q.L / 2 - mw / 2, mx1 = q.L / 2 + mw / 2, myp = q.D - (acab.espelho === 'dourado' ? 0.035 : 0.012);
+        Fm.gira = false; Fm.caixa(mx0 - mo, myp, mz0 - mo, mx0, q.D, mz1 + mo, eo, 4 | 1 | 2 | 16 | 32); Fm.caixa(mx1, myp, mz0 - mo, mx1 + mo, q.D, mz1 + mo, eo, 4 | 1 | 2 | 16 | 32);
+        Fm.gira = true; Fm.caixa(mx0, myp, mz0 - mo, mx1, q.D, mz0, eo, 4 | 16 | 32); Fm.caixa(mx0, myp, mz1, mx1, q.D, mz1 + mo, eo, 4 | 16 | 32); Fm.gira = false;
+        Em.quad([mx0, q.D - 0.008, mz0], [mx1, q.D - 0.008, mz0], [mx1, q.D - 0.008, mz1], [mx0, q.D - 0.008, mz1], [0, -1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]]);
+        Fm.em(); Em.em();
+        var en = lado === 'x0' ? [-1, 0] : lado === 'x1' ? [1, 0] : lado === 'y0' ? [0, -1] : [0, 1], ec = ptLoc(r, lado, q.L / 2, q.D - 0.008);
+        casa.espelhos.push({ x: ec[0], y: ec[1], z: zb + (mz0 + mz1) / 2, nx: en[0], ny: en[1], larg: mw, alt: mz1 - mz0, andar: i });
         bloquear(r); return;
       }
       /* ---- caixas ---- */
-      if (est === 'papel') { r = encostar(i, r); M = O.de('papel'); M.caixa(r.x0, r.y0, zb + 0.076, r.x1, r.y1, zb + ALT.pe - 0.001, ESC.papel, 15); return; }
+      if (est === 'papel') { r = encostar(i, r); M = O.de('papelQ'); M.caixa(r.x0, r.y0, zb + 0.076, r.x1, r.y1, zb + ALT.pe - 0.056, ESC.papelQ, 15); return; }   // papel de parede estampado (estampa própria)
       if (est === 'espelho') {
         r = encostar(i, r); lado = r.frente || ladoLivre(i, r); M = O.de('alu'); q = frenteLoc(M, r, lado, zb); M.caixa(0, 0, 0.3, q.L, q.D, 2.05, 1); M.em();
         M = O.de('espelho'); frenteLoc(M, r, lado, zb); M.quad([0.02, -0.002, 0.32], [q.L - 0.02, -0.002, 0.32], [q.L - 0.02, -0.002, 2.03], [0.02, -0.002, 2.03], [0, -1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]]); M.em();
@@ -183,27 +215,69 @@ function mobiliar(casa) {
         bloquear(r); return;
       }
       if (est === 'escuro') { M = O.de('preto'); M.bloco(r.x0, r.y0, zb + 0.1, r.x1, r.y1, zb + 0.52, 0.006, 1); O.de('borracha').caixa(r.x0 + 0.04, r.y0 + 0.04, zb, r.x1 - 0.04, r.y1 - 0.04, zb + 0.1, 1, 15); bloquear(r); return; }
-      if (/bancada/i.test(id)) {                                       // bancada de cozinha com tampo de granito e cuba de inox
-        lado = portas(i, r, zb, 0.1, 0.86, 0.5); M = O.de('borracha'); q = frenteLoc(M, r, lado, zb); M.caixa(0, 0.06, 0, q.L, q.D, 0.1, 1, 15); M.em();
-        var G = O.de('granito'), eg = ESC.gran, cuba = null, tampo;
-        pias.forEach(function (p) { var pc = ret2(p.pts); if (noRet(r, (pc.x0 + pc.x1) / 2, (pc.y0 + pc.y1) / 2)) cuba = { x0: Math.max(pc.x0, r.x0 + 0.05), y0: Math.max(pc.y0, r.y0 + 0.05), x1: Math.min(pc.x1, r.x1 - 0.05), y1: Math.min(pc.y1, r.y1 - 0.05) }; });
-        var rt = { x0: r.x0 - (lado === 'x0' ? 0.02 : 0), y0: r.y0 - (lado === 'y0' ? 0.02 : 0), x1: r.x1 + (lado === 'x1' ? 0.02 : 0), y1: r.y1 + (lado === 'y1' ? 0.02 : 0) };
-        tampo = cuba ? menosRet([retPts(rt)], cuba) : [retPts(rt)];
-        tampo.forEach(function (p) { G.chapa(p, zb + 0.9, true, function (x, y) { return [x * eg, y * eg]; }); });
-        G.caixa(rt.x0, rt.y0, zb + 0.86, rt.x1, rt.y1, zb + 0.9, eg, 15);
-        var fr = encostar(i, lado === 'x0' || lado === 'x1' ? { x0: lado === 'x1' ? r.x0 : r.x1 - 0.02, y0: r.y0, x1: lado === 'x1' ? r.x0 + 0.02 : r.x1, y1: r.y1 } : { x0: r.x0, y0: lado === 'y1' ? r.y0 : r.y1 - 0.02, x1: r.x1, y1: lado === 'y1' ? r.y0 + 0.02 : r.y1 });
-        G.caixa(fr.x0, fr.y0, zb + 0.9, fr.x1, fr.y1, zb + 0.98, eg, 15 | 32);     // rodabanca
-        if (cuba) {
-          var I = O.de('inox'), zf = zb + 0.72;
-          I.pano(cuba.x0, cuba.y0, cuba.x1, cuba.y0, zf, zb + 0.9, zf, zb + 0.9, 0, 1, 1, 0, 0); I.pano(cuba.x0, cuba.y1, cuba.x1, cuba.y1, zf, zb + 0.9, zf, zb + 0.9, 0, -1, 1, 0, 0);
-          I.pano(cuba.x0, cuba.y0, cuba.x0, cuba.y1, zf, zb + 0.9, zf, zb + 0.9, 1, 0, 1, 0, 0); I.pano(cuba.x1, cuba.y0, cuba.x1, cuba.y1, zf, zb + 0.9, zf, zb + 0.9, -1, 0, 1, 0, 0);
-          I.chapa(retPts(cuba), zf, true);
-          var ct = lado === 'x1' ? [cuba.x0 - 0.06, (cuba.y0 + cuba.y1) / 2, -90] : lado === 'x0' ? [cuba.x1 + 0.06, (cuba.y0 + cuba.y1) / 2, 90] : lado === 'y1' ? [(cuba.x0 + cuba.x1) / 2, cuba.y0 - 0.06, 0] : [(cuba.x0 + cuba.x1) / 2, cuba.y1 + 0.06, 180];
-          torneira(O.de('cromo'), ct[2], ct[0], ct[1], zb + 0.9, 0.3, 0.17);
+      if (/bancada/i.test(id) || (/arm/i.test(id) && A.comodoEm(cx, cy) && A.comodoEm(cx, cy).piso === 30)) {
+        /* cozinha (fotos): armário de baixo branco com tampo de madeira escura; no trecho da pia, bancada de granito com cuba de inox,
+           aberta por baixo; em cima, armários aéreos brancos com nichos de madeira */
+        r = encostar(i, r); lado = r.frente || ladoLivre(i, r);
+        var Gk = O.de('granito'), Nk = O.de('laminado'), Ak = O.de('armario'), Ik = O.de('inox'), egk = ESC.gran, emk = ESC.mad, cub = null, g0 = 0, g1 = 0, zc = 0.9, partes = [], pk, x0k, x1k;
+        function locDe(X, Y) { return lado === 'y0' ? [X - r.x0, Y - r.y0] : lado === 'y1' ? [r.x1 - X, r.y1 - Y] : lado === 'x1' ? [Y - r.y0, r.x1 - X] : [r.y1 - Y, X - r.x0]; }
+        q = frenteLoc(Gk, r, lado, zb); [Nk, Ak, Ik].forEach(function (mm) { frenteLoc(mm, r, lado, zb); });
+        pias.forEach(function (p) {
+          var pc = ret2(p.pts), a0 = locDe(pc.x0, pc.y0), a1 = locDe(pc.x1, pc.y1);
+          if (!noRet(r, (pc.x0 + pc.x1) / 2, (pc.y0 + pc.y1) / 2)) return;
+          cub = { x0: clamp(Math.min(a0[0], a1[0]), 0.08, q.L - 0.3), x1: clamp(Math.max(a0[0], a1[0]), 0.3, q.L - 0.08), y0: Math.max(0.08, Math.min(a0[1], a1[1])), y1: Math.min(q.D - 0.1, Math.max(a0[1], a1[1])) };
+        });
+        if (cub) { g0 = Math.max(0, cub.x0 - 0.55); g1 = Math.min(q.L, cub.x1 + 0.45); if (g0 < 0.4) g0 = 0; if (q.L - g1 < 0.4) g1 = q.L; }
+        if (g0 > 0) partes.push([0, g0]); if (g1 < q.L || !cub) partes.push([cub ? g1 : 0, q.L]);
+        /* armário de baixo com tampo laminado imitando madeira escura, em dois níveis: um ressalto mais alto junto do granito (fotos) */
+        var niveis = [];
+        partes.forEach(function (pt) {
+          if (pt[1] - pt[0] < 0.2) return;
+          var junto = cub && Math.abs(pt[1] - g0) < 1e-6, depois = cub && Math.abs(pt[0] - g1) < 1e-6, res = Math.min(0.62, (pt[1] - pt[0]) * 0.45);
+          if (junto && pt[1] - pt[0] > 1.0) niveis.push([pt[0], pt[1] - res, 0.84], [pt[1] - res, pt[1], 0.95]);
+          else if (depois && pt[1] - pt[0] > 1.0) niveis.push([pt[0], pt[0] + res, 0.95], [pt[0] + res, pt[1], 0.84]);
+          else niveis.push([pt[0], pt[1], 0.84]);
+        });
+        niveis.forEach(function (pt) {
+          var c0 = ptLoc(r, lado, pt[0], 0), c1 = ptLoc(r, lado, pt[1], q.D);
+          portas(i, { x0: Math.min(c0[0], c1[0]), y0: Math.min(c0[1], c1[1]), x1: Math.max(c0[0], c1[0]), y1: Math.max(c0[1], c1[1]) }, zb, 0.2, pt[2], 0.5, null, null, lado);
+        });
+        Nk.gira = false; frenteLoc(Nk, r, lado, zb);
+        niveis.forEach(function (pt) { Nk.bloco(pt[0], -0.025, pt[2], pt[1], q.D, pt[2] + 0.04, 0.004, emk); Nk.caixa(pt[0], q.D - 0.02, pt[2] + 0.04, pt[1], q.D, pt[2] + 0.1, emk, 4 | 1 | 2 | 32); });
+        partes.forEach(function (pt) {                                   // armário suspenso (fotos): fica um vão embaixo; nas pontas de cada trecho, um pé de painel de madeira
+          if (pt[1] - pt[0] < 0.2) return;
+          Nk.caixa(pt[0] + 0.004, 0.05, 0, pt[0] + 0.024, q.D, 0.2, emk, 1 | 2 | 4); Nk.caixa(pt[1] - 0.024, 0.05, 0, pt[1] - 0.004, q.D, 0.2, emk, 1 | 2 | 4);
+        });
+        [Gk, Nk, Ak, Ik].forEach(function (mm) { frenteLoc(mm, r, lado, zb); });   // portas() mexe no referencial destas malhas: repõe
+        if (cub) {                                                       // granito com cuba
+          menosRet([[[g0, -0.025], [g1, -0.025], [g1, q.D], [g0, q.D]]], cub).forEach(function (pp) { Gk.chapa(pp, zc, true, function (x, y) { return [x * egk, y * egk]; }); });
+          Gk.caixa(g0, -0.025, zc - 0.1, g1, -0.005, zc, egk, 4 | 1 | 2 | 16); Gk.caixa(g0, -0.005, zc - 0.03, g1, q.D, zc, egk, 1 | 2 | 16); Gk.caixa(g0, q.D - 0.02, zc, g1, q.D, zc + 0.1, egk, 4 | 1 | 2 | 32);
+          var zf = zc - 0.17;
+          Ik.pano(cub.x0, cub.y0, cub.x1, cub.y0, zf, zc, zf, zc, 0, 1, 1, 0, 0); Ik.pano(cub.x0, cub.y1, cub.x1, cub.y1, zf, zc, zf, zc, 0, -1, 1, 0, 0);
+          Ik.pano(cub.x0, cub.y0, cub.x0, cub.y1, zf, zc, zf, zc, 1, 0, 1, 0, 0); Ik.pano(cub.x1, cub.y0, cub.x1, cub.y1, zf, zc, zf, zc, -1, 0, 1, 0, 0);
+          Ik.chapa(retPts(cub), zf, true); Ik.caixa(cub.x0 - 0.012, cub.y0 - 0.012, zf - 0.012, cub.x1 + 0.012, cub.y1 + 0.012, zc - 0.03, 1, 15 | 16);
+          pk = ptLoc(r, lado, (cub.x0 + cub.x1) / 2, cub.y1 + 0.06); torneira(O.de('cromo'), angFrente(lado), pk[0], pk[1], zb + zc, 0.3, 0.17);
+          O.de('plastico').em(r.x0, r.y0, zb, 0); pk = ptLoc(r, lado, (cub.x0 + cub.x1) / 2, (cub.y0 + cub.y1) / 2); O.de('plastico').em();
+          O.de('plastico').tubo([pk[0], pk[1], zb + zf - 0.012], [pk[0], pk[1], zb + 0.45], 0.022, 8);
         }
+        /* aéreos: nicho de madeira embaixo, portas brancas em cima */
+        var za = 1.42, zn = 1.62, zt2 = 2.24, da = 0.33, coifa = q.L > 2.2 ? 0.62 : 0, La = q.L - coifa, nd = Math.max(1, Math.round(La / 0.75)), wd = La / nd, jd, zp, xm, Bk = O.de('borracha');
+        frenteLoc(Bk, r, lado, zb); [Gk, Nk, Ak, Ik].forEach(function (mm) { frenteLoc(mm, r, lado, zb); });
+        Nk.gira = false; Nk.caixa(0, q.D - da, za, La, q.D, za + 0.018, emk); Nk.caixa(0, q.D - da, zn - 0.018, La, q.D, zn, emk); Nk.caixa(0, q.D - 0.016, za, La, q.D, zn, emk, 4);
+        for (jd = 0; jd <= nd; jd++) { xm = clamp(jd * wd - 0.009, 0, La - 0.018); Nk.caixa(xm, q.D - da, za, xm + 0.018, q.D, zn, emk); }
+        for (jd = 0; jd < nd; jd++) {
+          zp = nd >= 3 && jd % 3 === 1 ? zn + 0.3 : zn;                 // um módulo com nicho alto aberto (porta só em cima), como nas fotos
+          if (zp > zn) { Nk.caixa(jd * wd, q.D - 0.016, zn, (jd + 1) * wd, q.D, zp, emk, 4); Nk.caixa(jd * wd, q.D - da, zn, jd * wd + 0.018, q.D, zp, emk); Nk.caixa((jd + 1) * wd - 0.018, q.D - da, zn, (jd + 1) * wd, q.D, zp, emk); Nk.caixa(jd * wd, q.D - da, zp - 0.018, (jd + 1) * wd, q.D, zp, emk); }
+          Bk.caixa(jd * wd + 0.004, q.D - da + 0.02, zp, (jd + 1) * wd - 0.004, q.D, zt2 - 0.003, 1);
+          Ak.bloco(jd * wd + 0.002, q.D - da, zp + 0.002, (jd + 1) * wd - 0.002, q.D - da + 0.02, zt2, 0.0025, 1);
+          Ik.caixa(jd * wd + wd * 0.16, q.D - da - 0.03, zp + 0.06, (jd + 1) * wd - wd * 0.16, q.D - da - 0.018, zp + 0.072, 1); Ik.caixa(jd * wd + wd * 0.2, q.D - da - 0.02, zp + 0.06, jd * wd + wd * 0.2 + 0.012, q.D - da, zp + 0.072, 1); Ik.caixa((jd + 1) * wd - wd * 0.2 - 0.012, q.D - da - 0.02, zp + 0.06, (jd + 1) * wd - wd * 0.2, q.D - da, zp + 0.072, 1);
+        }
+        if (coifa) { Ik.bloco(La + 0.04, q.D - 0.48, 1.5, q.L - 0.04, q.D, 1.555, 0.008, 1); Ik.caixa(La + 0.2, q.D - 0.26, 1.555, q.L - 0.2, q.D, zt2, 1); Bk.caixa(La + 0.07, q.D - 0.45, 1.497, q.L - 0.07, q.D - 0.03, 1.5, 1, 16); }   // coifa no fim da bancada
+        Bk.em();
+        [Gk, Nk, Ak, Ik].forEach(function (mm) { mm.em(); });
         bloquear(r); return;
       }
-      if (/console/i.test(id)) {
+      if (/console/i.test(id)) {                                       // console do croqui (junto à porta da varanda): tampo e pés de madeira
         M = O.de('mad'); lado = ladoLivre(i, r); q = frenteLoc(M, r, lado, zb);
         M.bloco(0, 0, 0.76, q.L, q.D, 0.8, 0.004, ESC.mad); M.bloco(0.02, 0.02, 0, 0.06, q.D - 0.02, 0.76, 0.004, ESC.mad, true); M.bloco(q.L - 0.06, 0.02, 0, q.L - 0.02, q.D - 0.02, 0.76, 0.004, ESC.mad, true); M.em();
         bloquear(r); return;
@@ -213,7 +287,7 @@ function mobiliar(casa) {
       portas(i, r, zb, 0.08, 0.9, 0.5); bloquear(r);
     });
 
-    /* ---- ar-condicionado onde o croqui anota "ar-cond." ---- */
+    /* ---- ar-condicionado de janela onde o croqui anota "ar-cond." (fotos: aparelho bege no alto, atravessando a parede) ---- */
     (A.andar.rotulos || []).forEach(function (ro) {
       if (!ro || !ro.pts || !ro.pts[0] || !/ar-cond/i.test(String(ro.texto || ''))) return;
       var x = ro.pts[0][0], y = ro.pts[0][1], best = null, bd = 0.75;
@@ -223,11 +297,16 @@ function mobiliar(casa) {
         if (dd < bd && (x - f.a[0]) * f.nx + (y - f.a[1]) * f.ny > -0.05) { bd = dd; best = { f: f, s: s }; }
       });
       if (!best) return;
-      var f = best.f, s0 = best.s, livre = true;
-      f.vaos.forEach(function (o) { if (s0 + 0.45 > o.s0 && s0 - 0.45 < o.s1 && o.v.z1 > 2.05) livre = false; });
+      var f = best.f, s0 = best.s, livre = true, w = 0.31, z0 = 1.98, z1 = 2.38, px = f.a[0] + f.tx * s0, py = f.a[1] + f.ty * s0, fora = !A.comodoEm(px - f.nx * (casa.T + 0.25), py - f.ny * (casa.T + 0.25)) && !A.solido(px - f.nx * (casa.T + 0.25), py - f.ny * (casa.T + 0.25));
+      f.vaos.forEach(function (o) { if (s0 + w + 0.1 > o.s0 && s0 - w - 0.1 < o.s1 && o.v.z1 > 1.9) livre = false; });
       if (!livre) return;
-      var Pm = O.de('plastico').em(f.a[0], f.a[1], zb, graus(f.tx, f.ty)), B = O.de('borracha').em(f.a[0], f.a[1], zb, graus(f.tx, f.ty));
-      Pm.bloco(s0 - 0.41, 0, 2.16, s0 + 0.41, 0.2, 2.45, 0.02, 1); B.caixa(s0 - 0.37, 0.05, 2.152, s0 + 0.37, 0.19, 2.161, 1); Pm.em(); B.em();
+      var Pm = O.de('acBege').em(f.a[0], f.a[1], zb, graus(f.tx, f.ty)), B = O.de('borracha').em(f.a[0], f.a[1], zb, graus(f.tx, f.ty)), k;
+      Pm.bloco(s0 - w, 0, z0, s0 + w, 0.07, z1, 0.012, 1);                                  // frente, por dentro (y local = para dentro do cômodo)
+      for (k = 0; k < 5; k++) B.caixa(s0 - w + 0.2, 0.07, z0 + 0.1 + k * 0.055, s0 + w - 0.03, 0.073, z0 + 0.112 + k * 0.055, 1, 8);
+      B.caixa(s0 - w + 0.03, 0.07, z0 + 0.04, s0 - w + 0.17, 0.073, z1 - 0.04, 1, 8);
+      if (fora) { Pm.bloco(s0 - w + 0.02, -casa.T - 0.4, z0 + 0.02, s0 + w - 0.02, 0, z1 - 0.02, 0.01, 1); for (k = 0; k < 6; k++) B.caixa(s0 - w + 0.05, -casa.T - 0.403, z0 + 0.06 + k * 0.05, s0 + w - 0.05, -casa.T - 0.4, z0 + 0.075 + k * 0.05, 1, 4); }
+      Pm.em(); B.em();
     });
   });
+  mobiliaDasFotos(casa, { ladoLivre: ladoLivre, frenteLoc: frenteLoc, ptLoc: ptLoc, encostar: encostar, torneira: torneira, torno: torno, angFrente: angFrente });
 }

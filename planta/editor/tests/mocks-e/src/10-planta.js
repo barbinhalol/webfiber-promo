@@ -7,8 +7,9 @@ function analisarAndar(andar, T) {
   var comodos = [], areas = [], arestas = [];
   (andar.comodos || []).forEach(function (c) {
     if (!c || !c.pts || c.pts.length < 3) return;
+    var casca = semDentes(c.pts);                                                 // sem as colunas (dentes para dentro)
     comodos.push({ id: c.id, nome: c.nome || c.id, piso: c.piso, pts: c.pts, interno: !!c.interno, comodo: true, tipo: 'comodo',
-      fora: deslocar(c.pts, T), cx: caixaDe(c.pts), rotulo: c.rotulo && c.rotulo.pts && c.rotulo.pts[0] });
+      fora: deslocar(c.pts, T), fora2: casca ? deslocar(casca, T) : null, cx: caixaDe(c.pts), rotulo: c.rotulo && c.rotulo.pts && c.rotulo.pts[0] });
   });
   (andar.areas || []).forEach(function (a) {
     if (!a || !a.pts || a.pts.length < 3) return;
@@ -16,19 +17,22 @@ function analisarAndar(andar, T) {
   });
   var internos = comodos.filter(function (c) { return c.interno; }), normais = comodos.filter(function (c) { return !c.interno; });
   comodos.forEach(function (c) {
-    [c.pts, c.fora].forEach(function (p) { for (var i = 0; i < p.length; i++) arestas.push([p[i][0], p[i][1], p[(i + 1) % p.length][0], p[(i + 1) % p.length][1]]); });
-    c.fcx = caixaDe(c.fora);
+    [c.pts, c.fora, c.fora2 || []].forEach(function (p) { for (var i = 0; i < p.length; i++) arestas.push([p[i][0], p[i][1], p[(i + 1) % p.length][0], p[(i + 1) % p.length][1]]); });
+    c.fcx = caixaDe(c.fora2 ? c.fora.concat(c.fora2) : c.fora);
+    c.capa = c.fora2 || c.fora;                                                   // contorno limpo, para lajes e coberturas
   });
+  /* dentro da faixa de parede de um cômodo? (número de voltas: o contorno deslocado se cruza quando há coluna estreita) */
+  function naFaixa(c, x, y) { return noRet(c.fcx, x, y) && (voltas(c.fora, x, y) !== 0 || (c.fora2 !== null && pontoEmPoli(c.fora2, x, y))); }
   function comodoEm(x, y) {
     var i, c, banda = false;
     for (i = 0; i < internos.length; i++) { c = internos[i]; if (noRet(c.fcx, x, y) && pontoEmPoli(c.pts, x, y)) return c; }
-    for (i = 0; i < internos.length; i++) { c = internos[i]; if (noRet(c.fcx, x, y) && pontoEmPoli(c.fora, x, y)) { banda = true; break; } }
+    for (i = 0; i < internos.length; i++) { c = internos[i]; if (naFaixa(c, x, y)) { banda = true; break; } }
     for (i = 0; i < normais.length; i++) { c = normais[i]; if (noRet(c.cx, x, y) && pontoEmPoli(c.pts, x, y)) return banda ? null : c; }
     return null;
   }
   function solido(x, y) {
     if (comodoEm(x, y)) return false;
-    for (var i = 0; i < comodos.length; i++) if (noRet(comodos[i].fcx, x, y) && pontoEmPoli(comodos[i].fora, x, y)) return true;
+    for (var i = 0; i < comodos.length; i++) if (naFaixa(comodos[i], x, y)) return true;
     return false;
   }
   function areaEm(x, y) { for (var i = 0; i < areas.length; i++) if (noRet(areas[i].cx, x, y) && pontoEmPoli(areas[i].pts, x, y)) return areas[i]; return null; }
@@ -37,7 +41,7 @@ function analisarAndar(andar, T) {
   /* --- faces candidatas: a aresta de dentro de cada cômodo e a aresta de fora (deslocada em T) --- */
   var cand = [];
   comodos.forEach(function (c) {
-    [[c.pts, true], [c.fora, false]].forEach(function (par) {
+    [[c.pts, true], [c.fora, false], [c.fora2 || [], false]].forEach(function (par) {
       var p = par[0], s = sinalArea(p) >= 0 ? 1 : -1, n = p.length, i, a, b, ex, ey, l, sg = par[1] ? -1 : 1;
       for (i = 0; i < n; i++) {
         a = p[i]; b = p[(i + 1) % n]; ex = b[0] - a[0]; ey = b[1] - a[1]; l = hyp(ex, ey);
@@ -167,6 +171,23 @@ function analisarAndar(andar, T) {
    Referencial: pivô = canto de dentro do L; u1 = do pivô ao longo da entrada do canto (largura do 1º lance);
    u2 = d1 = sentido de subida do 1º lance (largura do 2º lance); d2 = -u1 = sentido de subida do 2º lance.
    O lado do pivô é o lado aberto: no 1º lance leva um guarda-corpo inclinado; no 2º, uma parede (a do lavabo, que sobe). */
+/* PARÂMETROS DA ESCADA — o que é mais provável de mudar quando chegarem mais fotos fica aqui, num lugar só */
+var ESCADA = {
+  degraus: null,              // null = conta pelas `linhas` do croqui (linhas + 1 em cada lance, diagonais + 1 no leque); ou [1º lance, leque, 2º lance]
+  pisoPadrao: 0.25,           // se o croqui não tiver linhas: profundidade de cada degrau, em metros
+  paredeSobLance: 'degraus',  // parede debaixo dos lances, do lado da sala: 'degraus' = fechada só até a linha dos degraus (foto) | 'teto' = inteira até o teto | 'aberta' = sem parede
+  recuoCorrimao: 0.05,        // quanto o corrimão entra na largura do degrau
+  alturaCorrimao: 0.92,       // guarda de tubo em volta do vão, no 2º andar
+  fita: true,                 // fita antiderrapante preta em cada degrau
+  faixa: 0.55,                // lateral branca do 2º lance: quanto a borda reta de baixo fica abaixo da linha dos narizes dos degraus (medido na foto)
+  saliencia: 0.04,            // quanto essa faixa salta para fora da parede debaixo dela
+  /* corrimão do 2º lance (medido na foto): barra chata que NÃO acompanha a inclinação dos degraus — sai alta de um montante em cima do
+     leque e chega baixa num montante curto a ~55% do lance, terminando pouco antes do teto */
+  barra: { alto: 0.80, inclinacao: 0.42, sobra: 0.2, poste2: 0.56, largura: 0.09, espessura: 0.035, fina: 0.34 },
+  /* corrimão do 1º lance: peça separada — montante no piso ao lado do 1º degrau (sapata preta) e um tubo grosso e curto até o canto */
+  tubo: { alto: 0.70, inclinacao: 0.3, raio: 0.042 },
+  forroHall: true             // forro rebaixado e liso, com um spot, no hall depois do fim do lance (na altura em que a faixa chega lá); false = sem
+};
 function analisarEscada(a1, a2, an1, an2) {
   var e1 = a1 && a1.escadas && a1.escadas[0], e2 = a2 && a2.escadas && a2.escadas[0];
   if (!e1 || !e2 || !e1.caixas || e1.caixas.length < 2 || !e2.caixas || !e2.caixas.length) return null;
@@ -186,7 +207,7 @@ function analisarEscada(a1, a2, an1, an2) {
   var u1 = [-d2[0], -d2[1]], u2 = [d1[0], d1[1]];
   var len1 = d1[0] ? B1.x1 - B1.x0 : B1.y1 - B1.y0, len2 = d2[0] ? B2.x1 - B2.x0 : B2.y1 - B2.y0;
   var W1 = d1[0] ? C.y1 - C.y0 : C.x1 - C.x0, W2 = d2[0] ? C.y1 - C.y0 : C.x1 - C.x0;
-  if (len1 < 0.5 || len2 < 0.5 || W1 < 0.5 || W2 < 0.5) return null;
+  if (len1 < 0.2 || len2 < 0.5 || W1 < 0.5 || W2 < 0.5) return null;
   function conta(linhas, cxa, d) {                                                // linhas de degrau dentro da caixa, atravessando o lance
     var n = 0;
     (linhas || []).forEach(function (l) {
@@ -197,8 +218,9 @@ function analisarEscada(a1, a2, an1, an2) {
     return n;
   }
   var n1 = conta(e1.linhas, B1, d1) + 1, n2 = conta(e2.linhas, B2, d2) + 1, leq = [];
-  if (n1 < 2) n1 = Math.max(2, Math.round(len1 / 0.3));
-  if (n2 < 2) n2 = Math.max(2, Math.round(len2 / 0.3));
+  if (n1 < 2 && !conta(e1.linhas, B1, d1)) n1 = Math.max(1, Math.round(len1 / ESCADA.pisoPadrao));   // sem linhas no croqui: piso padrão
+  if (n2 < 2 && !conta(e2.linhas, B2, d2)) n2 = Math.max(2, Math.round(len2 / ESCADA.pisoPadrao));
+  if (ESCADA.degraus) { n1 = Math.max(1, ESCADA.degraus[0] | 0); n2 = Math.max(1, ESCADA.degraus[2] | 0); }
   (e1.linhas || []).concat(e2.linhas || []).forEach(function (l) {                // diagonais do leque que saem do pivô
     if (!l || !l.pts || l.pts.length < 2) return;
     var a = l.pts[0], b = l.pts[1], o = null;
@@ -209,11 +231,12 @@ function analisarEscada(a1, a2, an1, an2) {
   });
   leq.sort(function (p, q) { return p - q; });
   if (!leq.length) leq = [Math.PI / 6, Math.PI / 3];
-  var nw = leq.length + 1, h = ALT.andar / (n1 + nw + n2 + 1), g1 = 0.10;
+  if (ESCADA.degraus && ESCADA.degraus[1] > 0 && ESCADA.degraus[1] !== leq.length + 1) { leq = []; for (var kq = 1; kq < ESCADA.degraus[1]; kq++) leq.push(Math.PI / 2 * kq / ESCADA.degraus[1]); }
+  var nw = leq.length + 1, h = ALT.andar / (n1 + nw + n2 + 1), g1 = ESCADA.recuoCorrimao, g2 = ESCADA.recuoCorrimao;   // recuo do corrimão de tubo em cada lance
   function P(ka, kb, kc) { return [piv[0] + u1[0] * ka + u2[0] * kb + d2[0] * (kc || 0), piv[1] + u1[1] * ka + u2[1] * kb + d2[1] * (kc || 0)]; }
   function sg(a, b) { return [a[0], a[1], b[0], b[1]]; }
   var e = { B1: B1, C: C, B2: B2, vao: vao, d1: d1, d2: d2, u1: u1, u2: u2, piv: piv, len1: len1, len2: len2, W1: W1, W2: W2, n1: n1, nw: nw, n2: n2, h: h, leq: leq,
-    g1: g1, T2: T2, P: P, corrimao: e2.corrimao && e2.corrimao.pts && e2.corrimao.pts.length > 1 ? e2.corrimao.pts : null };
+    g1: g1, g2: g2, T2: T2, P: P, corrimao: e2.corrimao && e2.corrimao.pts && e2.corrimao.pts.length > 1 ? e2.corrimao.pts : null };
   e.s1 = function (x, y) { return len1 + (x - piv[0]) * d1[0] + (y - piv[1]) * d1[1]; };      // andado no 1º lance (0 na entrada)
   e.s2 = function (x, y) { return (x - piv[0]) * d2[0] + (y - piv[1]) * d2[1]; };             // andado no 2º lance (0 no canto)
   e.zona = function (x, y) { return noRet(B1, x, y) ? 1 : noRet(C, x, y) ? 2 : noRet(B2, x, y) ? 3 : 0; };
@@ -226,7 +249,7 @@ function analisarEscada(a1, a2, an1, an2) {
   };
   e.forro = function (s2) { return (n1 + nw) * h + (s2 / (len2 / n2)) * h - 0.14; };          // lado de baixo do 2º lance
   /* corredor de quem está na escada: tudo fechado, menos a entrada (embaixo) e a saída (em cima) */
-  var eA = P(g1, -len1), eB = P(W1, -len1), jA = P(g1, 0), inB = P(0, T2), inT = P(0, T2, len2), exT = P(0, W2, len2), exJ = P(0, W2), cF = P(W1, W2), topo0 = P(0, 0, len2);
+  var eA = P(g1, -len1), eB = P(W1, -len1), jA = P(g1, 0), inB = P(0, g2), inT = P(0, g2, len2), exT = P(0, W2, len2), exJ = P(0, W2), cF = P(W1, W2), topo0 = P(0, 0, len2);
   e.pt = { eA: eA, eB: eB, jA: jA, inB: inB, inT: inT, exT: exT, exJ: exJ, cF: cF, topo0: topo0, gA: P(0, -len1) };
   e.poli = [eA, jA, piv, inB, inT, exT, exJ, cF, eB];
   e.corredor = [sg(eA, jA), sg(jA, piv), sg(piv, inB), sg(inB, inT), sg(exT, exJ), sg(exJ, cF), sg(cF, eB)];
@@ -242,8 +265,27 @@ function analisarEscada(a1, a2, an1, an2) {
       e.barra2.push(sg(p, b));
     });
   });
+  /* hall depois do fim do 2º lance (fotos): o trecho do cômodo da escada que continua, na largura do lance, até a parede seguinte.
+     Ganha forro rebaixado na altura em que a faixa lateral chega ao fim do lance. Só vale se for mesmo um recanto (até 1,8 m). */
+  e.hall = null; e.zFaixa = function (s2) { return (n1 + nw + 1) * h + (s2 / (len2 / n2)) * h - ESCADA.faixa; };
+  (function () {
+    var cm = an1 && an1.comodoEm && an1.solido ? an1.comodoEm((C.x0 + C.x1) / 2, (C.y0 + C.y1) / 2) : null, s, s0 = null, s1, D, k, lo, hi, md;
+    function livre(kb, kc) { var q = P(0, kb, kc); return an1.comodoEm(q[0], q[1]) === cm && !an1.solido(q[0], q[1]); }
+    function fio(kc) { return livre(W2 * 0.5, kc) && livre(W2 * 0.2, kc) && livre(W2 * 0.8, kc); }
+    if (!cm || !ESCADA.forroHall) return;
+    for (s = len2 - 0.3; s <= len2 + 1.2; s += 0.025) if (fio(s)) { s0 = s; break; }
+    if (s0 === null) return;
+    if (s0 > len2 - 0.3) { lo = s0 - 0.025; hi = s0; for (k = 0; k < 8; k++) { md = (lo + hi) / 2; if (fio(md)) hi = md; else lo = md; } s0 = hi; }
+    for (s1 = s0; s1 < s0 + 2.0 && fio(s1 + 0.025); s1 += 0.025);
+    lo = s1; hi = s1 + 0.025; for (k = 0; k < 8; k++) { md = (lo + hi) / 2; if (fio(md)) lo = md; else hi = md; } s1 = lo;
+    for (D = W2 * 0.5; D < W2 + 1.0 && livre(D + 0.025, (s0 + s1) / 2); D += 0.025);
+    lo = D; hi = D + 0.025; for (k = 0; k < 8; k++) { md = (lo + hi) / 2; if (livre(md, (s0 + s1) / 2)) lo = md; else hi = md; } D = lo;
+    if (s1 - s0 < 0.6 || s1 - s0 > 1.8 || D < 0.6 || D > W2 + 0.6) return;
+    e.hall = { s0: s0, s1: s1, D: D, z: Math.min(e.zFaixa(len2), ALT.pe - 0.12), reg: cm.id, centro: P(0, D / 2, (s0 + s1) / 2), poli: [P(0, 0, s0), P(0, 0, s1), P(0, D, s1), P(0, D, s0)] };
+    if (e.hall.z < ALT.porta + 0.06) e.hall = null;                  // não pode ficar abaixo das portas
+  })();
   /* caminho pelo meio (patamar de baixo -> patamar de cima), para subir e descer sozinho */
-  var c1 = (g1 + W1) / 2, c2 = (T2 + W2) / 2;
+  var c1 = (g1 + W1) / 2, c2 = (g2 + W2) / 2;
   e.baixo = P(c1, -len1 - 0.7); e.cima = P(0, c2, len2 + 0.45);
   e.caminho = [e.baixo, P(c1, -len1), P(c1, -0.15), P(W1 * 0.55, W2 * 0.55), P(0, c2, 0.15), P(0, c2, len2), e.cima];
   return e;

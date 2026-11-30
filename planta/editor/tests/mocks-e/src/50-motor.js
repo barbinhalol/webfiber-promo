@@ -155,7 +155,7 @@ function criarMotor(canvas) {
     E.grau = g; Q = DEGRAUS[g]; E.nivel = NOME_GRAU[g];
     if (sol.shadow.mapSize.x !== Q.sombra) { sol.shadow.mapSize.set(Q.sombra, Q.sombra); if (sol.shadow.map) { sol.shadow.map.dispose(); sol.shadow.map = null; } E.sombraSuja = true; }
     iw = ih = 0; alocar(false); rapidos = 0; refinoLeve = 0; tTroca = agoraMs(); E.emaMs = 30; E.sujo = true;
-    if (E.entorno) E.entorno.detalhe(g > 0);                              // no degrau de emergência as árvores somem (são um terço do custo)
+    if (E.entorno) E.entorno.detalhe(g > 0);                              // no degrau de emergência as copas ficam simplificadas (as mesmas árvores, um gomo só)
     if (E.aoNivel) E.aoNivel(E.pedido, E.nivel, g < 3);
   }
   /* 'auto' | 'baixa' | 'media' | 'alta'. Escolha manual vai direto ao degrau pedido, mas o orçamento continua valendo (a não ser em teste, com forcar) */
@@ -212,7 +212,14 @@ function criarMotor(canvas) {
     if (casa.piscina) { var r = casa.piscina.r; UNI.uPisc0.value.set(r.x0, casa.piscina.zFundo, -r.y1); UNI.uPisc1.value.set(r.x1, casa.piscina.zAgua, -r.y0); }
     enquadrarSol(); E.definirNoite(E.noite);
   };
+  /* sofás: grupo à parte, para trocar de modelo sem refazer a casa */
+  E.definirSofas = function (g) {
+    if (E.sofas) { cena.remove(E.sofas); E.sofas.traverse(function (o) { if (o.geometry) o.geometry.dispose(); }); }
+    E.sofas = g || null; if (g) cena.add(g);
+    E.sombraSuja = true; E.sujo = true;
+  };
   E.retirarCasa = function () {
+    E.definirSofas(null);
     if (!E.casa) return;
     cena.remove(E.casa.grupo); E.casa.grupo.traverse(function (o) { if (o.geometry) o.geometry.dispose(); });
     if (UNI.uPlCampo.value) UNI.uPlCampo.value.dispose(); if (UNI.uPlVis.value) UNI.uPlVis.value.dispose();
@@ -376,6 +383,7 @@ function criarMotor(canvas) {
     var todos = cena.children, lista = [], j, mats = [aoMat, blurMat, compMat, claroMat, desceMat, sobeMat, finalMat, accMat, blitMat], mini = mk({}), n, vistos = [], c;
     ambiente(E.noite); yield* esperarPlaca();
     if (E.casa) E.casa.grupo.children.forEach(function (m) { lista.push(m); });
+    if (E.sofas) E.sofas.children.forEach(function (m) { lista.push(m); });
     if (E.entorno) E.entorno.grupo.children.forEach(function (m) { lista.push(m); });
     lista.push(ceu.malha); n = lista.length + mats.length + 4;
     try {
