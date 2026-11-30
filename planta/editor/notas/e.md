@@ -510,3 +510,136 @@ caem para o piso quando ele é removido, e a miniatura de cada peça. O código 
   para peças no chão. Peça em cima de um apoio que ficou sem lugar (some) desce para o chão.
 - **Miniaturas** são desenho chapado (sem textura nem sombra) e não mostram o modelo/cor escolhido.
 - **Dedo de verdade** continua sem teste (mouse e toque emulado).
+
+**Conferência da 1ª leva (registro):** a coordenação conferiu e publicou a 1ª leva (PR #12); a cópia de base é `rev/tresd.etapa3b1.js`.
+Rodou `apoio.test.js` (400×820 e 1280×800), `mover`, `deco`, `foco`, `coluna`, `moveis` e `robustez`, todos "TUDO CERTO", e os roteiros
+do editor: e2e 48/48, novidades 9/9, tela-cheia 13/13 e decoracao 7/7 (com um passo novo: abajur no criado-mudo e quadro na parede, deco
+`v: 2` salvo e igual ao recarregar). As capturas `e5-*` foram aprovadas.
+
+
+---
+
+# FASE 2 — ETAPA 3, PARTE B, 2ª LEVA (itens 12, 13 e 14)
+
+## O que a pessoa vê
+- **Peças novas (12)**, na mesma linha do `quarto3d`, sem boneco de coleção, sem marca nem logotipo:
+  - Enfeites (pequenas, sobem em tampos): **luminária globo**, **lanterna decorativa**, **coleção de livros**, **jiboia pendente**;
+    de chão: **espada-de-são-jorge**.
+  - Sala: **pufe**, **tapete redondo** (o retangular já existia), **caixa de som**, **videogame** (console genérico, pequeno),
+    **estante iluminada** (a estante com fita de luz debaixo de cada prateleira; tem os mesmos apoios).
+  - Quarto: **computador de mesa** (uma peça só: gabinete, monitor, teclado, mouse e mousepad; pequeno, sobe na escrivaninha) e
+    **cadeira gamer**.
+  - Parede: **neon de parede**, com 6 desenhos pelo botão "Modelo" (coração, estrela, raio, lua, "OI", "LAR") e 3 cores.
+  Todas têm miniatura no catálogo (o clarão do neon não entra no desenho; luz própria aparece com o tom dela).
+- **Cor da peça (13)**: com um móvel selecionado, a folha mostra uma fileira de amostras (botões de 44 px, `data-corpeca`,
+  `aria-pressed`). Tocar aplica na hora; tocar de novo na mesma amostra volta à cor original.
+  - **Tecido** (cinza, bege, grafite, azul, verde, terracota): sofás de 2 e 3 lugares, poltrona, pufe e cadeira gamer.
+  - **Madeira** (clara, média, escura): mesa de centro, estante, estante iluminada e criado-mudo no modelo de madeira; rack, painel de TV,
+    mesa de jantar, cadeira, escrivaninha (tampo), prateleira de parede, camas (estrutura) e guarda-roupa no modelo de madeira.
+  - **Laca** (branca, preta): mesa de centro, estante, estante iluminada e criado-mudo no modelo branco; guarda-roupa no modelo branco.
+  - **Neon** (rosa, azul, amarelo).
+  A paleta acompanha o modelo: trocar de "madeira" para "branca" troca as amostras e tira a cor que não vale mais. Nos sofás, com
+  outra cor escolhida o botão de modelo passa a falar da forma ("reto", "retrátil", "baixo") em vez de "cinza/bege/couro".
+  Duplicar leva a cor; Desfazer e Refazer valem; "Móveis originais" tira as cores.
+- **Computador em cima da mesa**: peça pequena maior que 36 cm só assenta se couber inteira no tampo, e o centro é puxado para dentro
+  (não fica pendurada). O computador se alinha ao móvel de apoio (mesmo giro, ou o quarto de volta mais perto em que caiba); em cima da
+  mesa ele gira de 90 em 90°, e se girado não couber, fica como estava, com aviso. Duas peças no mesmo tampo agora são comparadas pelo
+  retângulo de cada uma (antes era por um círculo).
+- **Jiboia**: perto da borda da frente de um tampo (até 27 cm), os ramos passam pela borda e caem até 70 cm; no meio de uma mesa ou no
+  chão ficam curtos, em volta do vaso (não atravessam o tampo).
+- **Tapetes** agora podem nascer debaixo dos pés (antes só a 1,6 m à frente; num quarto pequeno não cabiam).
+- **Celular deitado**: com a folha aberta, o aviso vai para o lado livre (debaixo do nome do cômodo) e não cobre mais o fim da folha.
+
+## Deco (continua `v: 1` quando só há cor)
+- Cada móvel pode ter **`c`** (id da cor: `azul`, `clara`, `preta`, …). Só é aceito se existir na paleta daquela peça naquele modelo;
+  qualquer outra coisa é ignorada em silêncio. Leitor antigo ignora o campo (a lista de campos lidos é fechada).
+- `m` (modelo) aceita até o número de modelos da peça (o neon tem 6).
+- O deco **não** vira `v: 2` por causa de cor ou de peça nova; `v: 2` continua só para peça em cima de outra ou de parede.
+
+## Como é feito
+- **Materiais novos** (`25-materiais.js`): `tecAzul`, `tecVerde`, `tecTerra` (mesma trama, com `sheen`), `madClara` (a madeira com
+  multiplicador claro e verniz); `tecEscuro` ganhou `sheen`. Luz própria: `luzSuave`, `luzNeonR/A/Y` (`MeshBasicMaterial`, sem sombra);
+  a cada quadro em que a exposição muda, `compensarEmissivos()` multiplica a cor por `0,85 ÷ exposição` (entre 0,3 e 1,4), para o brilho
+  aparente não mudar com o dia e a noite. Clarão: `luzHalo`, `luzHaloR/A/Y` = mancha redonda (textura de 32 px) somada por cima
+  (`AdditiveBlending`, sem escrever profundidade, camada 1, fora do passe de oclusão); é luz "pintada" na parede e no fundo da estante,
+  não entra na compensação.
+- **Cor** (`34-sofas.js`): `CORES_PECA` (paletas), `TROCA_COR` (que materiais do desenho dão lugar ao escolhido), `paletaDe(pc, m)` e
+  `corDaPeca(pc, m, id)`. `construirItens` embrulha os acessos `B(ch)`/`A(ch)` da peça e troca o material; nenhuma peça precisou ser
+  redesenhada. No catálogo, `cores: 'tecido'` ou `cores: ['madeira', 'laca']` (por modelo).
+- **Apoio** (`80-deco.js`): `topoDe` devolve também `x, y, g` (centro puxado para dentro e giro alinhado); `cabeNoApoio` confere o giro;
+  `retSobre` compara dois retângulos girados. Ao reabrir um deco salvo vale a regra antiga (folgada), para nada mudar de lugar.
+- `depurar.pegar(id)` (o mesmo que tocar na peça) e `c` em `depurar.estado().moveis`, para os testes.
+
+## Checagem da seção 3 do GRAFICOS.md nas peças novas (14)
+- **Bisel**: caixas visíveis usam `bloco` (aresta chanfrada) ou `almofada` (cantos redondos): gabinete, monitor, teclado, caixa de som,
+  videogame, livros, braços da cadeira, pufe. Ficaram de aresta viva só peças finas (postes da lanterna, haste do monitor, fitas de luz).
+- **Nem branco nem preto puros**: "preto" é `#161618`, "laca" `#f3f1eb`. Os cones da caixa de som saíram de `tela` (`#050506`) para
+  borracha fosca. Ficou como estava: a tela do monitor usa o `tela` das TVs (`#050506`, vidro brilhante) e os vasos usam `louca`
+  (`#f6f6f3`), os dois um pouco além do que o guia sugere (`#111113` e `#f0f0ec`).
+- **Aspereza variada**: tecido 0,92–0,95, laca 0,36 + verniz, louça 0,16, cromo 0,12, borracha 0,8, madeira pelo mapa.
+- **Sheen nos tecidos**: os seis tecidos das amostras têm; **verniz (clearcoat)** nas três madeiras.
+- **Emissivo compensado pela exposição**: sim, nas luzes novas. As luzes antigas (plafons, lâmpadas) não foram mexidas.
+
+## O que estava errado no caminho e foi corrigido
+- O computador nascia atravessado na escrivaninha, com o mousepad para fora → alinhamento e "cabe inteiro".
+- O tapete redondo não cabia em quarto pequeno → nasce debaixo dos pés.
+- A 1ª jiboia tinha folhas deitadas soltas no ar e atravessava a prateleira → ramos com haste que passam pela borda da frente.
+- O clarão do neon não aparecia (fraco demais para a parede iluminada) → medido e acertado; a cor do tubo lavava para branco → menos forte.
+- O desenho do neon saía **espelhado** ("LAR" ao contrário) → espelhado de volta.
+- "Modelo: cinza" num sofá terracota → o botão fala da forma.
+- "Madeira clara" saía quase igual à média → multiplicador acertado (as três ficaram bem diferentes).
+- Celular deitado: o aviso caía em cima da fileira de amostras → mudou de lugar.
+
+## Testes e capturas da 2ª leva
+- **`node pecas.test.js [larg alt]`** (novo, 54 conferências): as 13 peças no catálogo e com miniatura; nenhum nome de marca; cada uma
+  é posta; neon na parede (3 cores, 6 desenhos, clarão sem sombra e fora do passe de oclusão); computador na escrivaninha (assenta,
+  alinha, não fica pendurado, não gira de lado, vai junto com a mesa, não cabe no criado-mudo, lugar ocupado); cor (sofá: 6 amostras
+  de 44 px, um evento deco, tocar de novo desfaz, Desfazer/Refazer; madeira e laca seguindo o modelo; Duplicar; peça sem paleta);
+  guardar e reabrir, coluna nova, Reiniciar, lixo no deco (cor inexistente, cor em peça sem paleta, cor de madeira em modelo de laca,
+  modelo fora da lista), `v` continua 1; jiboia (cai na prateleira, não atravessa a mesa); tapete não barra o caminho; brilho
+  compensado pela exposição de dia e de noite; console sem erros.
+- `apoio.test.js`: a espera pelas miniaturas contava "10 prontas" e a sala passou a ter 15 peças; agora espera a categoria aberta
+  inteira. (E as miniaturas passaram a sair na ordem em que os cartões aparecem; antes a categoria aberta saía de trás para a frente.)
+- `passeio.test.js`: a conferência de vazamento falhou 1 vez em 5 no modo `real` (texturas 73 → 83; nas outras quatro, 83 → 83):
+  a 1ª contagem era tirada antes de a imagem assentar, e texturas que só sobem no 1º uso entravam na conta depois. O teste agora
+  espera a imagem assentar antes de cada contagem (109 geometrias e 75 texturas antes e depois, em 2 rodadas). Não é vazamento.
+- `node deitado6.js`: celular deitado 844×390, folha do sofá com as amostras (rola, alvos de 44 px, aviso fora da folha).
+- `bash lote6.sh` → `node capturas6.js <larg> <alt> <qualidade> [nomes]` → `saida/e6-cel-*-400.png` e `saida/e6-pc-*-1280.png`:
+  `0-pecas-de-perto`, `1-escritorio-dia`, `2-escritorio-noite`, `3-sala-cores`, `4-folha-cor-do-sofa`, `5-jiboia-na-prateleira`,
+  `6-catalogo-enfeites`, `7-catalogo-quarto`, `9-neon-texto-azul`, `10-madeiras-e-laca`, `11-catalogo-sala`, `12-catalogo-parede`;
+  e `saida/e6-deitado-folha-cor-844.png`.
+- `bash final.sh`: a passada inteira (agora com `pecas.test.js` nos dois tamanhos).
+- `node olhar.js "andar,x,y,rumo,incl;…"`: olhadas rápidas sem esperar o refino (ferramenta).
+
+## Números da 2ª leva (sem GPU; `js/tresd.js` com 459.582 bytes, 5.137 linhas; antes 436.010)
+- Montagem em 1280×800: 13,2 a 14,7 s (4 medidas); a versão publicada, na mesma máquina e hora: 13,7 a 14,3 s. Pior espera da página
+  durante a montagem: 85 a 95 ms (antes 40 a 92 ms). Cliques fora do 3D: 31 a 79 ms. `fechar()`: 4 ms.
+- Montagem em 400×820: 10,7 a 12,2 s (6 medidas); publicada: 10,5 a 11,2 s (3 medidas). **Pior espera durante a montagem: instável**:
+  244, 270, 313, 1126, 1988 e 3122 ms nas 6 medidas da versão nova; 252, 363 e 2264 ms nas 3 da publicada. Ou seja, o tranco
+  ocasional de 1 a 3 s na montagem em tela de celular sem placa **já existia** e eu tinha relatado só o valor bom (249 ms).
+- `tests/mocks-c/tresd-pc.js` (clique em "Croqui" aos 9,3 s, que cai no último segundo da montagem): 198, 228, 487, 491 e 644 ms com
+  a versão nova; 48, 72 e 798 ms com a publicada (troquei o arquivo, medi e voltei). O mesmo clique medido pelo `pc-espera.js 9200`
+  deu 71, 79 e 72 ms. É loteria de onde o clique cai: nessa hora o motor desenha quadros de calibração seguidos (170 a 480 ms cada sem
+  placa, igual nas duas versões: `cenaMini` 397–484 ms na publicada e 372–464 ms na nova). Não achei causa na 2ª leva, mas também
+  não consegui baixar.
+
+## Resultado da passada no arquivo final
+`coluna` 40, `pecas` 54 (400×820 e 1280×800), `apoio` 27 (os dois tamanhos), `mover` 30 (os dois), `foco` 35, `deco` 48 (400×820,
+360×640 e 1280×800), `passeio` 57 (mock e real), `moveis` 13, `robustez` 12, `integra` sem erros (os dois tamanhos); dos roteiros da
+coordenação que só leio: `tela-cheia.e2e.js` 13/13 e `decoracao.e2e.js` 7/7. Não rodei `tests/e2e.js` nem `novidades.e2e.js`.
+
+## O que NÃO foi feito ou verificado na 2ª leva
+- **As peças novas não iluminam o cômodo.** Luminária globo, lanterna, fita da estante e neon têm brilho próprio e clarão pintado
+  (neon na parede, estante no fundo e na tábua de baixo); nenhuma é fonte de luz de verdade. De noite, com a luz do cômodo acesa, o
+  clarão fica discreto. O espelho de parede continua sem refletir.
+- **Texto do neon**: só "OI" e "LAR" prontos. A pessoa não digita um texto (precisaria de um campo na folha e de um alfabeto de tubos).
+- **Cor**: troca só o material principal. No sofá, a base e os pés ficam como no modelo; nas camas a amostra muda a madeira (a colcha
+  continua pelo "Modelo"); quadro, espelho, tapete, rack (portas), cadeira (assento) e poltrona de fibra não têm amostras. As
+  miniaturas do catálogo não mostram a cor nem o modelo escolhidos.
+- **Computador de mesa é uma peça só**: não dá para mover o mouse ou o teclado separados, nem trocar o monitor de lado.
+- **Aparelho com versão antiga em cache**: um `tresd.js` anterior a esta leva ignora o campo `c` (certo), mas também **descarta
+  peças que não conhece** (pufe, neon…) e, se a pessoa mexer na decoração nele, o deco salvo sai sem elas.
+- **Checagem do GRAFICOS.md**: ficou de fora o que exigiria redesenhar peça antiga (estante: caixas de aresta viva) e os dois
+  materiais antigos além do guia (`tela` e `louca`).
+- **Dedo de verdade, vibração e placa de vídeo de verdade**: como antes, nada disso foi testado; capturas com qualidade forçada.
+- **Loteria do clique no fim da montagem** (acima): medida e explicada, não resolvida.

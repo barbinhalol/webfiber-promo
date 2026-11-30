@@ -37,8 +37,9 @@ function lerDecoE(d) {
         if (!m || typeof m !== 'object' || typeof m.k !== 'string' || !PECAS.hasOwnProperty(m.k) || typeof m.a !== 'string' || typeof m.r !== 'string' || m.a.length > 40 || m.r.length > 60 || !numOk(m.x, 300) || !numOk(m.y, 300) || !numOk(m.g, 1e6)) return;
         var e = { k: m.k, a: m.a, r: m.r, x: m.x, y: m.y, g: ((Math.round(m.g) % 360) + 360) % 360 };
         if (numOk(m.w, 6) && numOk(m.d, 6) && m.w >= 0.2 && m.d >= 0.1) { e.w = m.w; e.d = m.d; }
-        if (m.m === 1 || m.m === 2 || m.m === 3) e.m = m.m;
+        if (m.m === 1 || m.m === 2 || m.m === 3 || (m.m === (m.m | 0) && m.m > 3 && PECAS[m.k].modelos && m.m <= PECAS[m.k].modelos.length)) e.m = m.m;
         if (typeof m.id === 'string' && /^m\d{1,6}$/.test(m.id)) e.id = m.id;
+        if (typeof m.c === 'string' && corDaPeca(PECAS[m.k], e.m, m.c)) e.c = m.c;                 // cor da peça: só as da paleta dela
         if (numOk(m.z, 4) && m.z > 0) { e.z = m.z; if (typeof m.em === 'string' && /^m\d{1,6}$/.test(m.em)) e.em = m.em; if (m.ef === 1) e.ef = 1; }
         if (m.pa === 1 && Array.isArray(m.n) && numOk(m.n[0], 1.01) && numOk(m.n[1], 1.01) && PECAS[m.k].parede) { e.pa = 1; e.n = [m.n[0], m.n[1]]; if (!e.z) e.z = 1; }
         o.moveis.push(e);
@@ -215,6 +216,7 @@ function entradaDe(casa, it) {                                        // item �
   var A = casa.an[it.a], reg = A.regiaoEm(it.x, it.y), id = reg ? reg.id : it.r, ref = refDe(casa, it.a, id) || [0, 0], pc = PECAS[it.k], e = { k: it.k, a: A.id, r: id, x: +(it.x - ref[0]).toFixed(3), y: +(it.y - ref[1]).toFixed(3), g: ((Math.round(it.g) % 360) + 360) % 360 };
   if (Math.abs(it.w - pc.tam[0]) > 0.005 || Math.abs(it.d - pc.tam[1]) > 0.005) { e.w = +it.w.toFixed(3); e.d = +it.d.toFixed(3); }
   if (it.m) e.m = it.m;
+  if (it.c) e.c = it.c;
   if (!it.id) it.id = novoId(); e.id = it.id;
   if (it.pa) { e.pa = 1; e.n = [+it.pn[0].toFixed(2), +it.pn[1].toFixed(2)]; e.r = it.r; ref = refDe(casa, it.a, it.r) || [0, 0]; e.x = +(it.x - ref[0]).toFixed(3); e.y = +(it.y - ref[1]).toFixed(3); id = it.r; }
   if ((it.z || 0) > 0) { e.z = +it.z.toFixed(3); if (it.em) e.em = it.em; if (it.ef) e.ef = 1; }
@@ -223,16 +225,46 @@ function entradaDe(casa, it) {                                        // item �
 function novoId() { S3.seq = (S3.seq || 0) + 1; return 'm' + S3.seq; }
 function dependentes(sup) { return sup && sup.id ? S3.itens.filter(function (o) { return o.em === sup.id && (o.z || 0) > 0; }) : []; }
 /* superfície de apoio debaixo de um ponto, para peça pequena: a mais alta em que ela caiba (tampos das peças e a bancada da cozinha) */
-function topoDe(casa, it, x, y) {
-  var pc = PECAS[it.k], melhor = null, m = Math.min(it.w, it.d) * 0.3, alt = pc.alt || 0.3;
+function topoDe(casa, it, x, y, solto) {                              // tampo debaixo de (x, y). Devolve { z, sup | fixo, x, y, g }: a peça fica inteira em cima (o centro é puxado para dentro)
+  var pc = PECAS[it.k], melhor = null, mn = Math.min(it.w, it.d), m = mn * 0.3, sobra = mn * 0.2, alt = pc.alt || 0.3;
   S3.itens.forEach(function (o) {
     var po = PECAS[o.k], e, u, v;
     if (o === it || o.oculto || o.a !== it.a || !po || !po.tops || o.em === it.id) return;
     e = eixosItem(o); u = (x - o.x) * e.l[0] + (y - o.y) * e.l[1] + o.w / 2; v = (x - o.x) * e.f[0] + (y - o.y) * e.f[1] + o.d / 2;
-    po.tops.forEach(function (t) { var z = (o.z || 0) + t[4]; if (u > t[0] * o.w + m && u < t[2] * o.w - m && v > t[1] * o.d + m && v < t[3] * o.d - m && alt <= t[5] && (!melhor || z > melhor.z)) melhor = { z: z, sup: o }; });
+    po.tops.forEach(function (t) {
+      var z = (o.z || 0) + t[4], u0 = t[0] * o.w, u1 = t[2] * o.w, v0 = t[1] * o.d, v1 = t[3] * o.d, g = it.g, k, a, hu, hv, q, uu, vv;
+      if (alt > t[5] || (melhor && z <= melhor.z)) return;
+      if (solto) { if (u > u0 + m && u < u1 - m && v > v0 + m && v < v1 - m) melhor = { z: z, sup: o }; return; }
+      if (u <= u0 || u >= u1 || v <= v0 || v >= v1) return;                              // o dedo tem de estar sobre o tampo
+      for (k = 0; k < (pc.alinha ? 4 : 1); k++) {                                         // peça que se alinha (computador): o quarto de volta mais perto do giro dela em que caiba
+        if (pc.alinha) { q = Math.round((it.g - o.g) / 90) + [0, 1, -1, 2][k]; g = (((o.g + q * 90) % 360) + 360) % 360; }
+        a = (g - o.g) * Math.PI / 180; hu = (Math.abs(Math.cos(a)) * it.w + Math.abs(Math.sin(a)) * it.d) / 2 - sobra; hv = (Math.abs(Math.sin(a)) * it.w + Math.abs(Math.cos(a)) * it.d) / 2 - sobra;
+        if (2 * hu <= u1 - u0 + 1e-6 && 2 * hv <= v1 - v0 + 1e-6) break;
+        if (!pc.alinha && Math.max(it.w, it.d) <= 0.36) { hu = Math.min(hu, (u1 - u0) / 2); hv = Math.min(hv, (v1 - v0) / 2); break; }   // enfeite miúdo em tampo estreito: fica no meio
+        if (k === (pc.alinha ? 3 : 0)) return;                                            // grande demais para este tampo
+      }
+      uu = clamp(u, u0 + hu, u1 - hu) - o.w / 2; vv = clamp(v, v0 + hv, v1 - hv) - o.d / 2;
+      melhor = { z: z, sup: o, x: o.x + e.l[0] * uu + e.f[0] * vv, y: o.y + e.l[1] * uu + e.f[1] * vv, g: g };
+    });
   });
   (casa.apoios[it.a] || []).forEach(function (f) { if (x > f.x0 + m && x < f.x1 - m && y > f.y0 + m && y < f.y1 - m && alt <= f.folga && (!melhor || f.z > melhor.z)) melhor = { z: f.z, fixo: 1 }; });
+  if (melhor && melhor.x === undefined) { melhor.x = x; melhor.y = y; melhor.g = it.g; }
   return melhor;
+}
+function cabeNoApoio(it) {                                             // depois de girar: a peça grande continua inteira em cima do tampo?
+  var o = it.em ? S3.itens.filter(function (q) { return q.id === it.em; })[0] : null, po = o && PECAS[o.k], e, u, v, a, hu, hv, sobra = Math.min(it.w, it.d) * 0.2;
+  if (!o || !po || !po.tops || (!PECAS[it.k].alinha && Math.max(it.w, it.d) <= 0.36)) return true;
+  e = eixosItem(o); u = (it.x - o.x) * e.l[0] + (it.y - o.y) * e.l[1] + o.w / 2; v = (it.x - o.x) * e.f[0] + (it.y - o.y) * e.f[1] + o.d / 2; a = (it.g - o.g) * Math.PI / 180;
+  hu = (Math.abs(Math.cos(a)) * it.w + Math.abs(Math.sin(a)) * it.d) / 2 - sobra - 0.004; hv = (Math.abs(Math.sin(a)) * it.w + Math.abs(Math.cos(a)) * it.d) / 2 - sobra - 0.004;
+  return po.tops.some(function (t) { return Math.abs((o.z || 0) + t[4] - it.z) < 0.03 && u >= t[0] * o.w + hu && u <= t[2] * o.w - hu && v >= t[1] * o.d + hv && v <= t[3] * o.d - hv; });
+}
+function retSobre(a, ax, ay, ag, b) {                                 // duas peças em cima do mesmo tampo se sobrepõem? (retângulos girados, com 10% de tolerância)
+  var ea = eixosItem({ g: ag }), eb = eixosItem(b), dx = b.x - ax, dy = b.y - ay, E = [ea.l, ea.f, eb.l, eb.f], k, n, ra, rb;
+  for (k = 0; k < 4; k++) {
+    n = E[k]; ra = (Math.abs(n[0] * ea.l[0] + n[1] * ea.l[1]) * a.w + Math.abs(n[0] * ea.f[0] + n[1] * ea.f[1]) * a.d) * 0.45; rb = (Math.abs(n[0] * eb.l[0] + n[1] * eb.l[1]) * b.w + Math.abs(n[0] * eb.f[0] + n[1] * eb.f[1]) * b.d) * 0.45;
+    if (Math.abs(dx * n[0] + dy * n[1]) >= ra + rb) return false;
+  }
+  return true;
 }
 function levarDeps(sup, x0, y0, g0) {                                // o apoio andou ou girou: o que está em cima vai junto
   var a0 = g0 * Math.PI / 180, f0 = [Math.cos(a0), Math.sin(a0)], l0 = [f0[1], -f0[0]], e = eixosItem(sup), dg = sup.g - g0;
@@ -257,11 +289,11 @@ function porNaParede(casa, it, u, q, z) {
 function resolverItens() {                                            // deco + casa de agora → S3.itens (posições absolutas)
   var casa = S3.casa, D = S3.deco, porId = {}, mx = 0;
   if (!casa) return;
-  if (!D.moveis) { S3.itens = casa.itens.slice(); S3.itens.forEach(function (it, k) { it.oculto = false; it.e = null; delete it.m; it.z = 0; it.em = ''; it.id = 'm' + (k + 1); }); S3.seq = S3.itens.length; return; }
+  if (!D.moveis) { S3.itens = casa.itens.slice(); S3.itens.forEach(function (it, k) { it.oculto = false; it.e = null; delete it.m; delete it.c; it.z = 0; it.em = ''; it.id = 'm' + (k + 1); }); S3.seq = S3.itens.length; return; }
   D.moveis.forEach(function (e) { if (e.id) mx = Math.max(mx, +e.id.slice(1) || 0); }); S3.seq = mx;
   S3.itens = D.moveis.map(function (e) {
     var ai = andarDe(casa, e.a), pc = PECAS[e.k], ref = ai >= 0 ? refDe(casa, ai, e.r) : null, it = { k: e.k, a: Math.max(ai, 0), r: e.r, x: 0, y: 0, g: e.g, w: e.w || pc.tam[0], d: e.d || pc.tam[1], e: e, oculto: !ref, z: e.z || 0, em: e.em || '', ef: e.ef || 0, id: e.id || novoId() }, u, x0, y0;
-    if (e.m) it.m = e.m; if (!e.id) e.id = it.id;
+    if (e.m) it.m = e.m; if (e.c) it.c = e.c; if (!e.id) e.id = it.id;
     if (ref) {
       it.x = x0 = ref[0] + e.x; it.y = y0 = ref[1] + e.y;
       if (e.pa) { u = faceDaParede(casa, it.a, it.x - e.n[0] * it.d / 2, it.y - e.n[1] * it.d / 2, e.n); it.pa = 1; it.pn = e.n; if (!u || !porNaParede(casa, it, u, (it.x - u.a[0]) * u.t[0] + (it.y - u.a[1]) * u.t[1], it.z)) it.oculto = true; }   // segue a parede se ela andou; sem parede, fica guardada
@@ -275,7 +307,7 @@ function resolverItens() {                                            // deco + 
     if (it.pa || !(it.z > 0) || it.oculto) return;
     sup = it.em ? porId[it.em] : null;
     if (sup && !sup.oculto) { it.x += sup.dx || 0; it.y += sup.dy || 0; return; }
-    ap = !it.em ? topoDe(casa, it, it.x, it.y) : null;
+    ap = !it.em ? topoDe(casa, it, it.x, it.y, true) : null;
     if (ap && ap.fixo && Math.abs(ap.z - it.z) < 0.06) return;
     it.z = 0; it.em = ''; it.ef = 0; if (!podeFicar(casa, it, null) && !encaixar(casa, it, null, 1.5)) it.oculto = true;
   });
@@ -342,7 +374,7 @@ function folhaDoModo() {
     bombearMinis();
     ui.folhaMoveis({ cat: S3.cat || 'sala', sofa: S3.sofa, originais: !S3.deco.moveis, desfaz: [S3.hist.length > 0, S3.refaz.length > 0],
       minis: S3.minis,
-      sel: sel ? { nome: pc.nome, tipo: sel.pa ? 'parede' : (sel.z || 0) > 0 ? 'apoio' : 'chao', modelo: pc.modelos ? pc.modelos[((sel.m || S3.sofa || 1) - 1) % pc.modelos.length] : '', giro: ((Math.round(sel.g) + 180) % 360 + 360) % 360 - 180,
+      sel: sel ? { nome: pc.nome, cores: paletaDe(pc, sel.m) ? CORES_PECA[paletaDe(pc, sel.m)].map(function (q) { return [q[0], q[1], q[2]]; }) : null, cor: sel.c || '', tipo: sel.pa ? 'parede' : (sel.z || 0) > 0 ? 'apoio' : 'chao', modelo: pc.modelos ? (pc.sofa && sel.c ? FORMA_SOFA : pc.modelos)[((sel.m || S3.sofa || 1) - 1) % pc.modelos.length] : '', giro: ((Math.round(sel.g) + 180) % 360 + 360) % 360 - 180,
         levar: S3.levar && !sel.pa && !(sel.z > 0) ? S3.casa.an[sel.a].regioes.filter(function (r) { return r.id !== sel.r; }).map(function (r) { return [r.id, r.nome]; }) : null } : null });
   }
 }
@@ -352,7 +384,8 @@ var COR_MAT = {};
 function corMedia(mat, ch) {
   var c, cv, g, d, m = [1, 1, 1];
   if (COR_MAT[ch]) return COR_MAT[ch];
-  c = mat.color ? [Math.min(mat.color.r, 1), Math.min(mat.color.g, 1), Math.min(mat.color.b, 1)] : [1, 1, 1];
+  c = mat.color ? [mat.color.r, mat.color.g, mat.color.b] : [1, 1, 1]; d = mat.isMeshBasicMaterial ? Math.max(1, c[0], c[1], c[2]) : 1;   // luz própria (neon, globo): guarda o tom
+  c = c.map(function (q) { return Math.min(q / d, 1); });
   try { if (mat.map && mat.map.image && mat.map.image.width) { cv = tela(4, 4); g = cv.getContext('2d'); g.drawImage(mat.map.image, 0, 0, 4, 4); d = g.getImageData(1, 1, 2, 2).data; m = [0, 1, 2].map(function (k) { return Math.pow((d[k] + d[k + 4] + d[k + 8] + d[k + 12]) / 4 / 255, 2.2); }); } } catch (e) { m = [1, 1, 1]; }
   COR_MAT[ch] = [0, 1, 2].map(function (k) { return Math.pow(clamp(c[k] * m[k], 0, 1), 1 / 2.2) * 255; }); COR_MAT[ch].a = mat.transparent && mat.opacity < 0.6 ? 0.4 : 1;
   return COR_MAT[ch];
@@ -363,6 +396,7 @@ function miniaturaDe(k) {
   G = construirItens(S3.casa, { sofa: 1, itens: [it] }).grupo;
   G.children.forEach(function (m) {
     var P = m.geometry.attributes.position.array, I = m.geometry.index.array, cor = corMedia(m.material, m.name), j, q, v, ax, ay, az, bx, by, bz, nx, ny, nz, nl, lz;
+    if (m.name.indexOf('luzHalo') === 0) { m.geometry.dispose(); return; }                 // o clarão na parede não entra no desenho
     for (j = 0; j + 2 < I.length; j += 3) {
       v = [0, 1, 2].map(function (n) { q = I[j + n] * 3; return [P[q], P[q + 1], P[q + 2]]; });
       ax = v[1][0] - v[0][0]; ay = v[1][1] - v[0][1]; az = v[1][2] - v[0][2]; bx = v[2][0] - v[0][0]; by = v[2][1] - v[0][1]; bz = v[2][2] - v[0][2];
@@ -383,9 +417,10 @@ function miniaturaDe(k) {
   try { return cv.toDataURL('image/png'); } catch (x) { return ''; }
 }
 function bombearMinis() {                                             // uma miniatura por quadro, primeiro as da categoria aberta
-  var fila = [], k;
+  var fila = [], aberta = [], k;
   if (S3.bomba || !S3.pronto || S3.modo !== 'moveis' || S3.sel || !S3.casa) return;
-  CATEGORIAS.forEach(function (c) { c[2].forEach(function (q) { if (S3.minis[q] === undefined && fila.indexOf(q) < 0) { if (c[0] === (S3.cat || 'sala')) fila.unshift(q); else fila.push(q); } }); });
+  CATEGORIAS.forEach(function (c) { c[2].forEach(function (q) { if (S3.minis[q] === undefined && fila.indexOf(q) < 0 && aberta.indexOf(q) < 0) (c[0] === (S3.cat || 'sala') ? aberta : fila).push(q); }); });
+  fila = aberta.concat(fila);                                          // na ordem em que aparecem: os primeiros cartões da categoria aberta ficam prontos primeiro
   if (!fila.length) return;
   k = fila[0];
   S3.bomba = setTimeout(function () { S3.bomba = 0; if (!S3.casa || !S3.pronto) return; try { S3.minis[k] = miniaturaDe(k); } catch (e) { S3.minis[k] = ''; } if (S3.ui && S3.minis[k]) S3.ui.miniatura(k, S3.minis[k]); bombearMinis(); }, 30);
@@ -433,9 +468,9 @@ function porPeca(k) {
     if (!ok) { S3.ui.aviso('Não coube nesse trecho de parede. Olhe para um trecho livre.'); return; }
     materializar(); it.e = entradaDe(casa, it); S3.deco.moveis.push(it.e); S3.itens.push(it); S3.sel = it; aplicarItens(); emitirDeco(); folhaDoModo(); return;
   }
-  for (dist = 0.9 + pc.tam[1] / 2; dist <= 3.4 && !ok; dist += 0.25) for (j = 0; j < 9 && !ok; j++) {
+  for (dist = pc.chao ? 0.4 : 0.9 + pc.tam[1] / 2; dist <= 3.4 && !ok; dist += 0.25) for (j = 0; j < 9 && !ok; j++) {       // tapete pode nascer debaixo dos pés: cabe em quarto pequeno
     ang = P.yaw + (j % 2 ? 1 : -1) * Math.ceil(j / 2) * 0.32; it.x = P.x + Math.cos(ang) * dist; it.y = P.y + Math.sin(ang) * dist; ok = podeFicar(casa, it, S3.itens);
-    if (!ok && pc.pequeno) { var ap = topoDe(casa, it, it.x, it.y); if (ap && !S3.itens.some(function (o) { return (o.z || 0) > 0 && !o.pa && Math.abs(o.z - ap.z) < 0.03 && hyp(o.x - it.x, o.y - it.y) < 0.2; })) { it.z = ap.z; it.em = ap.sup ? ap.sup.id : ''; it.ef = ap.fixo ? 1 : 0; ok = true; } }   // peça pequena: pode nascer em cima do que está à frente
+    if (!ok && pc.pequeno) { var ap = topoDe(casa, it, it.x, it.y); if (ap && !S3.itens.some(function (o) { return !o.oculto && o.a === it.a && (o.z || 0) > 0 && !o.pa && Math.abs(o.z - ap.z) < 0.03 && retSobre(it, ap.x, ap.y, ap.g, o); })) { it.x = ap.x; it.y = ap.y; it.g = ap.g; it.z = ap.z; it.em = ap.sup ? ap.sup.id : ''; it.ef = ap.fixo ? 1 : 0; ok = true; } }   // peça pequena: pode nascer em cima do que está à frente
   }
   if (!ok) { S3.ui.aviso('Não coube aqui. Vá para um lugar com mais espaço livre à frente.'); return; }
   materializar(); it.e = entradaDe(casa, it); S3.deco.moveis.push(it.e); S3.itens.push(it); S3.sel = it; olharPara(it);
@@ -469,8 +504,8 @@ function moverSel(x, y) {
   if (PECAS[sel.k].pequeno) {
     ap = topoDe(casa, sel, x, y);
     if (ap) {
-      if (S3.itens.some(function (o) { return o !== sel && !o.oculto && o.a === sel.a && (o.z || 0) > 0 && !o.pa && Math.abs(o.z - ap.z) < 0.03 && hyp(o.x - x, o.y - y) < (Math.min(sel.w, sel.d) + Math.min(o.w, o.d)) * 0.45; })) { S3.motivo = 'movel'; return false; }
-      sel.x = x; sel.y = y; sel.z = ap.z; sel.em = ap.sup ? ap.sup.id : ''; sel.ef = ap.fixo ? 1 : 0; S3.motivo = ''; S3.emCima = 'Em cima: ' + (ap.sup ? PECAS[ap.sup.k].nome.toLowerCase() : 'bancada'); return true;
+      if (S3.itens.some(function (o) { return o !== sel && !o.oculto && o.a === sel.a && (o.z || 0) > 0 && !o.pa && Math.abs(o.z - ap.z) < 0.03 && retSobre(sel, ap.x, ap.y, ap.g, o); })) { S3.motivo = 'movel'; return false; }
+      sel.x = ap.x; sel.y = ap.y; sel.g = ap.g; sel.z = ap.z; sel.em = ap.sup ? ap.sup.id : ''; sel.ef = ap.fixo ? 1 : 0; S3.motivo = ''; S3.emCima = 'Em cima: ' + (ap.sup ? PECAS[ap.sup.k].nome.toLowerCase() : 'bancada'); return true;
     }
     sel.z = 0; sel.em = ''; sel.ef = 0;
   }
@@ -511,11 +546,14 @@ function acaoDeco(nome, d) {                                          // devolve
   else if (nome === 'movel-por') porPeca(d);
   else if (nome === 'movel-soltar') { S3.levar = false; S3.sel = null; aplicarItens(); S3.passeio.desencalhar(); folhaDoModo(); }
   else if (nome === 'movel-originais') { S3.deco.moveis = null; S3.sel = null; resolverItens(); aplicarItens(); S3.passeio.desencalhar(); emitirDeco(); folhaDoModo(); }
+  else if (nome === 'movel-cor' && sel && paletaDe(pc, sel.m)) { if (sel.c === d || !corDaPeca(pc, sel.m, d)) delete sel.c; else sel.c = String(d); mudouItem(sel); desenharSel(); folhaDoModo(); }   // tocar de novo na mesma amostra volta à cor original
   else if (nome === 'deco-desfazer') voltarDeco(false);
   else if (nome === 'deco-refazer') voltarDeco(true);
   else if ((nome === 'movel-girar' || nome === 'movel-giro') && sel) {                 // girar: passos de 15° pelos botões, ou o ângulo da régua; sem espaço, não gira
     if (sel.pa) return true;
-    g0 = sel.g; sel.g = nome === 'movel-giro' ? ((Math.round(+d || 0) % 360) + 360) % 360 : (((sel.g + (typeof d === 'number' ? d : 15)) % 360) + 360) % 360;
+    g0 = sel.g; i = pc.alinha && sel.em ? 6 : 1;                         // o computador em cima da mesa gira de quarto em quarto de volta
+    sel.g = nome === 'movel-giro' ? ((Math.round(+d || 0) % 360) + 360) % 360 : (((sel.g + (typeof d === 'number' ? d : 15) * i) % 360) + 360) % 360;
+    if ((sel.z || 0) > 0 && !cabeNoApoio(sel)) { sel.g = g0; S3.ui.aviso('Girado assim não cabe em cima deste móvel.'); if (nome === 'movel-giro') folhaDoModo(); return true; }
     if (!podeFicar(S3.casa, sel, S3.itens)) { sel.g = g0; S3.ui.aviso('Não há espaço para girar aqui. Afaste o móvel da parede.'); if (nome === 'movel-giro') folhaDoModo(); return true; }
     levarDeps(sel, sel.x, sel.y, g0); desenharSel(); if (nome === 'movel-girar') { mudouItem(sel); folhaDoModo(); }
   } else if (nome === 'movel-giro-fim' && sel) { mudouItem(sel); folhaDoModo(); }
@@ -538,7 +576,7 @@ function acaoDeco(nome, d) {                                          // devolve
     if (sel.pa || (sel.z || 0) > 0) { S3.ui.aviso('Duplicar vale para peças que estão no chão.'); return true; }
     if (S3.itens.length >= MAX_ITENS) { S3.ui.aviso('Já há móveis demais. Remova algum antes de pôr outro.'); return true; }
     var e = eixosItem(sel), novo = { k: sel.k, a: sel.a, r: sel.r, x: 0, y: 0, g: sel.g, w: sel.w, d: sel.d, oculto: false }, ok = false;
-    if (sel.m) novo.m = sel.m;
+    if (sel.m) novo.m = sel.m; if (sel.c) novo.c = sel.c;
     [[sel.w + 0.05, 0], [-sel.w - 0.05, 0], [0, sel.d + 0.05], [0, -sel.d - 0.05]].forEach(function (q) { if (ok) return; novo.x = sel.x + e.l[0] * q[0] + e.f[0] * q[1]; novo.y = sel.y + e.l[1] * q[0] + e.f[1] * q[1]; ok = podeFicar(S3.casa, novo, S3.itens); });
     if (!ok) { novo.x = sel.x; novo.y = sel.y; ok = encaixar(S3.casa, novo, S3.itens, 2.2); }
     if (!ok) { S3.ui.aviso('Não coube outro igual aqui perto.'); return true; }
@@ -550,7 +588,7 @@ function acaoDeco(nome, d) {                                          // devolve
     if (!levarPara(sel, d)) { S3.ui.aviso('Não achei lugar livre para ele nesse cômodo.'); return true; }
     levarDeps(sel, lx, ly, lg);
     S3.levar = false; mudouItem(sel); aplicarItens(); folhaDoModo();
-  } else if (nome === 'movel-modelo' && sel && pc.modelos) { sel.m = ((sel.m || S3.sofa || 1) % pc.modelos.length) + 1; mudouItem(sel); desenharSel(); folhaDoModo(); }
+  } else if (nome === 'movel-modelo' && sel && pc.modelos) { sel.m = ((sel.m || S3.sofa || 1) % pc.modelos.length) + 1; if (sel.c && !corDaPeca(pc, sel.m, sel.c)) delete sel.c; mudouItem(sel); desenharSel(); folhaDoModo(); }
   else if (nome === 'movel-remover' && sel) {
     var deps = dependentes(sel); materializar(); i = S3.itens.indexOf(sel); if (i >= 0) S3.itens.splice(i, 1); i = S3.deco.moveis.indexOf(sel.e); if (i >= 0) S3.deco.moveis.splice(i, 1); S3.sel = null;
     deps.forEach(function (o) { o.z = 0; o.em = ''; o.ef = 0; if (!podeFicar(S3.casa, o, S3.itens)) encaixar(S3.casa, o, S3.itens, 1.5); gravar(o); });   // o que estava em cima desce para o chão ali perto

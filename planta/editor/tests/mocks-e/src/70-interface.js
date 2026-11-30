@@ -44,6 +44,7 @@ var CSS_3D = [
   '.p3d-cor{min-width:44px;height:44px;padding:0;border-radius:8px;border:1px solid rgba(0,0,0,.4);cursor:pointer}',
   '.p3d-cor[aria-pressed="true"]{outline:3px solid var(--pl-sel,#d4460c);outline-offset:1px}',
   '.p3d-nomecor{font-weight:600}.p3d-txt{margin:0;font-size:13.5px}',
+  '.p3d-folha .p3d-corpeca{display:flex;gap:6px;overflow-x:auto;touch-action:pan-x;grid-template-rows:none}.p3d-corpeca .p3d-cor{flex:0 0 44px}',
   '.p3d-rotulo{position:absolute;transform:translate(-50%,-100%);padding:4px 9px;font-size:12.5px;font-weight:600;white-space:nowrap;pointer-events:none}',
   '.p3d-regua{display:flex;align-items:center;gap:8px;flex:none}.p3d-regua input{flex:1 1 auto;min-width:0;height:44px;margin:0;accent-color:var(--pl-sel,#d4460c);touch-action:none;cursor:pointer}.p3d-regua b{min-width:3.4em;text-align:right;font-family:var(--pl-fonte-num,ui-monospace,Menlo,Consolas,monospace)}',
   '.p3d-acoes .p3d-seta{flex:0 0 44px;min-width:44px;padding:0;font-size:19px;line-height:1}',
@@ -59,6 +60,7 @@ var CSS_3D = [
   /* celular deitado (janela baixa): botões só com ícone em duas colunas finas à direita, mapa menor, manche menor, dica embaixo no meio, e a folha vira um painel de lado */
   '@media (max-height:520px){.p3d-lado{width:92px;max-width:none;flex-direction:row;flex-wrap:wrap;justify-content:flex-end;gap:4px;top:max(8px,env(safe-area-inset-top,0px))}.p3d-mapa{width:72px;height:72px}.p3d-lado .p3d-bt{width:44px;min-width:44px;padding:0;justify-content:center;position:relative}.p3d-lado .p3d-bt span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.p3d-manche,.p3d-com-folha .p3d-manche{width:104px;height:104px;bottom:calc(12px + env(safe-area-inset-bottom,0px))}.p3d-dica,.p3d-com-folha .p3d-dica{left:calc(50% + 12px);bottom:calc(10px + env(safe-area-inset-bottom,0px));max-width:min(42%,330px);font-size:12.5px;padding:6px 10px}.p3d-folha{left:auto;right:calc(104px + max(12px,env(safe-area-inset-right,0px)));top:max(8px,env(safe-area-inset-top,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px));width:min(48%,330px);max-height:none}.p3d-topo{padding:5px 9px}.p3d-folha .p3d-grade{display:grid;overflow-x:hidden;overflow-y:auto;touch-action:pan-y;max-height:none;min-height:52px;flex:1 1 auto}}',
   /* tela cheia (quem liga é o app, por Planta.tresd.foco): só a imagem, o controle de andar e a tela de espera; o canto de cima à direita fica livre para o botão do app */
+  '@media (max-height:520px){.p3d-com-folha .p3d-dica{left:max(8px,env(safe-area-inset-left,0px));top:calc(64px + env(safe-area-inset-top,0px));bottom:auto;transform:none;text-align:left;max-width:calc(100% - 136px - min(48%,330px))}}',   // deitado com folha aberta: o aviso vai para o lado livre, não cobre a folha
   '.p3d-foco .p3d-topo,.p3d-foco .p3d-lado,.p3d-foco .p3d-dica,.p3d-foco .p3d-lista,.p3d-foco .p3d-folha,.p3d-foco .p3d-refino,.p3d-foco .p3d-rotulo{display:none!important}',
   '.p3d-foco .p3d-espera{padding-top:max(76px,calc(env(safe-area-inset-top,0px) + 70px))}'
 ].join('\n');
@@ -157,6 +159,10 @@ function criarInterface(cont, acao) {
         segurar(b, function () { acao('movel-empurra', q[3]); }, function () { acao('movel-empurra-fim'); });
       });
       if (tp === 'chao') item(r, 'p3d-levar', 'Levar para…', function () { acao('movel-levar'); }); if (d.sel.modelo) item(r, 'p3d-modelo', 'Modelo: ' + d.sel.modelo.toLowerCase(), function () { acao('movel-modelo'); });
+      if (d.sel.cores) {                                               // amostras de cor da peça (tecido, madeira, laca ou neon)
+        r = el('div', 'p3d-cores p3d-corpeca', folha);
+        d.sel.cores.forEach(function (c) { var bc = el('button', 'p3d-cor', r); bc.type = 'button'; bc.style.background = c[2]; bc.setAttribute('data-corpeca', c[0]); bc.setAttribute('aria-label', 'Cor: ' + c[1]); bc.title = c[1]; bc.setAttribute('aria-pressed', d.sel.cor === c[0] ? 'true' : 'false'); bc.addEventListener('click', function (e) { e.stopPropagation(); acao('movel-cor', c[0]); }); });
+      }
       medirFolha(); return;
     }
     cabFolha('Móveis', 'Toque numa peça para pôr aqui, ou num móvel da casa para mexer nele', d.desfaz);

@@ -1,7 +1,7 @@
 
 /* ---------- sofás: três modelos bem diferentes, de 2 e de 3 lugares. Trocam sem refazer a casa (botão "Sofás") ----------
    Referencial de cada sofá: x ao longo do comprimento (-W/2..W/2), y da frente (-D/2) para as costas (D/2), z para cima. */
-var NOME_SOFA = ['Sem sofá', 'Cinza', 'Bege', 'Couro'];
+var NOME_SOFA = ['Sem sofá', 'Cinza', 'Bege', 'Couro'], FORMA_SOFA = ['Reto', 'Retrátil', 'Baixo'];   // com outra cor de tecido escolhida, o modelo passa a ser chamado pela forma
 var FAZ_SOFA = [null,
   function (m, W, D, n) {                                               // 1: reto, tecido cinza, braço fino, pés de madeira
     var x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2, t = m('tecCinza'), e = ESC.tec, b = m('tecEscuro'), w = m('mad'), ab = 0.13, ws = (W - 2 * ab) / n, k;
@@ -67,6 +67,17 @@ function sofaFibra(A, W, D, lug) {                                    // fibra s
   m.bloco(x0 + wa, y0 + D - 0.1, 0.27, x0 + W - wa, y0 + D, 0.74, 0.02, e);
   for (k = 0; k < lug; k++) { a.almofada(x0 + wa + k * ws + 0.006, y0, 0.27, x0 + wa + (k + 1) * ws - 0.006, y0 + D - 0.1, 0.37, 0.035, ESC.tec, [2, 1, 0.012]); a.almofada(x0 + wa + k * ws + 0.012, y0 + D - 0.2, 0.37, x0 + wa + (k + 1) * ws - 0.012, y0 + D - 0.09, 0.7, 0.04, ESC.tec, [1, -1, 0.015]); }
 }
+/* cor da peça (etapa 3B): [id, nome, cor da amostra, material]. TROCA_COR diz que materiais do desenho da peça dão lugar ao escolhido */
+var CORES_PECA = {
+  tecido: [['cinza', 'Cinza', '#868a90', 'tecCinza'], ['bege', 'Bege', '#cfc0a4', 'tecBege'], ['grafite', 'Grafite', '#3d4046', 'tecEscuro'], ['azul', 'Azul', '#4f6f95', 'tecAzul'], ['verde', 'Verde', '#6f8a63', 'tecVerde'], ['terracota', 'Terracota', '#b06a4a', 'tecTerra']],
+  madeira: [['clara', 'Madeira clara', '#d9bb8c', 'madClara'], ['media', 'Madeira média', '#a9743f', 'mad'], ['escura', 'Madeira escura', '#5a3a28', 'nogueira']],
+  laca: [['branca', 'Laca branca', '#f3f1eb', 'laca'], ['preta', 'Laca preta', '#161618', 'preto']],
+  neon: [['rosa', 'Rosa', '#ff5fa8', 'luzNeonR', 'luzHaloR'], ['azul', 'Azul', '#5fc8ff', 'luzNeonA', 'luzHaloA'], ['amarelo', 'Amarelo', '#ffd95f', 'luzNeonY', 'luzHaloY']]
+};
+var TROCA_COR = { tecido: ['tecCinza', 'tecBege', 'couro'], madeira: ['mad'], laca: ['laca', 'armario'], neon: ['luzNeonR'] };
+/* a paleta de uma peça pode depender do modelo: 'tecido', ou ['madeira', 'laca'] (modelo 1 em madeira, modelo 2 em laca) */
+function paletaDe(pc, m) { var c = pc && pc.cores; return !c ? '' : typeof c === 'string' ? c : c[((m || 1) - 1) % c.length] || ''; }
+function corDaPeca(pc, m, id) { var l = CORES_PECA[paletaDe(pc, m)], k; if (id && l) for (k = 0; k < l.length; k++) if (l[k][0] === id) return l[k]; return null; }
 var PECAS = {
   sofa2: { nome: 'Sofá de 2 lugares', sofa: true, faz: function (it, B, A, cfg) { var m = it.m || cfg.sofa; if (FAZ_SOFA[m]) FAZ_SOFA[m](A, it.w, it.d, 2); } },
   sofa3: { nome: 'Sofá de 3 lugares', sofa: true, faz: function (it, B, A, cfg) { var m = it.m || cfg.sofa; if (FAZ_SOFA[m]) FAZ_SOFA[m](A, it.w, it.d, 3); } },
@@ -152,7 +163,9 @@ function construirItens(casa, cfg) {
     if (cfg.menos && cfg.menos.indexOf(it) >= 0) return;
     var zb = it.a * ALT.andar + (it.z || 0), g = it.g * Math.PI / 180, fx = Math.cos(g), fy = Math.sin(g), xb = [fy, -fx], ob = [it.x - xb[0] * it.w / 2 - fx * it.d / 2, it.y - xb[1] * it.w / 2 - fy * it.d / 2];
     var aA = Math.atan2(fx, -fy) * 180 / Math.PI, aB = Math.atan2(-fx, fy) * 180 / Math.PI, p1 = [ob[0] + xb[0] * it.w, ob[1] + xb[1] * it.w], poli = [ob, p1, [p1[0] + fx * it.d, p1[1] + fy * it.d], [ob[0] + fx * it.d, ob[1] + fy * it.d]];
-    pc.faz(it, function (ch) { return O.de(ch).em(ob[0], ob[1], zb, aB); }, function (ch) { return O.de(ch).em(it.x, it.y, zb, aA); }, cfg, O, zb);
+    var cp = corDaPeca(pc, it.m, it.c), tr = cp ? TROCA_COR[paletaDe(pc, it.m)] : null;
+    var cor = function (ch) { return tr && tr.indexOf(ch) >= 0 ? cp[3] : cp && cp[4] && ch === 'luzHaloR' ? cp[4] : ch; };                    // cor escolhida: troca o material principal da peça
+    pc.faz(it, function (ch) { return O.de(cor(ch)).em(ob[0], ob[1], zb, aB); }, function (ch) { return O.de(cor(ch)).em(it.x, it.y, zb, aA); }, cfg, O, zb);
     Object.keys(O.m).forEach(function (ch) { O.m[ch].em(); O.m[ch].gira = false; });
     if (pc.redondo) {                                                  // peça pequena: a barreira tem os cantos cortados, para quem esbarra escorregar em volta em vez de travar
       var cq = 0.3 * Math.min(it.w, it.d), hw = it.w / 2, hd = it.d / 2;

@@ -131,15 +131,112 @@ function pecaCama(B, W, D, m) {                                       // base de
       B('mad').bloco(0, 0, 0, it.w, it.d, 0.035, 0.004, ESC.mad); B('preto').caixa(0.1, 0, -0.12, 0.115, 0.16, 0, 1); B('preto').caixa(it.w - 0.115, 0, -0.12, it.w - 0.1, 0.16, 0, 1);
     } }
   };
+  /* 2ª leva: mesma linha do quarto3d (sem marca nem logotipo). Arestas com bisel (bloco/almofada), nada branco nem preto puros */
+  var NC = {
+    luminaria_globo: { nome: 'Luminária globo', tam: [0.26, 0.26], alt: 0.28, pequeno: true, redondo: true, faz: function (it, B) { var c = it.w / 2; B('preto').pecaLoc(new T3.CylinderGeometry(0.06, 0.075, 0.03, 20), c, c, 0.015); B('luzSuave').pecaLoc(new T3.SphereGeometry(0.12, 22, 16), c, c, 0.145); } },
+    lanterna_decor: { nome: 'Lanterna decorativa', tam: [0.2, 0.2], alt: 0.37, pequeno: true, redondo: true, faz: function (it, B) {
+      var m = B('preto'), c = it.w / 2, h = 0.085;
+      m.bloco(c - h, c - h, 0, c + h, c + h, 0.02, 0.004, 1); m.bloco(c - h, c - h, 0.26, c + h, c + h, 0.275, 0.004, 1);
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (q) { m.caixa(c + q[0] * 0.076 - 0.007, c + q[1] * 0.076 - 0.007, 0.02, c + q[0] * 0.076 + 0.007, c + q[1] * 0.076 + 0.007, 0.26, 1, 15); });
+      m.pecaLoc(new T3.ConeGeometry(0.1, 0.06, 4), c, c, 0.305, 1, 1, 1, 45); m.pecaLoc(new T3.TorusGeometry(0.03, 0.004, 5, 14), c, c, 0.352);
+      B('louca').pecaLoc(new T3.CylinderGeometry(0.028, 0.028, 0.1, 12), c, c, 0.07); B('luzSuave').pecaLoc(new T3.SphereGeometry(0.014, 8, 6), c, c, 0.136, 1, 1.6, 1);
+    } },
+    colecao_livros: { nome: 'Coleção de livros', tam: [0.42, 0.17], alt: 0.26, pequeno: true, faz: function (it, B) {
+      var cs = ['vermelho', 'tecEscuro', 'verde', 'mostarda', 'laca', 'tecAzul', 'couro', 'tecTerra'], x = 0.005, k, w, h;
+      for (k = 0; x < it.w - 0.045; k++) { w = 0.028 + (k * 7 % 4) * 0.006; h = 0.2 + (k * 5 % 5) * 0.012; B(cs[k % 8]).bloco(x, 0.01 + (k % 3) * 0.006, 0, x + w, it.d - 0.004, h, 0.003, 1, true); x += w + 0.002; }
+    } },
+    jiboia: { nome: 'Jiboia pendente', tam: [0.24, 0.24], alt: 0.3, pequeno: true, redondo: true, faz: function (it, B) {
+      /* perto da borda de uma prateleira os ramos caem pela frente dela; no meio de uma mesa ou no chão ficam curtos, em volta do vaso */
+      var c = it.w / 2, g = B('planta'), cl = B('verde'), sup = it.em && S3.itens ? S3.itens.filter(function (q) { return q.id === it.em; })[0] : null, th0 = Math.PI / 2, borda = 0, pende = false, e, tp, k, j, th, R, L, P, Q, n;
+      if (sup && PECAS[sup.k].tops) {
+        e = eixosItem(sup); tp = PECAS[sup.k].tops.filter(function (t) { return Math.abs((sup.z || 0) + t[4] - it.z) < 0.03; })[0];
+        if (tp) { borda = tp[3] * sup.d - ((it.x - sup.x) * e.f[0] + (it.y - sup.y) * e.f[1] + sup.d / 2); if (borda < 0.27) { pende = true; th0 = Math.atan2(Math.cos((it.g - sup.g) * Math.PI / 180), Math.sin((it.g - sup.g) * Math.PI / 180)); } }
+      }
+      function pt(r, a, z) { return [c + Math.cos(a) * r, c + Math.sin(a) * r, z]; }
+      function folha(p, a, deitada, q) { (q % 4 === 3 ? cl : g).pecaLoc(new T3.SphereGeometry(0.031, 8, 5), p[0], p[1], p[2], 1, deitada ? 0.2 : 1.3, deitada ? 1.3 : 0.2, a * 57.3 + 90 + ((q * 37) % 50 - 25)); }
+      B('louca').pecaLoc(new T3.CylinderGeometry(0.085, 0.06, 0.13, 16), c, c, 0.065); B('borracha').pecaLoc(new T3.CylinderGeometry(0.078, 0.078, 0.008, 16), c, c, 0.127);
+      for (k = 0; k < 6; k++) folha(pt(0.04, k * 1.05, 0.165 + (k % 2) * 0.012), k * 1.05, false, k);                                    // tufo em cima do vaso
+      for (k = 0; k < 8; k++) {
+        th = pende ? th0 + (k - 3.5) * 0.3 : k * 0.785 + 0.3; R = pende ? Math.min(0.3, Math.max(0.14, borda / Math.max(0.4, Math.cos(th - th0)) + 0.03)) : 0.15;
+        L = pende ? Math.min(0.7, Math.max(0.1, (it.z || 0) - 0.04)) * (0.45 + 0.55 * ((k * 0.618) % 1)) : 0;
+        P = [pt(0.07, th, 0.125), pt(0.105, th, 0.15)];
+        if (pende) { P.push(pt((0.105 + R) / 2, th, 0.07), pt(R, th, 0.014)); for (j = 1; 0.014 - j * 0.085 > -L; j++) P.push(pt(R + 0.02 + 0.01 * Math.sin(j * 1.7 + k), th + 0.05 * Math.sin(j + k), 0.014 - j * 0.085)); }
+        else P.push(pt(0.15, th + 0.1, 0.06), pt(0.185, th + 0.2, 0.014), pt(0.215, th + 0.38, 0.012));
+        for (n = 1; n < P.length; n++) {
+          Q = P[n]; g.tuboLoc(P[n - 1], Q, 0.0035, 5); e = n > 3 && pende ? (n % 2 ? 0.02 : -0.02) : 0;                               // as folhas que pendem alternam de lado
+          folha([Q[0] - Math.sin(th) * e, Q[1] + Math.cos(th) * e, Q[2] - (e ? 0.03 : -0.005)], th + (e ? e * 12 : 0), !e, k * 5 + n);
+        }
+      }
+    } },
+    espada: { nome: 'Espada-de-são-jorge', tam: [0.3, 0.3], alt: 0.95, redondo: true, faz: function (it, B) {
+      var c = it.w / 2, g = B('planta'), k, a, r, h, ca, sa;
+      B('louca').pecaLoc(new T3.CylinderGeometry(0.13, 0.1, 0.26, 18), c, c, 0.13); B('borracha').pecaLoc(new T3.CylinderGeometry(0.12, 0.12, 0.01, 18), c, c, 0.256);
+      for (k = 0; k < 11; k++) { a = k * 2.4; ca = Math.cos(a); sa = Math.sin(a); r = 0.02 + (k % 4) * 0.022; h = 0.42 + (k * 7 % 5) * 0.07;
+        g.face([c + ca * r - sa * 0.028, c + sa * r + ca * 0.028, 0.25], [c + ca * r + sa * 0.028, c + sa * r - ca * 0.028, 0.25], [c + ca * (r + 0.05) + sa * 0.008, c + sa * (r + 0.05) - ca * 0.008, 0.25 + h], [c + ca * (r + 0.05) - sa * 0.008, c + sa * (r + 0.05) + ca * 0.008, 0.25 + h], [ca, sa, 0.1], 1); }
+    } },
+    pufe: { nome: 'Pufe', tam: [0.5, 0.5], alt: 0.42, redondo: true, cores: 'tecido', faz: function (it, B) { B('tecCinza').almofada(0.01, 0.01, 0.03, it.w - 0.01, it.d - 0.01, 0.42, 0.09, ESC.tec, [2, 1, 0.02]); B('preto').caixa(0.06, 0.06, 0, it.w - 0.06, it.d - 0.06, 0.03, 1, 15); } },
+    tapete_redondo: { nome: 'Tapete redondo', tam: [1.6, 1.6], alt: 0.03, chao: true, faz: function (it, B) { B('tapete').pecaLoc(new T3.CylinderGeometry(it.w / 2, it.w / 2, 0.022, 44), it.w / 2, it.d / 2, 0.013); } },
+    caixa_som: { nome: 'Caixa de som', tam: [0.2, 0.22], alt: 0.34, pequeno: true, faz: function (it, B) {
+      var W = it.w, D = it.d; B('preto').bloco(0, 0, 0, W, D, 0.34, 0.012, 1); B('tecEscuro').caixa(0.015, D, 0.015, W - 0.015, D + 0.004, 0.325, 1, 8);
+      B('borracha').pecaLoc(new T3.CylinderGeometry(0.06, 0.06, 0.006, 20).rotateX(Math.PI / 2), W / 2, D + 0.005, 0.11); B('borracha').pecaLoc(new T3.CylinderGeometry(0.03, 0.03, 0.006, 16).rotateX(Math.PI / 2), W / 2, D + 0.005, 0.25);   // cones foscos
+      B('cromo').pecaLoc(new T3.TorusGeometry(0.06, 0.004, 5, 20), W / 2, D + 0.006, 0.11); B('cromo').pecaLoc(new T3.TorusGeometry(0.03, 0.003, 5, 16), W / 2, D + 0.006, 0.25);
+    } },
+    console_jogo: { nome: 'Videogame', tam: [0.3, 0.24], alt: 0.08, pequeno: true, faz: function (it, B) { B('laca').bloco(0, 0.02, 0, it.w, it.d, 0.055, 0.012, 1); B('preto').bloco(0.02, 0.03, 0.055, it.w - 0.02, it.d - 0.01, 0.07, 0.006, 1); B('luzSuave').caixa(0.04, it.d, 0.024, it.w - 0.04, it.d + 0.002, 0.03, 1, 8); } },
+    estante_iluminada: { nome: 'Estante iluminada', tam: [0.9, 0.32], alt: 1.85, modelos: ['Madeira', 'Branca'], faz: function (it, B, A, cfg, O, zb) { PECAS.estante.faz(it, B, A, cfg, O, zb);
+      for (var q = 1, z, W = it.w, D = it.d; q < 6; q++) {              // fita de luz debaixo de cada prateleira, com o clarão no fundo e na tábua de baixo
+        z = 0.052 + q * 0.344; B('luzSuave').caixa(0.04, 0.03, z, W - 0.04, 0.045, z + 0.006, 1, 16 | 8);
+        B('luzHalo').quad([0.024, 0.0135, z], [W - 0.024, 0.0135, z], [W - 0.024, 0.0135, z - 0.3], [0.024, 0.0135, z - 0.3], [0, 1, 0], [[0.5, 0.5], [0.5, 0.5], [0.5, 1], [0.5, 1]]);
+        B('luzHalo').quad([0.024, 0.013, z - 0.3085], [W - 0.024, 0.013, z - 0.3085], [W - 0.024, D - 0.01, z - 0.3085], [0.024, D - 0.01, z - 0.3085], [0, 0, 1], [[0.5, 0.62], [0.5, 0.62], [0.5, 1], [0.5, 1]]);
+      }
+    } },
+    neon_parede: { nome: 'Neon de parede', tam: [0.6, 0.03], alt: 0.5, parede: 1.6, cores: 'neon', modelos: ['Coração', 'Estrela', 'Raio', 'Lua', 'OI', 'LAR'], faz: function (it, B) {
+      var m = B('luzNeonR'), W = it.w, H = 0.5, F = [null,
+        [[[0.5, 0.08], [0.14, 0.5], [0.12, 0.72], [0.25, 0.9], [0.4, 0.88], [0.5, 0.72], [0.6, 0.88], [0.75, 0.9], [0.88, 0.72], [0.86, 0.5], [0.5, 0.08]]],
+        [[[0.5, 0.95], [0.62, 0.62], [0.95, 0.62], [0.69, 0.42], [0.8, 0.08], [0.5, 0.28], [0.2, 0.08], [0.31, 0.42], [0.05, 0.62], [0.38, 0.62], [0.5, 0.95]]],
+        [[[0.62, 0.95], [0.3, 0.5], [0.52, 0.5], [0.38, 0.05], [0.72, 0.58], [0.5, 0.58], [0.62, 0.95]]],
+        [[[0.62, 0.92], [0.42, 0.82], [0.3, 0.62], [0.3, 0.4], [0.42, 0.2], [0.62, 0.1], [0.52, 0.3], [0.48, 0.5], [0.52, 0.7], [0.62, 0.92]]],
+        [[[0.12, 0.25], [0.08, 0.5], [0.12, 0.75], [0.25, 0.88], [0.38, 0.75], [0.42, 0.5], [0.38, 0.25], [0.25, 0.12], [0.12, 0.25]], [[0.62, 0.88], [0.88, 0.88]], [[0.75, 0.88], [0.75, 0.12]], [[0.62, 0.12], [0.88, 0.12]]],
+        [[[0.06, 0.85], [0.06, 0.15], [0.27, 0.15]], [[0.37, 0.15], [0.5, 0.85], [0.63, 0.15]], [[0.42, 0.42], [0.58, 0.42]], [[0.73, 0.15], [0.73, 0.85], [0.9, 0.85], [0.95, 0.69], [0.9, 0.52], [0.73, 0.52]], [[0.82, 0.52], [0.95, 0.15]]]][it.m || 1] || [];
+      B('vidroMesa').caixa(0, 0.004, 0, W, 0.008, H, 1);
+      B('luzHaloR').quad([-0.35, 0.002, -0.3], [W + 0.35, 0.002, -0.3], [W + 0.35, 0.002, H + 0.3], [-0.35, 0.002, H + 0.3], [0, 1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]]);   // o clarão do neon na parede
+      F.forEach(function (l) {                                         // visto de frente, o x da peça cresce para a esquerda: espelha, para o texto sair direito
+        for (var q = 0; q + 1 < l.length; q++) m.tuboLoc([(1 - l[q][0]) * W, 0.022, l[q][1] * H], [(1 - l[q + 1][0]) * W, 0.022, l[q + 1][1] * H], 0.008, 6);
+        l.forEach(function (v) { m.pecaLoc(new T3.SphereGeometry(0.008, 6, 5), (1 - v[0]) * W, 0.022, v[1] * H); });
+      });
+    } },
+    pc_mesa: { nome: 'Computador de mesa', tam: [0.95, 0.5], alt: 0.5, pequeno: true, alinha: true, faz: function (it, B) {
+      var D = it.d, p = B('preto');
+      B('tecEscuro').bloco(0.3, D - 0.27, 0, 0.92, D - 0.02, 0.004, 0.002, 1, true);                                                   // mousepad
+      p.bloco(0.33, D - 0.22, 0.004, 0.7, D - 0.08, 0.022, 0.004, 1, true); B('laca').caixa(0.34, D - 0.21, 0.022, 0.69, D - 0.09, 0.0235, 1, 32);   // teclado
+      p.almofada(0.78, D - 0.19, 0.004, 0.84, D - 0.09, 0.036, 0.014, 1);                                                                 // mouse
+      p.bloco(0.42, 0.1, 0, 0.62, 0.24, 0.012, 0.004, 1, true); p.caixa(0.5, 0.15, 0.012, 0.54, 0.18, 0.14, 1, 15); B('tela').bloco(0.22, 0.13, 0.12, 0.82, 0.16, 0.47, 0.006, 1);   // monitor
+      p.bloco(0, 0.04, 0, 0.19, D - 0.06, 0.42, 0.008, 1, true); B('vidroMesa').caixa(0.19, 0.07, 0.03, 0.192, D - 0.09, 0.39, 1, 2); B('luzSuave').caixa(0.02, D - 0.06, 0.05, 0.03, D - 0.058, 0.37, 1, 8);   // gabinete
+    } },
+    cadeira_gamer: { nome: 'Cadeira gamer', tam: [0.64, 0.64], alt: 1.28, redondo: true, cores: 'tecido', faz: function (it, B) {
+      var c = it.w / 2, p = B('preto'), t = B('tecEscuro'), a = B('tecCinza'), k, an;
+      for (k = 0; k < 5; k++) { an = k * 1.2566; p.tuboLoc([c, c, 0.07], [c + Math.cos(an) * 0.29, c + Math.sin(an) * 0.29, 0.045], 0.018, 6); p.pecaLoc(new T3.SphereGeometry(0.028, 8, 6), c + Math.cos(an) * 0.29, c + Math.sin(an) * 0.29, 0.028); }
+      B('cromo').tuboLoc([c, c, 0.07], [c, c, 0.4], 0.022, 10);
+      t.almofada(c - 0.24, c - 0.22, 0.4, c + 0.24, c + 0.26, 0.5, 0.04, ESC.tec, [2, 1, 0.012]); a.almofada(c - 0.25, c - 0.2, 0.42, c - 0.19, c + 0.24, 0.52, 0.02, ESC.tec); a.almofada(c + 0.19, c - 0.2, 0.42, c + 0.25, c + 0.24, 0.52, 0.02, ESC.tec);
+      t.almofada(c - 0.23, c - 0.3, 0.46, c + 0.23, c - 0.2, 1.18, 0.04, ESC.tec, [1, 1, 0.015]); a.almofada(c - 0.13, c - 0.33, 1.0, c + 0.13, c - 0.24, 1.26, 0.035, ESC.tec);
+      a.almofada(c - 0.25, c - 0.29, 0.56, c - 0.2, c - 0.19, 1.1, 0.02, ESC.tec); a.almofada(c + 0.2, c - 0.29, 0.56, c + 0.25, c - 0.19, 1.1, 0.02, ESC.tec);
+      [-1, 1].forEach(function (sg) { p.caixa(c + sg * 0.3 - 0.02, c - 0.05, 0.5, c + sg * 0.3 + 0.02, c - 0.02, 0.66, 1, 15); p.bloco(c + sg * 0.3 - 0.035, c - 0.12, 0.66, c + sg * 0.3 + 0.035, c + 0.14, 0.685, 0.006, 1); });
+    } }
+  };
   for (k in NB) PECAS[k] = NB[k];
+  for (k in NC) PECAS[k] = NC[k];
+  AP.estante_iluminada = AP.estante;
   for (k in AP) if (PECAS[k]) PECAS[k].tops = AP[k];
+  ['sofa2', 'sofa3', 'poltrona'].forEach(function (q) { PECAS[q].cores = 'tecido'; });
+  ['rack_tv', 'mesa_jantar', 'cadeira', 'escrivaninha', 'painel_tv', 'prateleira_parede', 'cama_casal', 'cama_solteiro'].forEach(function (q) { PECAS[q].cores = 'madeira'; });
+  ['mesa_centro', 'estante', 'estante_iluminada', 'criado_mudo'].forEach(function (q) { PECAS[q].cores = ['madeira', 'laca']; });   // modelo 1 em madeira, modelo 2 em laca
+  PECAS.guarda_roupa.cores = ['laca', 'madeira'];
 })();
 /* categorias do catálogo (ordem em que aparecem na folha "Móveis") */
 var CATEGORIAS = [
-  ['sala', 'Sala', ['sofa3', 'sofa2', 'poltrona', 'mesa_centro', 'rack_tv', 'painel_tv', 'estante', 'tapete', 'mesinha', 'aparador_cafe']],
-  ['quarto', 'Quarto', ['cama_casal', 'cama_solteiro', 'criado_mudo', 'guarda_roupa', 'escrivaninha', 'cadeira', 'espelho_apoiado']],
+  ['sala', 'Sala', ['sofa3', 'sofa2', 'poltrona', 'pufe', 'mesa_centro', 'rack_tv', 'painel_tv', 'estante', 'estante_iluminada', 'tapete', 'tapete_redondo', 'caixa_som', 'console_jogo', 'mesinha', 'aparador_cafe']],
+  ['quarto', 'Quarto', ['cama_casal', 'cama_solteiro', 'criado_mudo', 'guarda_roupa', 'escrivaninha', 'pc_mesa', 'cadeira_gamer', 'cadeira', 'espelho_apoiado']],
   ['jantar', 'Jantar e cozinha', ['mesa_jantar', 'cadeira', 'geladeira', 'maquina']],
   ['fora', 'Varanda e terraço', ['sofa_fibra', 'poltrona_fibra', 'mesa_fibra', 'espreguicadeira', 'ombrelone', 'vaso_planta']],
-  ['enfeite', 'Enfeites', ['abajur', 'livros', 'porta_retrato', 'vaso_planta', 'luminaria_piso', 'tapete', 'espelho_apoiado']],
-  ['parede', 'Parede', ['quadro', 'espelho_parede', 'tv_parede', 'prateleira_parede']]
+  ['enfeite', 'Enfeites', ['abajur', 'luminaria_globo', 'lanterna_decor', 'livros', 'colecao_livros', 'porta_retrato', 'jiboia', 'espada', 'vaso_planta', 'luminaria_piso', 'tapete', 'espelho_apoiado']],
+  ['parede', 'Parede', ['quadro', 'espelho_parede', 'tv_parede', 'prateleira_parede', 'neon_parede']]
 ];
