@@ -117,8 +117,9 @@ let falhas = 0; const ok = (c, n, x) => { if (!c) falhas++; console.log((c ? '  
   let m3 = (await mv()).find(i => i.k === 'mesa_centro');
   const dentro = await D(m => { const S = window.Planta.tresd.depurar.interno.S3, A = S.casa.an[0]; return [[-1, -1], [1, -1], [1, 1], [-1, 1]].every(c => { const x = m.x + c[0] * (m.w / 2 - 0.02), y = m.y + c[1] * (m.d / 2 - 0.02), r = A.regiaoEm(x, y); return r && r.id === 'sala' && !A.solido(x, y); }); }, m3);
   ok(dentro && m3.x < 3.0, 'arrastado contra a parede, o móvel para nela (não atravessa nem sai do cômodo)', [m3.x, m3.y]);
+  await dep('moverSel', 1.4, 4.5); m3 = (await mv()).find(i => i.k === 'mesa_centro');
   await p.click('#p3d-girar'); let m4 = (await mv()).find(i => i.k === 'mesa_centro');
-  ok(m4.g === (m3.g + 90) % 360, 'girar vira 90°', [m3.g, m4.g]);
+  ok(m4.g === (m3.g + 345) % 360, 'girar vira 15° (etapa 3: giro livre)', [m3.g, m4.g]);
   await p.click('#p3d-modelo'); ok((await mv()).find(i => i.k === 'mesa_centro').m === 2, 'trocar modelo (madeira → branca)');
   await p.click('#p3d-pronto');
   ok(await D(() => !!document.querySelector('[data-peca]')) && !(await mv()).some(i => i.sel), '"Pronto" solta o móvel e volta ao catálogo');
@@ -161,17 +162,17 @@ let falhas = 0; const ok = (c, n, x) => { if (!c) falhas++; console.log((c ? '  
 
   console.log('— nada vaza');
   await dep('qualidade', 'baixa', true);                                // degrau fixo: a contagem de texturas não pode depender do orçamento de quadro
-  await D(() => { const Dp = window.Planta.tresd.depurar; Dp.colocar(0, 1.0, 3.0, 90, -20); Dp.acao('modo', 'moveis'); ['mesa_centro', 'poltrona', 'estante', 'cadeira'].forEach(k => { Dp.acao('movel-por', k); Dp.acao('movel-modelo'); Dp.acao('movel-modelo'); }); Dp.acao('sofa', 3); Dp.acao('sofa', 2); Dp.acao('modo', null); });
-  await dep('subirTudo'); await D(() => { const Dp = window.Planta.tresd.depurar; Dp.acao('modo', 'moveis'); Dp.acao('movel-originais'); Dp.acao('sofa', 1); Dp.acao('modo', null); });   // aquecimento: as texturas dos materiais das peças sobem uma vez e ficam
-  const assenta = () => p.waitForFunction(() => window.Planta.tresd.depurar.estado().refinado, null, { timeout: 180000, polling: 300 });   // os alvos de desenho só são criados quando um quadro os usa: conta com a imagem já parada
-  await assenta(); await dep('subirTudo'); const mem0 = (await dep('estado')).memoria;
-  await D(() => {
+  const esforco = () => D(() => {
     const T = window.Planta.tresd, Dp = T.depurar, S = Dp.interno.S3; let k;
     Dp.colocar(0, 1.0, 3.0, 90, -20);
     for (k = 0; k < 30; k++) { Dp.acao('modo', 'pintar'); S.pint = { g: k % S.casa.grupos.length, todo: k % 5 === 0 }; Dp.acao('pintar-cor', ['grafite', 'azul', 'areia', ''][k % 4]); Dp.acao('modo', null); }
     for (k = 0; k < 20; k++) { Dp.acao('modo', 'moveis'); Dp.acao('movel-por', ['mesa_centro', 'poltrona', 'estante', 'cadeira'][k % 4]); Dp.acao('movel-girar'); Dp.acao('movel-modelo'); if (k % 2) Dp.acao('movel-remover'); Dp.acao('modo', null); }
     Dp.acao('modo', 'moveis'); Dp.acao('movel-originais'); Dp.acao('modo', null); window.estado.deco = null; T.atualizar(window.estado);
   });
+  await esforco();                                                     // 1ª volta: aquece (o que só sobe para a placa na 1ª vez em que é desenhado sobe aqui); a contagem compara a 2ª volta
+  const assenta = () => p.waitForFunction(() => window.Planta.tresd.depurar.estado().refinado, null, { timeout: 180000, polling: 300 });   // os alvos de desenho só são criados quando um quadro os usa: conta com a imagem já parada
+  await assenta(); await dep('subirTudo'); const mem0 = (await dep('estado')).memoria;
+  await esforco();
   await D(() => window.Planta.tresd.depurar.colocar(0, 1.0, 3.0, 90, -20)); await assenta(); await dep('subirTudo'); const mem1 = (await dep('estado')).memoria;
   ok(mem1.geometrias <= mem0.geometrias && mem1.texturas <= mem0.texturas, '30 pinturas e 20 móveis postos, girados, trocados e removidos: geometrias e texturas não aumentam', { antes: [mem0.geometrias, mem0.texturas], depois: [mem1.geometrias, mem1.texturas] });
   ok(erros.length === 0, 'nenhum erro nem aviso no console', erros.slice(0, 4));

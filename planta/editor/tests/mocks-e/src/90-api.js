@@ -4,7 +4,7 @@
    ===================================================================================================== */
 var S3 = { cont: null, ui: null, motor: null, passeio: null, casa: null, estado: null, pendente: null, aberto: false, carregando: false, pronto: false, erro: null,
   ouvintes: [], noite: false, sofa: 1, pedido: 'auto', forcar: false, andarPedido: 0, primeira: true, obs: null, fraco: false, tarefa: null, refazendo: null, fase: '', fatias: { pior: 0, onde: '' },
-  deco: null, itens: [], sel: null, pint: null, pego: null, modo: null, cat: 'sala', assinatura: '', matMarca: null };
+  deco: null, itens: [], sel: null, pint: null, pego: null, modo: null, cat: 'sala', assinatura: '', matMarca: null, hist: [], refaz: [], ultimo: '', motivo: '', levar: false };
 function assinar(estado) { try { return JSON.stringify(estado.andares); } catch (e) { return ''; } }   // só a geometria: se não mudou, não remonta a casa
 function emitir(ev) {
   var ui = S3.ui, c = S3.casa;
@@ -134,7 +134,7 @@ function desmontar() {
   if (S3.ui) S3.ui.destruir();
   if (S3.matMarca) { S3.matMarca.dispose(); S3.matMarca = null; }
   S3.ui = null; S3.motor = null; S3.passeio = null; S3.casa = null; S3.pronto = false; S3.carregando = false; S3.erro = null;
-  S3.deco = null; S3.itens = []; S3.sel = null; S3.pint = null; S3.pego = null; S3.modo = null; S3.assinatura = '';
+  S3.deco = null; S3.itens = []; S3.sel = null; S3.pint = null; S3.pego = null; S3.modo = null; S3.assinatura = ''; S3.hist = []; S3.refaz = []; S3.ultimo = ''; S3.levar = false;
 }
 function reiniciar() { var c = S3.cont, e = S3.estado, a = S3.aberto; desmontar(); S3.cont = null; if (a && c) abrir(c, e, {}); }
 function abrir(cont, estado, opc) {
@@ -195,7 +195,7 @@ Planta.tresd = {
     estado: function () {
       var P = S3.passeio, M = S3.motor;
       return { pronto: S3.pronto, aberto: S3.aberto, carregando: S3.carregando, erro: S3.erro, noite: S3.noite, pedido: S3.pedido, sofa: S3.sofa,
-        mobilia: S3.casa ? S3.casa.mobilia : [], itens: S3.casa ? S3.casa.itens : [], modo: S3.modo, foco: !!S3.foco,
+        mobilia: S3.casa ? S3.casa.mobilia : [], itens: S3.casa ? S3.casa.itens : [], modo: S3.modo, foco: !!S3.foco, desfaz: [S3.hist.length, S3.refaz.length], destino: P && P.destino ? [P.destino.x, P.destino.y] : null,
         moveis: S3.itens.map(function (it) { return { k: it.k, a: it.a, r: it.r, x: +it.x.toFixed(3), y: +it.y.toFixed(3), g: it.g, w: it.w, d: it.d, m: it.m || 0, oculto: !!it.oculto, sel: it === S3.sel }; }),
         fatias: S3.fatias, calibre: M ? M.calibre : '', nivel: M ? M.nivel : null, grau: M ? M.grau : -1, custo: M ? Math.round(M.custo) : 0, tela: M ? M.tela() : null, atualizando: !!S3.refazendo,
         ativo: M ? M.ativo() : false, amostra: M ? M.amostra : 0, refinado: M ? M.pronto() : false, quadros: M ? M.quadros : 0, exposicao: M ? M.exposicao : 0, ms: M ? M.emaMs : 0,
@@ -216,6 +216,7 @@ Planta.tresd = {
     paredes: function () { return S3.casa.grupos.map(function (G, i) { var u = G.us[0], at = null, a; S3.casa.grupo.children.forEach(function (m) { if (m.name === u.ch) at = m.geometry.attributes.color; }); a = at ? at.array : [1, 1, 1];
       return { i: i, andar: G.andar, reg: G.reg, n: G.n, p: [+G.p[0].toFixed(3), +G.p[1].toFixed(3)], L: +G.L.toFixed(3), cor: G.cor, faces: G.us.length, rgb: [+a[u.v0 * 3].toFixed(3), +a[u.v0 * 3 + 1].toFixed(3), +a[u.v0 * 3 + 2].toFixed(3)] }; }); },
     paraTela: function (x, y, z) { var M = S3.motor, r = S3.ui.tela.getBoundingClientRect(), v = new T3.Vector3(x, z, -y).project(M.camera); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height, frente: v.z < 1 }; },
+    moverSel: function (x, y) { var ok = S3.sel ? moverSel(x, y) : false; if (ok) { desenharSel(); mudouItem(S3.sel); } return { ok: ok, motivo: S3.motivo, x: S3.sel && S3.sel.x, y: S3.sel && S3.sel.y, r: S3.sel && S3.sel.r }; },
     cabem: function () { return S3.itens.map(function (it) { return [it.k, it.r, podeFicar(S3.casa, it, null), podeFicar(S3.casa, it, S3.itens)]; }); },
     /* sobe para a placa tudo o que existe na cena (para contar geometrias e texturas sem depender do que está à vista) */
     subirTudo: function () { var M = S3.motor, f = M.forcar, g, r, n = 0; M.forcar = true; g = M.aquecer(); do { r = g.next(); n++; } while (!r.done && n < 200000); M.forcar = f; M.sujar(true); return M.renderer.info.memory; },

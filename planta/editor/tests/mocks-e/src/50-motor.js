@@ -335,7 +335,9 @@ function criarMotor(canvas) {
     if (st === gl.TIMEOUT_EXPIRED && agora - tEnvio < 9000) return true;
     gl.deleteSync(cerca); cerca = null;
     E.custo = agora - tEnvio; medir(E.custo, tipoEnvio, agora);
-    proximo = agora + (E.custo > 45 ? Math.min(E.custo * 0.25, 60) : 0);   // quadro caro: deixa a página respirar antes do próximo
+    /* quadro caro: deixa a página respirar antes do próximo. Refinando parado, a folga é do tamanho do próprio quadro (até 0,4 s):
+       há aparelhos em que mostrar o quadro segura a página o tempo todo dele, e sem folga os toques esperavam vários quadros seguidos */
+    proximo = agora + (E.custo > 45 ? (E.amostra > 0 && !E.sujo ? Math.min(E.custo * 1.2, 400) : Math.min(E.custo * 0.25, 60)) : 0);
     return false;
   }
   function descer(n, agora) { var g = Math.max(0, E.grau - n); if (g === E.grau) return; bloqueio[E.grau] = agora + 25000; aplicarGrau(g); }

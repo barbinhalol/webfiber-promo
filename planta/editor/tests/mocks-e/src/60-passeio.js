@@ -106,7 +106,7 @@ function criarPasseio(E, avisar) {
     }
     return { regioes: regs, celulas: n, chega: function (px, py) { var kk = cel(px, py), dd, o; for (dd = 0; dd < 4; dd++) for (o = 0; o < 9; o++) { var v = kk + ((o % 3) - 1) * dd + (Math.floor(o / 3) - 1) * dd * W; if (v >= 0 && v < W * H && visto[v]) return true; } return false; } };
   };
-  P.colocar = function (andar, x, y, yaw, pitch) {
+  P.colocar = function (andar, x, y, yaw, pitch) { P.destino = null;
     P.auto = null; P.escada = false; P.x = x; P.y = y; definirAndar(andar); P.andar = andar; P.h = altDeck(andar, x, y); P.z = andar * ALT.andar; P.zs = P.z + P.h;
     P.yaw = yaw === undefined || yaw === null ? P.melhorOlhar(andar, x, y) : yaw; P.pitch = pitch || 0; P.vx = P.vy = 0;
     if (P.casa.esc && P.casa.esc.dentro(x, y)) transicao();
@@ -180,8 +180,15 @@ function criarPasseio(E, avisar) {
     if (P.auto) { if (n > 0.3 && !P.escada) P.auto = null; else andarSozinho(dt); }
     if (!P.auto) {
       c = Math.cos(P.yaw); s = Math.sin(P.yaw); ax = (c * f + s * l) * vel; ay = (s * f - c * l) * vel; k = 1 - Math.exp(-dt * 11);
+      if (P.destino) {                                                 // toque duplo no chão: vai até lá com a mesma colisão de quem anda; qualquer comando da pessoa cancela
+        var dq = P.destino, ddx = dq.x - P.x, ddy = dq.y - P.y, dd = hyp(ddx, ddy), px0 = P.x, py0 = P.y;
+        if (n > 0.3 || P.escada || dd < 0.12 || dq.parado > 0.5) P.destino = null;
+        else { ax = ddx / dd * Math.min(1.95, 0.6 + dd * 2.2); ay = ddy / dd * Math.min(1.95, 0.6 + dd * 2.2); P.vx += (ax - P.vx) * k; P.vy += (ay - P.vy) * k; mover(P.vx * dt, P.vy * dt); dq.parado = hyp(P.x - px0, P.y - py0) < 0.0015 * Math.max(dt * 60, 0.2) ? dq.parado + dt : 0; ax = ay = null; }
+      }
+      if (ax === null) { /* já andou */ } else {
       P.vx += (ax - P.vx) * k; P.vy += (ay - P.vy) * k;
       if (Math.abs(P.vx) + Math.abs(P.vy) > 0.004) mover(P.vx * dt, P.vy * dt); else P.vx = P.vy = 0;
+      }
     }
     P.zs += (P.z + P.h - P.zs) * (1 - Math.exp(-dt * 13)); if (Math.abs(P.z + P.h - P.zs) < 0.002) P.zs = P.z + P.h;
     cam.position.set(P.x, P.zs + ALT.olhos, -P.y); cam.rotation.set(P.pitch, P.yaw - Math.PI / 2, 0);
