@@ -55,7 +55,7 @@ qualidade (o passeio baixa a carga sozinho quando o aparelho não dá conta).
   modelos de 2 e 3 lugares, ou nenhum.
 - **Pintar**: o botão liga o modo; tocar numa parede abre uma paleta própria de 24 cores ("só esta parede" ou "o cômodo
   todo", e "voltar à cor original"). Fachada e paredes da varanda também. Pintar troca só a cor, sem remontar a casa.
-- **Móveis**: catálogo por categoria (27 peças, sofás de 2 e 3 lugares em três modelos); tocar numa peça a põe no
+- **Móveis**: catálogo por categoria (47 peças, sofás de 2 e 3 lugares em três modelos); tocar numa peça a põe no
   cômodo; tocar num móvel da casa mostra Girar, Modelo, Remover; arrastar no chão muda o lugar. "Móveis originais"
   volta à arrumação das fotos. Segurar o dedo num móvel já o pega para arrastar; giro livre de 15° ou pela régua;
   setas de 1 cm; Duplicar; "Levar para…" outro cômodo (ou arrastar pela porta, se ele passar); Desfazer e Refazer da
@@ -63,12 +63,18 @@ qualidade (o passeio baixa a carga sozinho quando o aparelho não dá conta).
 - Peças pequenas (abajur, livros, porta-retrato) encaixam em cima de criado-mudo, mesas, rack, aparador, estante e
   bancada da cozinha, e andam junto com o apoio; peças de parede (quadro, espelho, TV de parede, prateleira) deslizam
   ao longo da parede. O catálogo mostra uma miniatura de cada peça.
+- Peças genéricas, sem marca: luminária globo, lanterna, coleção de livros, jiboia pendente, espada-de-são-jorge, pufe,
+  tapete redondo, caixa de som, videogame, estante iluminada, computador de mesa (sobe na escrivaninha), cadeira gamer
+  e neon de parede (6 desenhos, 3 cores). Elas têm brilho próprio, mas não iluminam o cômodo.
+- **Cor da peça**: amostras na folha do móvel selecionado. Tecido (6 cores) em sofás, poltrona, pufe e cadeira gamer;
+  madeira (3 tons) ou laca (branca, preta) nos móveis, conforme o modelo. Tocar de novo na amostra volta ao original.
+  Fica no campo `c` de cada móvel do `deco`.
 - Cores e móveis ficam em `estado.deco` (formato no `notas/e.md`) e são salvos junto com as anotações, na nuvem quando
   aberto pelo Claude. Paredes são guardadas por cômodo e direção, móveis em coordenadas do cômodo: sobrevivem a coluna
   nova, parede esticada e Reiniciar.
 - Tela cheia (`Planta.tresd.foco`): só a imagem e o controle de andar. Celular deitado: botões em grade de ícones à direita.
 - O arquivo é a concatenação de `tests/mocks-e/src/*.js` (`bash tests/mocks-e/juntar.sh`); também dá para editar direto.
-- Testes em `editor/tests/mocks-e/` (`passeio.test.js`, `moveis.test.js`, `deco.test.js`, `mover.test.js`, `apoio.test.js`, `foco.test.js`,
+- Testes em `editor/tests/mocks-e/` (`passeio.test.js`, `moveis.test.js`, `deco.test.js`, `mover.test.js`, `apoio.test.js`, `pecas.test.js`, `foco.test.js`,
   `coluna.test.js`, `robustez.test.js`, `integra.js`, `resposta.js`) e, no editor inteiro, `tests/decoracao.e2e.js`. Eles e o
   `tests/e2e.js` atendem o three.js por uma cópia local que não fica no repositório: baixe
   `three@0.147.0/build/three.min.js` para `tests/mocks-d/vendor/` e `tests/mocks-e/vendor/`.

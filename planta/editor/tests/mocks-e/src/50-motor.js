@@ -357,6 +357,7 @@ function criarMotor(canvas) {
     if (E.aoQuadro) E.aoQuadro(dt / 1000, agora);
     var dex = E.exposicaoAlvo - E.exposicao;
     if (Math.abs(dex) > E.exposicao * 0.012) { E.exposicao += dex * (1 - Math.exp(-dt / 420)); E.sujo = true; } else if (dex !== 0) { E.exposicao = E.exposicaoAlvo; }
+    if (E.expEmis !== E.exposicao) { E.expEmis = E.exposicao; compensarEmissivos(E.exposicao); }
     if (!E.forcar) { if (emVoo()) return; if (agoraMs() < proximo) return; }
     cheio = Q.cheio && !(refinoLeve > agoraMs()); anim = E.aguaVista && cheio;
     if (E.sujo || anim) { UNI.uTempo.value += Math.min(0.25, (agoraMs() - tRender) / 1000); ceu.u.uTempo.value = UNI.uTempo.value; }

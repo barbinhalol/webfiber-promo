@@ -132,10 +132,11 @@ function ok(cond, nome, extra) { if (!cond) falhas++; console.log((cond ? '  ok 
     window.Planta.tresd.atualizar(est);
   }, k).then(() => p.waitForFunction(() => !window.Planta.tresd.depurar.estado().atualizando, null, { timeout: 120000 })) : D(k => { const est = window.estado, d = k % 2 ? -0.5 : 0.5; est.andares.forEach(a => { const vis = new Set(); (function anda(o) { if (!o || typeof o !== 'object') return; if (Array.isArray(o.pts)) o.pts.forEach(q => { if (!vis.has(q) && q[0] >= 2.98 - (k % 2 ? -0.5 : 0)) { q[0] = Math.round((q[0] + d) * 1000) / 1000; vis.add(q); } }); Object.keys(o).forEach(c => { if (c !== 'pts') anda(o[c]); }); })(a); }); window.Planta.tresd.atualizar(est); }, k).then(() => p.waitForFunction(() => !window.Planta.tresd.depurar.estado().atualizando, null, { timeout: 120000 }));
   const memoria = conta;
-  await estica(0); await estica(1); await estica(2);
+  const assenta = () => p.waitForFunction(() => window.Planta.tresd.depurar.estado().refinado, null, { timeout: 240000, polling: 400 }).catch(() => {});   // imagem assentada: as texturas e os alvos que sobem só no 1º uso já subiram
+  await estica(0); await estica(1); await estica(2); await assenta();
   const m0 = await memoria();
   for (let i = 3; i < 9; i++) await estica(i);
-  e = await D(() => window.Planta.tresd.depurar.estado()); const m1 = await memoria();
+  await assenta(); e = await D(() => window.Planta.tresd.depurar.estado()); const m1 = await memoria();
   ok(e.pronto && !e.erro, 'atualizar 9 × com a parede 0,5 m mais longe / de volta, sem erro', { antes: m0, depois: m1 });
   ok(m1.geometrias <= m0.geometrias + 1 && m1.texturas <= m0.texturas, 'sem vazamento: 6 atualizações a mais não aumentam geometrias nem texturas', { antes: m0, depois: m1 });
   await D(() => window.Planta.tresd.depurar.sofa(0)); await D(() => window.Planta.tresd.depurar.colocar(0, 1.0, 4.6, 0));

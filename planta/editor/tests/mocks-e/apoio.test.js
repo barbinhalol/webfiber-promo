@@ -78,7 +78,7 @@ let falhas = 0; const ok = (c, n, x) => { if (!c) falhas++; console.log((c ? '  
 
   console.log('— miniaturas do catálogo e etiqueta');
   await dep('colocar', 0, 1.0, 3.0, 90, -20); await D(() => window.Planta.tresd.depurar.acao('modo', 'moveis'));
-  await p.waitForFunction(() => window.Planta.tresd.depurar.estado().minis >= 10, null, { timeout: 120000, polling: 250 });
+  await p.waitForFunction(() => { const c = [...document.querySelectorAll('[data-peca] img')]; return c.length >= 8 && c.every(i => /^data:image\/png/.test(i.src) && i.naturalWidth > 60); }, null, { timeout: 180000, polling: 250 }).catch(() => {});   // a categoria aberta inteira (a sala tem 15 peças desde a 2ª leva)
   const mi = await D(() => [...document.querySelectorAll('[data-peca]')].map(c => { const i = c.querySelector('img'), r = c.getBoundingClientRect(); return [c.getAttribute('data-peca'), !!i && /^data:image\/png/.test(i.src) && i.naturalWidth > 60, Math.round(r.width), Math.round(r.height), c.textContent.length > 3]; }));
   ok(mi.length >= 8 && mi.every(m => m[1] && m[2] >= 44 && m[3] >= 44 && m[4]), 'cada peça do catálogo tem miniatura (desenho próprio) e nome, em alvo de 44 px ou mais', mi.filter(m => !m[1]).map(m => m[0]));
   await p.waitForFunction(() => { const S = window.Planta.tresd.depurar.interno.S3; return !S.bomba && Object.keys(S.minis).length >= 30; }, null, { timeout: 180000, polling: 300 });
