@@ -53,9 +53,18 @@ qualidade (o passeio baixa a carga sozinho quando o aparelho não dá conta).
   coordenada: cozinha com tampo amadeirado em dois níveis, aparador de vidro com o cantinho do café sob a escada, painel
   de TV, conjunto da varanda. Peça que não cabe ou cairia em porta ou escada não entra. O botão "Sofá" troca entre três
   modelos de 2 e 3 lugares, ou nenhum.
+- **Pintar**: o botão liga o modo; tocar numa parede abre uma paleta própria de 24 cores ("só esta parede" ou "o cômodo
+  todo", e "voltar à cor original"). Fachada e paredes da varanda também. Pintar troca só a cor, sem remontar a casa.
+- **Móveis**: catálogo por categoria (27 peças, sofás de 2 e 3 lugares em três modelos); tocar numa peça a põe no
+  cômodo; tocar num móvel da casa mostra Girar, Modelo, Remover; arrastar no chão muda o lugar. "Móveis originais"
+  volta à arrumação das fotos.
+- Cores e móveis ficam em `estado.deco` (formato no `notas/e.md`) e são salvos junto com as anotações, na nuvem quando
+  aberto pelo Claude. Paredes são guardadas por cômodo e direção, móveis em coordenadas do cômodo: sobrevivem a coluna
+  nova, parede esticada e Reiniciar.
+- Tela cheia (`Planta.tresd.foco`): só a imagem e o controle de andar. Celular deitado: botões em grade de ícones à direita.
 - O arquivo é a concatenação de `tests/mocks-e/src/*.js` (`bash tests/mocks-e/juntar.sh`); também dá para editar direto.
-- Testes em `editor/tests/mocks-e/` (`passeio.test.js`, `moveis.test.js`, `coluna.test.js`, `robustez.test.js`,
-  `integra.js`, `resposta.js`). Eles e o
+- Testes em `editor/tests/mocks-e/` (`passeio.test.js`, `moveis.test.js`, `deco.test.js`, `foco.test.js`,
+  `coluna.test.js`, `robustez.test.js`, `integra.js`, `resposta.js`) e, no editor inteiro, `tests/decoracao.e2e.js`. Eles e o
   `tests/e2e.js` atendem o three.js por uma cópia local que não fica no repositório: baixe
   `three@0.147.0/build/three.min.js` para `tests/mocks-d/vendor/` e `tests/mocks-e/vendor/`.
 - Sem placa de vídeo (como no ambiente de teste) o passeio roda no nível mais leve. O desempenho em celular real não

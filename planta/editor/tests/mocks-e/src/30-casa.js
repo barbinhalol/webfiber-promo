@@ -7,7 +7,7 @@ function construirCasa(estado) {
   var base = Planta.BASE || {}, T = base.T || 0.15, andares = ((estado && estado.andares) || []).slice(0, 2), O = new Obra(), an = [], k;
   for (k = 0; k < andares.length; k++) an.push(analisarAndar(andares[k] || {}, T));
   var esc = an.length > 1 ? analisarEscada(andares[0], andares[1], an[0], an[1]) : null;
-  var casa = { an: an, esc: esc, T: T, obra: O, lampadas: [], colisao: [], luz: [], blocos: [], decks: [], espelhos: [], paredoes: [], mobilia: [], folgas: [], itens: [], piscina: null, cobertura: null };
+  var casa = { an: an, esc: esc, T: T, obra: O, lampadas: [], colisao: [], luz: [], blocos: [], decks: [], espelhos: [], paredoes: [], mobilia: [], folgas: [], itens: [], tintas: [], piscina: null, cobertura: null };
   an.forEach(function (A, i) { casa.colisao[i] = A.colisao.slice(); casa.luz[i] = A.luz.slice(); casa.decks[i] = []; casa.blocos[i] = []; });
   function zDe(i) { return i * ALT.andar; }
   function retSeg(r, dest) { dest.push([r.x0, r.y0, r.x1, r.y0], [r.x1, r.y0, r.x1, r.y1], [r.x1, r.y1, r.x0, r.y1], [r.x0, r.y1, r.x0, r.y0]); }
@@ -66,7 +66,7 @@ function construirCasa(estado) {
       var ext = !f.frente, ch = ext ? 'pext' : f.frente.piso === 0 ? 'azulB' : f.frente.piso === 30 ? 'azul' : 'pint', m = O.de(ch), e = ESC[ch];
       var pmx = (f.a[0] + f.b[0]) / 2 + f.nx * 0.12, pmy = (f.a[1] + f.b[1]) / 2 + f.ny * 0.12, daArea = ext && !!A.areaEm(pmx, pmy);   // fachada que dá para a varanda/terraço
       var zA = ext ? (i === 0 ? -0.3 : zb) : zb - (i ? ALT.laje : 0), zT = ext ? zb + ALT.andar : zb + ALT.pe;
-      var u0 = f.a[0] * f.tx + f.a[1] * f.ty, cortes = [0, f.comp], j, n, s0, s1, sm, o, t0, t1, ax, ay, bx, by;
+      var u0 = f.a[0] * f.tx + f.a[1] * f.ty, cortes = [0, f.comp], j, n, s0, s1, sm, o, t0, t1, ax, ay, bx, by, vIni = m.n;
       f.vaos.forEach(function (q) { cortes.push(q.s0, q.s1); });
       if (i === 0 && esc && !ext) [[esc.B2.x0, 0], [esc.B2.x1, 0], [esc.B2.y0, 1], [esc.B2.y1, 1]].forEach(function (Lr) {
         var tt = Lr[1] ? f.ty : f.tx, s; if (Math.abs(tt) < 1e-6) return; s = (Lr[0] - f.a[Lr[1]]) / tt; if (s > 0.002 && s < f.comp - 0.002) cortes.push(s);
@@ -84,6 +84,10 @@ function construirCasa(estado) {
           if (zb + o.v.z1 < Math.min(t0, t1) - 0.002) m.pano(ax, ay, bx, by, zb + o.v.z1, t0, zb + o.v.z1, t1, f.nx, f.ny, e, u0 + s0, zb);
         }
       }
+      /* unidade de pintura (etapa 2): os vértices desta face na malha do material, para trocar a cor sem remontar a casa;
+         as faces de azulejo entram só para barrar o toque (não se pintam) */
+      casa.tintas.push({ andar: i, reg: ext ? '#fora' : f.frente.id, a: f.a, b: f.b, n: [f.nx, f.ny], comp: f.comp, z0: zA, z1: zT, ch: ch, v0: vIni, v1: m.n, pinta: ch === 'pint' || ch === 'pext',
+        vaos: f.vaos.map(function (q) { return [q.s0, q.s1, zb + q.v.z0, zb + q.v.z1]; }) });
       /* rodapé nos cômodos de piso 40 (banheiros e cozinha têm azulejo até o chão) */
       if (daArea || (!ext && f.frente.piso !== 0 && f.frente.piso !== 30)) {       // rodapé branco (por fora, a faixa de cerâmica das fotos)
         var livre = [], s = 0, r = O.de('rodape');
@@ -132,10 +136,18 @@ function construirCasa(estado) {
     if (v.trancada) casa.colisao[i].push([v.a[0], v.a[1], v.b[0], v.b[1]]);                         // porta de entrada: fechada
     else {
       /* 88° como no croqui; se a folha cair em cima de um móvel ou ficar solta no meio da passagem, tenta encostada na parede (172°), 135° e 60° */
-      var cand = [88, 172, 135, 60, 45], melhor = null, c, q, a, dx, dy, bate, solta, px, py;
+      /* e a folha aberta não pode ficar na frente de OUTRA porta (a do lavabo tapava a de entrada): nesse caso fica entreaberta (20°) */
+      var cand = [88, 172, 135, 60, 45, 20], melhor = null, c, q, a, dx, dy, bate, solta, px, py;
+      var naFrenteDeOutra = function (x, y) {
+        return an[i].vaos.some(function (o) {
+          if (o === v || o.tipo === 'janela') return false;
+          var s = (x - o.a[0]) * o.tx + (y - o.a[1]) * o.ty, dn = (x - o.a[0]) * o.nx + (y - o.a[1]) * o.ny;
+          return s > 0.03 && s < o.larg - 0.03 && Math.abs(dn) < 0.95;
+        });
+      };
       for (c = 0; c < cand.length && melhor === null; c++) {
         a = (a0 + cz * cand[c]) * Math.PI / 180; dx = Math.cos(a); dy = Math.sin(a); bate = false;
-        for (q = 0.22; q <= 1.001; q += 0.13) if (ocupado(i, H[0] + dx * Lf * q, H[1] + dy * Lf * q, 0.05)) bate = true;
+        for (q = 0.22; q <= 1.001; q += 0.13) if (ocupado(i, H[0] + dx * Lf * q, H[1] + dy * Lf * q, 0.05) || (cand[c] > 20 && q > 0.3 && naFrenteDeOutra(H[0] + dx * Lf * q, H[1] + dy * Lf * q))) bate = true;
         if (bate) continue;
         solta = true;
         [[1.12, 0], [1.25, 0], [1.42, 0], [0.9, 0.16], [0.9, -0.16], [0.9, 0.3], [0.9, -0.3]].forEach(function (o) {
@@ -146,6 +158,7 @@ function construirCasa(estado) {
       }
       abre = melhor === null ? 88 : melhor;
     }
+    (casa.portasAbertas = casa.portasAbertas || {})[v.id] = abre;       // para conferir nos testes
     var F = O.de(chF).em(H[0], H[1], zb, a0 + cz * abre), M = O.de('inox').em(H[0], H[1], zb, a0 + cz * abre), y0 = cz > 0 ? -esp : 0;
     F.bloco(0, y0, 0.008, Lf, y0 + esp, hz, 0.003, em);
     if (v.trancada) {                                                // porta de entrada: madeira com frisos horizontais e puxador vertical comprido
@@ -351,8 +364,12 @@ function construirCasa(estado) {
     /* parede do fundo, por cima do 2º lance: onde o cômodo de baixo (lavabo) e as paredes dele param no forro da escada, a parede
        continua pintada até o teto (sem isso ficava uma fresta para a rua no encontro das paredes) */
     (function () {
-      var cob = [], ini = null, k, N = Math.ceil(e.len2 / 0.01), sa, livre, pm = O.de('pint');
-      function fecha(a0, b0) { pm.face(p3(0, W2, a0, Math.max(0, e.forro(a0) - 0.06)), p3(0, W2, b0, Math.max(0, e.forro(b0) - 0.06)), p3(0, W2, b0, ALT.pe), p3(0, W2, a0, ALT.pe), neg(nU2), ESC.pint); }
+      var cob = [], ini = null, k, N = Math.ceil(e.len2 / 0.01), sa, livre, pm = O.de('pint'), cmE = an[0].comodoEm((e.C.x0 + e.C.x1) / 2, (e.C.y0 + e.C.y1) / 2);
+      function fecha(a0, b0) {
+        var v0 = pm.n, pa = P(0, W2, a0), pb = P(0, W2, b0);
+        pm.face(p3(0, W2, a0, Math.max(0, e.forro(a0) - 0.06)), p3(0, W2, b0, Math.max(0, e.forro(b0) - 0.06)), p3(0, W2, b0, ALT.pe), p3(0, W2, a0, ALT.pe), neg(nU2), ESC.pint);
+        if (cmE) casa.tintas.push({ andar: 0, reg: cmE.id, a: pa, b: pb, n: [-e.u2[0], -e.u2[1]], comp: Math.abs(b0 - a0), z0: Math.max(0, e.forro((a0 + b0) / 2) - 0.06), z1: ALT.pe, ch: 'pint', v0: v0, v1: pm.n, pinta: true, vaos: [] });   // pinta junto com a parede do fundo da sala
+      }
       an[0].faces.forEach(function (f) {
         if (!f.frente || f.frente.interno || f.nx * e.u2[0] + f.ny * e.u2[1] > -0.98) return;
         if (Math.abs((f.a[0] - e.piv[0]) * e.u2[0] + (f.a[1] - e.piv[1]) * e.u2[1] - W2) > 0.03) return;
