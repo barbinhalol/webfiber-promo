@@ -36,6 +36,7 @@ window.Planta = window.Planta || {};
   var rascunhos = {};             // 'a1:sala' -> texto ainda não guardado
   var tresd = { abriu: false, sujo: false, ouvindo: false, andar: null };
   var avisoTimer = 0, ultimaMargem = '', margemTimer = 0, dicaMedidas = false;
+  var entrada = { ativa: false, veu: false, timer: 0, recepcao: false };   // abertura direta no passeio 3D (ver entrar())
   var coluna = null;                // diálogo de coluna aberto: { andarId, regiaoId, i }
   var dedoNaPlanta = { naPlanta: false, tipo: 'mouse', desceu: 0, soltou: 0, evento: 0 };   // último aperto: começou na planta? (barra o "clique fantasma")
   var foco = { ligado: false, auto: false, real: false, rotulo: 0, orientacao: null, giro: 0 };   // tela cheia: ligado; ligou ao deitar o celular; o navegador entrou em tela cheia de verdade
@@ -351,8 +352,7 @@ window.Planta = window.Planta || {};
     var T = P.tresd;
     abaPrincipal = aba;
     app.dataset.aba = aba;
-    marcar($('aba-croqui'), aba === 'croqui', 'aria-selected');
-    marcar($('aba-3d'), aba === '3d', 'aria-selected');
+    marcarAbas(aba);
     fecharAviso();
     if (aba === '3d') {
       cancelarArraste();
@@ -388,7 +388,55 @@ window.Planta = window.Planta || {};
       tresd.andar = null;
       redesenhar();
       ajustarMargem();
+      recepcaoDoCroqui();
     }
+  }
+
+  /* ---------------------------------------------------------------- aba de entrada */
+
+  // A página abre direto no passeio 3D. "?aba=croqui" (ou "#aba=croqui") no endereço abre na planta.
+  function abaInicial() {
+    var q = '';
+    try { q = String(location.search || '').replace(/^\?/, '') + '&' + String(location.hash || '').replace(/^#/, ''); } catch (e) { /* sem endereço: vale o padrão */ }
+    var m = /(?:^|&)aba=(croqui|3d)(?:&|$)/.exec(q);
+    return m ? m[1] : '3d';
+  }
+  function marcarAbas(aba) {
+    marcar($('aba-croqui'), aba === 'croqui', 'aria-selected');
+    marcar($('aba-3d'), aba === '3d', 'aria-selected');
+  }
+  // O que a aba Croqui explica a quem entrou pelo 3D, na primeira vez que ela aparece: a dica grande na primeira
+  // visita à página; nas outras, o aviso curto das medidas.
+  function recepcaoDoCroqui() {
+    if (!entrada.recepcao) return;
+    entrada.recepcao = false;
+    if (!prefs.dica) mostrarDica();
+    else if (modo === 'medidas' && !folha && !dialogoAberto()) avisarMedidas();
+  }
+  function fimDaEntrada() {
+    entrada.ativa = false; entrada.veu = false;
+    clearTimeout(entrada.timer);
+    app.classList.remove('carregando');
+    app.removeEventListener('pointerdown', aoTocarNaEntrada, true);
+  }
+  function ficarNoCroqui() { marcarAbas('croqui'); recepcaoDoCroqui(); }
+  function aoTocarNaEntrada() { if (entrada.ativa && !entrada.veu) fimDaEntrada(); }   // já está usando a planta: o 3D não abre mais sozinho
+  /* O passeio chega depois deste script (three.js e tresd.js vêm no fim da página). Até lá o véu "Abrindo…" continua,
+     para a planta não piscar antes do 3D. Se passar de 10 s, a planta aparece e o passeio só abre sozinho se a pessoa
+     ainda não tocou em nada. Sem passeio (o script ou o three.js não vieram), fica na planta. */
+  function entrar() {
+    var t0 = Date.now();
+    entrada.ativa = true; entrada.veu = true;
+    app.classList.add('carregando');
+    app.addEventListener('pointerdown', aoTocarNaEntrada, true);
+    (function tentar() {
+      if (!entrada.ativa) return;
+      var T = P.tresd;
+      if (T && typeof T.abrir === 'function' && window.THREE) { fimDaEntrada(); irPara('3d'); return; }
+      if (document.readyState === 'complete') { fimDaEntrada(); ficarNoCroqui(); return; }
+      if (entrada.veu && Date.now() - t0 > 10000) { entrada.veu = false; app.classList.remove('carregando'); ficarNoCroqui(); }
+      entrada.timer = setTimeout(tentar, 60);
+    })();
   }
 
   function prepararAndares() {
@@ -433,10 +481,11 @@ window.Planta = window.Planta || {};
     ['ver', 'medidas', 'paredes'].forEach(function (x) { marcar($('modo-' + x), x === m, 'aria-pressed'); });
     if (m === 'paredes') abrirFolha('parede');
     else if (folha === 'parede') { if (sel) abrirFolha('comodo'); else fecharFolha(); }
-    if (m === 'medidas' && !dicaMedidas && !folha) {
-      dicaMedidas = true;
-      aviso(dedo() ? 'Toque numa medida para anotar a sua. O desenho não muda. Bolinha = parede pequena.' : 'Clique numa medida para anotar a sua. O desenho não muda. Bolinha = parede pequena.', 'info', 5200);
-    }
+    if (m === 'medidas' && !dicaMedidas && !folha) avisarMedidas();
+  }
+  function avisarMedidas() {
+    dicaMedidas = true;
+    aviso(dedo() ? 'Toque numa medida para anotar a sua. O desenho não muda. Bolinha = parede pequena.' : 'Clique numa medida para anotar a sua. O desenho não muda. Bolinha = parede pequena.', 'info', 5200);
   }
 
   function atualizarBarra() {
@@ -1353,8 +1402,8 @@ window.Planta = window.Planta || {};
   function ligar(id, evento, fn) { var e = $(id); if (e) e.addEventListener(evento, fn); }
 
   function ligarControles() {
-    ligar('aba-croqui', 'click', function () { irPara('croqui'); });
-    ligar('aba-3d', 'click', function () { irPara('3d'); });
+    ligar('aba-croqui', 'click', function () { if (entrada.ativa) { fimDaEntrada(); ficarNoCroqui(); } irPara('croqui'); });
+    ligar('aba-3d', 'click', function () { if (entrada.ativa) fimDaEntrada(); irPara('3d'); });
     ligar('abas-andar', 'click', function (ev) { var b = ev.target.closest ? ev.target.closest('[data-andar]') : null; if (b) trocarAndar(b.dataset.andar); });
     ['ver', 'medidas', 'paredes'].forEach(function (m) { ligar('modo-' + m, 'click', function () { definirModo(m); }); });
     ligar('btn-desfazer', 'click', function () { trocarHistorico(-1, 'Desfeito.'); });
@@ -1501,7 +1550,9 @@ window.Planta = window.Planta || {};
     redesenhar();
     v('enquadrar');
     marcarAndar();
-    dicaMedidas = !prefs.dica;             // primeira visita: quem explica é a dica grande; nas outras, um aviso curto
+    var no3d = abaInicial() === '3d';
+    entrada.recepcao = no3d;               // entrando pelo 3D, a explicação do croqui espera a primeira ida a ele
+    dicaMedidas = no3d || !prefs.dica;     // primeira visita: quem explica é a dica grande; nas outras, um aviso curto
     definirModo('medidas');
     if (r && r.podeEscrever === false) virarLeitura();
     renderEstado();
@@ -1509,7 +1560,11 @@ window.Planta = window.Planta || {};
     if (r && r.estourou) {
       aviso('Não consegui abrir o que estava salvo. ' + ((r.geometria || r.anotacoes) ? 'Esta é a última versão guardada neste aparelho.' : 'Esta é a planta original.') + ' Se a conexão voltar, a tela se atualiza sozinha.', 'erro', 12000);
     }
-    if (!prefs.dica) mostrarDica();
+    if (no3d && !(r && r.estourou)) entrar();
+    else {                                 // com o aviso de falha na tela, fica na planta (trocar de aba apagaria o aviso)
+      if (no3d) { entrada.recepcao = false; marcarAbas('croqui'); }
+      if (!prefs.dica) mostrarDica();
+    }
   }
 
   function iniciar() {
@@ -1535,6 +1590,7 @@ window.Planta = window.Planta || {};
       ligarControles();
       ligarTelaCheia();
       textosDeToque();
+      if (abaInicial() === '3d') marcarAbas('3d');   // a aba já nasce marcada; o passeio abre em entrar()
     } catch (e) { relatar(e); falhaFatal(); return; }
     renderEstado();
     atualizarBarra();
@@ -1561,7 +1617,7 @@ window.Planta = window.Planta || {};
   P.app = {
     estado: function () { return estado; },
     telaCheia: function (ligar) { if (ligar !== undefined && app) definirFoco(!!ligar); return foco.ligado; },
-    situacao: function () { return { pronto: pronto, andarId: andarId, modo: modo, folha: folha, aba: abaPrincipal, telaCheia: foco.ligado, telaCheiaAuto: foco.auto, podeEscrever: podeEscrever, salvamento: situacao.estado, onde: situacao.onde, selecionado: sel ? { regiaoId: sel.regiaoId, i: sel.i } : null }; },
+    situacao: function () { return { pronto: pronto, andarId: andarId, modo: modo, folha: folha, aba: abaPrincipal, entrando: entrada.ativa, telaCheia: foco.ligado, telaCheiaAuto: foco.auto, podeEscrever: podeEscrever, salvamento: situacao.estado, onde: situacao.onde, selecionado: sel ? { regiaoId: sel.regiaoId, i: sel.i } : null }; },
     vista: function () { return vista; }
   };
 })(window.Planta);

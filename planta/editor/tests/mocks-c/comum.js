@@ -3,7 +3,7 @@ const { chromium } = require('playwright');
 const { spawn } = require('child_process');
 const path = require('path'), fs = require('fs');
 const AQUI = __dirname, RAIZ = path.resolve(AQUI, '..', '..'), SAIDA = path.join(AQUI, 'saida');
-const PORTA = 8771, URL_BASE = 'http://127.0.0.1:' + PORTA + '/index.html';
+const PORTA = 8771, URL_BASE = 'http://127.0.0.1:' + PORTA + '/index.html?aba=croqui';
 fs.mkdirSync(SAIDA, { recursive: true });
 
 async function servidor() {

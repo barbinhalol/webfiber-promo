@@ -16,13 +16,15 @@ lajotas (40 cm; 30 cm na cozinha) e por uma foto aérea; as medidas reais entram
 Página para corrigir as medidas, ajustar paredes e anotar observações por cômodo nos dois andares.
 
 - `editor/index.html` abre direto no navegador (sem servidor de aplicação; os dados ficam no aparelho).
+- A página abre direto na aba "Croqui 3D" (o passeio). Para abrir na planta, use `index.html?aba=croqui`. Se o passeio
+  não puder abrir (sem three.js), ela fica na planta.
 - A versão publicada como Artifact no claude.ai guarda tudo na nuvem; ela é gerada por `python3 build.py`.
 - `editor/CONTRATO.md` descreve os módulos: `js/dados.js` (as duas plantas), `js/modelo.js` (medidas e paredes),
   `js/desenho.js` (desenho em SVG e gestos), `js/armazenamento.js` e `js/app.js` (interface e salvamento).
 - **A medida que a pessoa digita é uma anotação**: fica na etiqueta da parede (com um texto curto opcional, como "com a
   porta aberta perde 80 cm") e o desenho não muda. Só muda se ela marcar "Mudar também o desenho para esta medida".
   A planta e a folha do cômodo não mostram metros quadrados.
-- A página abre no modo "Medidas": toda parede tem uma etiqueta pequena (cota em metros, sem a unidade). Quando a
+- O croqui abre no modo "Medidas": toda parede tem uma etiqueta pequena (cota em metros, sem a unidade). Quando a
   etiqueta não cabe no zoom atual, aparece uma bolinha no lugar; tocar nela abre a mesma medida. Tocar num cômodo
   aproxima a planta nele, e aí todos os lados ficam alcançáveis.
 - Parede pequena aceita medida a partir de 5 cm (antes o mínimo era 30 cm). Número sem unidade vale em metros ou em
@@ -36,7 +38,8 @@ Página para corrigir as medidas, ajustar paredes e anotar observações por cô
   andar; "Mostrar botões" volta. Deitar o celular liga sozinho e ficar de pé desliga. Onde o navegador deixa, vira tela
   cheia de verdade. Deitado, a barra de baixo fica numa linha e a planta usa a altura toda.
 - Testes: `node tests/modelo.test.js`, `node tests/coluna.test.js`, `node tests/anotada.test.js`, `node tests/e2e.js` (Playwright; `--sem-3d` pula a
-  aba 3D), `node tests/novidades.e2e.js` (etiquetas e pontos, coluna, Reiniciar) e `node tests/tela-cheia.e2e.js`.
+  aba 3D), `node tests/novidades.e2e.js` (etiquetas e pontos, coluna, Reiniciar), `node tests/tela-cheia.e2e.js` e
+  `node tests/entrada.e2e.js` (abertura direto no 3D).
 
 ### Aba "Croqui 3D" (`editor/js/tresd.js`)
 

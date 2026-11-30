@@ -258,3 +258,18 @@ Mudanças feitas depois da primeira publicação. Onde este adendo contradiz o t
   toda e o `tresd` acompanha pelo `ResizeObserver` que já tem.
 - `Planta.app.situacao()` ganhou `telaCheia` e `telaCheiaAuto`; `Planta.app.telaCheia(true|false)` liga e desliga.
 - Teste: `node tests/tela-cheia.e2e.js`.
+
+## ADENDO 4 — a página abre direto no passeio 3D
+
+- **Aba de entrada:** sem nada no endereço, a página abre na aba "Croqui 3D". `?aba=croqui` (ou `#aba=croqui`) abre na
+  planta; `?aba=3d` é o padrão escrito por extenso. A escolha não fica guardada: cada abertura vale pelo endereço.
+- **Sem piscar:** o `app.js` roda antes do three.js e do `tresd.js`. Depois de carregar o que estava salvo ele mantém o
+  véu "Abrindo…" (`#app.carregando`) e espera `Planta.tresd.abrir` e `window.THREE` existirem; aí tira o véu e chama
+  `irPara('3d')`. A aba do 3D já nasce marcada.
+- **Quando o passeio não vem:** se a página terminar de carregar sem `tresd` ou sem three.js, fica na planta. Se a
+  espera passar de 10 s, a planta aparece e o passeio só abre sozinho se a pessoa ainda não tocou em nada. Com aviso de
+  falha ao abrir o que estava salvo, também fica na planta (trocar de aba apagaria o aviso).
+- **Explicação do croqui:** a dica grande da primeira visita e o aviso curto das medidas esperam a primeira vez que a
+  aba Croqui aparece.
+- `Planta.app.situacao()` ganhou `entrando` (verdadeiro enquanto espera o passeio).
+- Os testes que partem do croqui abrem `index.html?aba=croqui`. Teste da entrada: `node tests/entrada.e2e.js`.

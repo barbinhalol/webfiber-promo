@@ -17,7 +17,7 @@ const srv = http.createServer((rq, rs) => { let u = decodeURIComponent(rq.url.sp
     if (/cdn\.jsdelivr\.net\/npm\/three@0\.147\.0\/build\/three\.min\.js/.test(u)) return rota.fulfill({ status: 200, contentType: 'application/javascript', body: fs.readFileSync(path.join(__dirname, 'vendor', 'three.min.js')) });
     if (/fonts\.(googleapis|gstatic)\.com/.test(u)) return rota.fulfill({ status: 200, contentType: 'text/css', body: '' });
     fora.push(u); return rota.abort(); });
-  await p.goto('http://127.0.0.1:' + srv.address().port + '/index.html', { waitUntil: 'load' });
+  await p.goto('http://127.0.0.1:' + srv.address().port + '/index.html?aba=croqui', { waitUntil: 'load' });
   await p.waitForTimeout(1500);
   const dica = await p.$('#btn-dica-fechar'); if (dica && await dica.isVisible()) await dica.click();
   const t0 = Date.now(); await p.click('#aba-3d');

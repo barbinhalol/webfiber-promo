@@ -12,7 +12,7 @@ const srv = http.createServer((req, res) => { const p = path.join(RAIZ, decodeUR
   const pag = await ctx.newPage(); const erros = [];
   await pag.route('**/*', (rota) => { const u = rota.request().url(); if (u.startsWith('http://127.0.0.1:' + porta)) rota.continue(); else if (u.includes('fonts.googleapis')) rota.fulfill({ status: 200, contentType: 'text/css', body: '' }); else rota.abort(); });
   pag.on('pageerror', (e) => erros.push('pageerror: ' + e.message)); pag.on('console', (m) => { if (m.type() === 'error') erros.push('console: ' + m.text().slice(0, 300)); });
-  await pag.goto('http://127.0.0.1:' + porta + '/index.html'); await pag.waitForTimeout(2500);
+  await pag.goto('http://127.0.0.1:' + porta + '/index.html?aba=croqui'); await pag.waitForTimeout(2500);
   const r = await pag.evaluate(() => {
     const M = window.Planta && window.Planta.modelo, B = window.Planta && window.Planta.BASE; if (!M || !B) return { semModelo: true };
     const e = M.novoEstado(B), out = { funcoes: Object.keys(M).filter((k) => typeof M[k] === 'function').length, mock: !!M._mock };

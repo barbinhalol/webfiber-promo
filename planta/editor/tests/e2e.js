@@ -396,7 +396,8 @@ async function passada(nav, cfg) {
       exige(fragmento.startsWith('<title>'), 'planta-editor.html não começa por <title>');
       exige(!/<!doctype|<html[\s>]|<head[\s>]|<body[\s>]/i.test(fragmento.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')), 'planta-editor.html tem doctype/html/head/body');
     }
-    const r = await page.goto(ORIGEM + (cfg.artifact ? '/__artifact__.html' : PAGINA), { waitUntil: 'load' });
+    const pag = cfg.artifact ? '/__artifact__.html' : PAGINA;
+    const r = await page.goto(ORIGEM + pag + (pag.indexOf('?') < 0 ? '?' : '&') + 'aba=croqui', { waitUntil: 'load' });   // a página abre no 3D; este roteiro parte do croqui
     exige(r && r.status() === 200, 'HTTP ' + (r && r.status()));
     await esperarPronta();
     BASE = await page.evaluate(() => JSON.parse(JSON.stringify(window.Planta.BASE)));
