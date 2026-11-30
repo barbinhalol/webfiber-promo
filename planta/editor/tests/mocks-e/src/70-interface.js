@@ -35,7 +35,7 @@ var CSS_3D = [
   '.p3d [hidden]{display:none!important}',
   '@media (min-width:760px){.p3d-lista{left:auto;width:380px;top:max(10px,env(safe-area-inset-top,0px));bottom:auto;right:max(132px,env(safe-area-inset-right,0px))}.p3d-manche{opacity:.75}}',
   '@media (max-width:520px){.p3d-bt{min-width:0;padding:0 11px 0 9px;gap:7px}.p3d-mapa{width:96px;height:96px}.p3d-manche{width:116px;height:116px}}',
-  '@media (max-height:430px){.p3d-lado{flex-direction:row;flex-wrap:wrap;justify-content:flex-end;max-width:70%}.p3d-mapa{width:84px;height:84px}}'
+  '@media (max-height:520px){.p3d-lado{flex-direction:row;flex-wrap:wrap;justify-content:flex-end;max-width:72%}.p3d-mapa{width:84px;height:84px}}'
 ].join('\n');
 var ICO = {
   subir: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4v-4h4v-4h4V8h4"/><path d="M5 10l4-4m0 0v3.5M9 6H5.5"/></svg>',
@@ -43,7 +43,8 @@ var ICO = {
   lista: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 5h7v6H4zM13 5h7v9h-7zM4 13h7v6H4zM13 16h7v3h-7z"/></svg>',
   noite: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>',
   dia: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>',
-  nivel: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 19v-4M10 19V11M15 19V8M20 19V4"/></svg>'
+  nivel: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 19v-4M10 19V11M15 19V8M20 19V4"/></svg>',
+  sofa: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 11V8a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v3"/><path d="M3 12a2 2 0 0 1 4 0v2h10v-2a2 2 0 0 1 4 0v5H3z"/><path d="M6 17v2M18 17v2"/></svg>'
 };
 var NOME_NIVEL = { auto: 'Auto', alta: 'Alta', media: 'Média', baixa: 'Leve' };
 function criarInterface(cont, acao) {
@@ -55,7 +56,7 @@ function criarInterface(cont, acao) {
   var lado = el('div', 'p3d-lado', raiz), mapa = el('canvas', 'p3d-mapa', lado); mapa.id = 'p3d-mapa'; mapa.setAttribute('aria-label', 'Mapa do andar com a sua posição');
   function botao(id, ico, txt, fn) { var b = el('button', 'p3d-bt', lado, ICO[ico] + '<span></span>'); b.type = 'button'; b.id = id; b.lastChild.textContent = txt; b.addEventListener('click', function (e) { e.stopPropagation(); fn(); }); return b; }
   var bSubir = botao('p3d-subir', 'subir', 'Subir', function () { acao('andar'); }), bLista = botao('p3d-comodos', 'lista', 'Cômodos', function () { abrirLista(lista.hidden); });
-  var bDia = botao('p3d-dia', 'noite', 'Noite', function () { acao('dia'); }), bNivel = botao('p3d-qualidade', 'nivel', 'Qualidade', function () { acao('nivel'); });
+  var bDia = botao('p3d-dia', 'noite', 'Noite', function () { acao('dia'); }), bSofa = botao('p3d-sofas', 'sofa', 'Sofás', function () { acao('sofa'); }), bNivel = botao('p3d-qualidade', 'nivel', 'Qualidade', function () { acao('nivel'); });
   var manche = el('div', 'p3d-manche', raiz), pino = el('div', 'p3d-pino', manche); manche.id = 'p3d-manche'; manche.setAttribute('role', 'application'); manche.setAttribute('aria-label', 'Controle de andar: arraste para andar');
   var dica = el('div', 'p3d-dica p3d-chip', raiz); dica.textContent = 'Arraste a tela para olhar · use o controle redondo para andar'; dica.hidden = true;
   var refino = el('div', 'p3d-refino', raiz);
@@ -78,6 +79,7 @@ function criarInterface(cont, acao) {
     var t = pedido === 'auto' ? 'Auto · ' + NOME_NIVEL[efetivo] + (reduzida ? ' −' : '') : NOME_NIVEL[pedido] + (efetivo !== pedido || (reduzida && pedido !== 'baixa') ? ' ↓' : '');
     bNivel.lastChild.textContent = t; bNivel.setAttribute('aria-label', 'Qualidade da imagem: ' + NOME_NIVEL[pedido] + (reduzida ? ' (reduzida para este aparelho)' : '') + '. Toque para mudar');
   };
+  ui.sofa = function (modelo, ha) { bSofa.lastChild.textContent = modelo ? 'Sofá: ' + NOME_SOFA[modelo].toLowerCase() : 'Sem sofá'; bSofa.hidden = !ha; bSofa.setAttribute('aria-label', 'Sofás: ' + NOME_SOFA[modelo] + '. Toque para trocar o modelo'); };
   ui.progresso = function (f) { if (f >= 1) { refino.style.opacity = '0'; refino.style.width = '100%'; } else { refino.style.opacity = f > 0.02 ? '.85' : '0'; refino.style.width = Math.round(f * 100) + '%'; } };
 
   /* ---- lista de cômodos ---- */

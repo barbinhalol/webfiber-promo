@@ -3,7 +3,7 @@
    9. API pública: Planta.tresd.abrir / atualizar / fechar / aoEvento
    ===================================================================================================== */
 var S3 = { cont: null, ui: null, motor: null, passeio: null, casa: null, estado: null, pendente: null, aberto: false, carregando: false, pronto: false, erro: null,
-  ouvintes: [], noite: false, pedido: 'auto', forcar: false, andarPedido: 0, primeira: true, obs: null, fraco: false, tarefa: null, refazendo: null, fase: '', fatias: { pior: 0, onde: '' } };
+  ouvintes: [], noite: false, sofa: 1, pedido: 'auto', forcar: false, andarPedido: 0, primeira: true, obs: null, fraco: false, tarefa: null, refazendo: null, fase: '', fatias: { pior: 0, onde: '' } };
 function emitir(ev) {
   var ui = S3.ui, c = S3.casa;
   if (ui && c && S3.passeio) {
@@ -48,12 +48,24 @@ function* instalarCasa(estado, prog) {
   tc = new T3.DataTexture(casa.campo.dados, casa.campo.W * 2, casa.campo.H, T3.RGBAFormat); tc.minFilter = tc.magFilter = T3.LinearFilter; tc.generateMipmaps = false; tc.needsUpdate = true;
   S3.motor.retirarCasa(); S3.motor.definirCasa(casa, tc, tv);
   S3.casa = casa; S3.passeio.definirCasa(casa); S3.ui.definirCasa(casa, S3.passeio);
+  aplicarSofas();
   if (prog) prog(1);
   return casa;
+}
+/* a escolha do sofá fica guardada no aparelho (se o navegador deixar; sem isso, vale o padrão) */
+function lerSofa() { try { var v = window.localStorage.getItem('planta.tresd.sofa'); if (v !== null && /^[0-3]$/.test(v)) S3.sofa = +v; } catch (e) { /* sem armazenamento: segue com o padrão */ } }
+function guardarSofa() { try { window.localStorage.setItem('planta.tresd.sofa', String(S3.sofa)); } catch (e) { /* idem */ } }
+function aplicarSofas() {
+  var c = S3.casa, r; if (!c || !S3.motor) return;
+  r = construirItens(c, { sofa: S3.sofa });
+  c.colisao = c.colisaoBase.map(function (b, i) { return b.concat(r.segs[i] || []); });
+  S3.motor.definirSofas(r.grupo);
+  if (S3.ui) S3.ui.sofa(S3.sofa, c.itens.some(function (it) { return PECAS[it.k] && PECAS[it.k].sofa; }));
 }
 function acao(nome, d) {
   var P = S3.passeio, M = S3.motor, k;
   if (!S3.pronto || !P || !M) return;
+  if (nome === 'sofa') { S3.sofa = typeof d === 'number' ? d : (S3.sofa + 1) % 4; guardarSofa(); aplicarSofas(); P.desencalhar(); }
   if (nome === 'andar') P.trocarAndar();
   else if (nome === 'ir') P.irPara(d.andar, d.id);
   else if (nome === 'dia') { S3.noite = !S3.noite; M.definirNoite(S3.noite); S3.ui.noite(S3.noite); P.ambiente(); M.exposicao = M.exposicaoAlvo; }
@@ -86,7 +98,7 @@ function* montagem(ui) {
 }
 function carregar() {
   var ui = S3.ui;
-  S3.carregando = true; S3.erro = null;
+  S3.carregando = true; S3.erro = null; lerSofa();
   ui.espera('Montando o passeio…', 'Na primeira vez leva alguns segundos.', 0);
   T3 = window.THREE;
   if (!T3 || !T3.WebGLRenderer) return falha('O passeio 3D não carregou', 'O componente de 3D não chegou a este aparelho. Confira a internet e abra a aba de novo. A planta continua na aba Croqui.');
@@ -168,7 +180,8 @@ Planta.tresd = {
   depurar: {
     estado: function () {
       var P = S3.passeio, M = S3.motor;
-      return { pronto: S3.pronto, aberto: S3.aberto, carregando: S3.carregando, erro: S3.erro, noite: S3.noite, pedido: S3.pedido,
+      return { pronto: S3.pronto, aberto: S3.aberto, carregando: S3.carregando, erro: S3.erro, noite: S3.noite, pedido: S3.pedido, sofa: S3.sofa,
+        mobilia: S3.casa ? S3.casa.mobilia : [], itens: S3.casa ? S3.casa.itens : [],
         fatias: S3.fatias, calibre: M ? M.calibre : '', nivel: M ? M.nivel : null, grau: M ? M.grau : -1, custo: M ? Math.round(M.custo) : 0, tela: M ? M.tela() : null, atualizando: !!S3.refazendo,
         ativo: M ? M.ativo() : false, amostra: M ? M.amostra : 0, refinado: M ? M.pronto() : false, quadros: M ? M.quadros : 0, exposicao: M ? M.exposicao : 0, ms: M ? M.emaMs : 0,
         pos: P ? { x: P.x, y: P.y, z: P.z, h: P.h, andar: P.andar, escada: P.escada, yaw: P.yaw, pitch: P.pitch, regiao: P.regiao } : null,
@@ -182,6 +195,22 @@ Planta.tresd = {
     },
     passeio: function () { if (S3.depurarSolta) { S3.depurarSolta(); S3.depurarSolta = null; } },
     noite: function (sim) { if (S3.noite !== !!sim) acao('dia'); },
+    sofa: function (modelo) { acao('sofa', modelo); },
+    /* sobe para a placa tudo o que existe na cena (para contar geometrias e texturas sem depender do que está à vista) */
+    subirTudo: function () { var M = S3.motor, f = M.forcar, g, r, n = 0; M.forcar = true; g = M.aquecer(); do { r = g.next(); n++; } while (!r.done && n < 200000); M.forcar = f; M.sujar(true); return M.renderer.info.memory; },
+    /* de onde a pessoa começa em cada andar, que cômodos e áreas se alcançam andando? (com os móveis e sofás atuais) */
+    alcance: function () {
+      var c = S3.casa, P = S3.passeio, out = [];
+      c.an.forEach(function (A, i) {
+        var ini = i === 0 ? null : c.esc ? c.esc.cima : null, v = null, r, falta;
+        if (i === 0) { A.vaos.forEach(function (o) { if (o.trancada && !v) v = o; }); ini = v ? [v.mx + v.nx * (v.ladoP ? 1 : -1) * 0.6, v.my + v.ny * (v.ladoP ? 1 : -1) * 0.6] : [P.x, P.y]; }
+        if (!ini) ini = (A.regioes[0] && A.regioes[0].rotulo) || [P.x, P.y];
+        r = P.alcance(i, ini[0], ini[1]); falta = A.regioes.filter(function (g) { return !r.regioes[g.id]; }).map(function (g) { return g.id; });
+        out.push({ andar: A.id, celulas: r.celulas, falta: falta, escada: c.esc ? r.chega(i ? c.esc.cima[0] : c.esc.baixo[0], i ? c.esc.cima[1] : c.esc.baixo[1]) : null,
+          portas: A.vaos.filter(function (o) { return o.passa; }).map(function (o) { var q = (o.q0 + o.q1) / 2, a = [o.a[0] + o.tx * q + o.nx * (o.d1 + 0.3), o.a[1] + o.ty * q + o.ny * (o.d1 + 0.3)], b = [o.a[0] + o.tx * q + o.nx * (o.d0 - 0.3), o.a[1] + o.ty * q + o.ny * (o.d0 - 0.3)]; return [o.id, r.chega(a[0], a[1]) && r.chega(b[0], b[1])]; }).filter(function (x) { return !x[1]; }).map(function (x) { return x[0]; }) });
+      });
+      return out;
+    },
     qualidade: function (q, forcar) { S3.pedido = q; S3.forcar = !!forcar; S3.motor.qualidade(q, forcar); },   // forcar: ignora o orçamento de quadro (só para capturas de teste)
     ir: function (andar, id) { return S3.passeio.irPara(andar, id); },
     acao: acao,

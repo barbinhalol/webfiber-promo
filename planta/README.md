@@ -43,8 +43,16 @@ qualidade (o passeio baixa a carga sozinho quando o aparelho não dá conta).
 
 - Depende só do three.js r147, carregado da CDN pela página.
 - `editor/notas/e.md` explica o que foi assumido (alturas, escada, portas, luminárias, entorno), como o visual é feito e
-  os limites conhecidos. Os cômodos aparecem vazios: só entram os móveis que existem no croqui.
-- Testes em `editor/tests/mocks-e/` (`passeio.test.js`, `robustez.test.js`, `integra.js`, `resposta.js`). Eles e o
+  os limites conhecidos.
+- Escada com o 2º lance aberto para a sala (lateral em dente de serra, corrimão de barra chata, hall com forro
+  rebaixado); as medidas dela ficam no objeto `ESCADA` do `tresd.js`.
+- Móveis como lista de itens (`MOBILIA` → `casa.itens` → catálogo `PECAS`), colocados por regra de cômodo e não por
+  coordenada: cozinha com tampo amadeirado em dois níveis, aparador de vidro com o cantinho do café sob a escada, painel
+  de TV, conjunto da varanda. Peça que não cabe ou cairia em porta ou escada não entra. O botão "Sofá" troca entre três
+  modelos de 2 e 3 lugares, ou nenhum.
+- O arquivo é a concatenação de `tests/mocks-e/src/*.js` (`bash tests/mocks-e/juntar.sh`); também dá para editar direto.
+- Testes em `editor/tests/mocks-e/` (`passeio.test.js`, `moveis.test.js`, `coluna.test.js`, `robustez.test.js`,
+  `integra.js`, `resposta.js`). Eles e o
   `tests/e2e.js` atendem o three.js por uma cópia local que não fica no repositório: baixe
   `three@0.147.0/build/three.min.js` para `tests/mocks-d/vendor/` e `tests/mocks-e/vendor/`.
 - Sem placa de vídeo (como no ambiente de teste) o passeio roda no nível mais leve. O desempenho em celular real não

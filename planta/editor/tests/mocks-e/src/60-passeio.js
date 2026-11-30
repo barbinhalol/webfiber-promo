@@ -80,6 +80,32 @@ function criarPasseio(E, avisar) {
     return true;
   }
   P.livreEm = livreEm;
+  /* se um móvel apareceu em cima da pessoa (troca de sofá), leva-a para o ponto livre mais próximo */
+  P.desencalhar = function () {
+    if (!P.casa || P.escada || livreEm(P.andar, P.x, P.y)) return;
+    var r, a, x, y;
+    for (r = 0.15; r < 3; r += 0.15) for (a = 0; a < 6.28; a += 0.5) { x = P.x + Math.cos(a) * r; y = P.y + Math.sin(a) * r; if (livreEm(P.andar, x, y) && !cruza(P.x, P.y, x, y, P.casa.colisaoBase[P.andar])) { P.colocar(P.andar, x, y, P.yaw, P.pitch); return; } }
+    P.inicio(P.andar);
+  };
+  /* até onde se chega andando neste andar a partir de (x, y)? malha de 10 cm, corpo de 20 cm. Devolve as regiões alcançadas e um teste de ponto */
+  P.alcance = function (andar, x, y) {
+    var A = P.casa.an[andar], S = P.casa.colisao[andar], c = A.caixa, e = 0.1, W = Math.ceil((c.x1 - c.x0) / e) + 2, H = Math.ceil((c.y1 - c.y0) / e) + 2, livre = new Int8Array(W * H), visto = new Uint8Array(W * H), fila, k, i, j, q, s, d, regs = {}, n = 0;
+    var vaos = A.vaos.filter(function (v) { return v.passa; });
+    function noVao(px, py) { for (var j2 = 0, v, sv, dv; j2 < vaos.length; j2++) { v = vaos[j2]; sv = (px - v.a[0]) * v.tx + (py - v.a[1]) * v.ty; dv = (px - v.a[0]) * v.nx + (py - v.a[1]) * v.ny; if (sv >= v.q0 && sv <= v.q1 && dv >= v.d0 - 0.06 && dv <= v.d1 + 0.06) return true; } return false; }
+    function cel(px, py) { return Math.round((py - c.y0) / e) * W + Math.round((px - c.x0) / e); }
+    function ok(k2) {
+      if (livre[k2]) return livre[k2] > 0;
+      var px = c.x0 + (k2 % W) * e, py = c.y0 + Math.floor(k2 / W) * e, v = 1;
+      if (!A.regiaoEm(px, py) && !noVao(px, py)) v = -1; else for (q = 0; q < S.length; q++) { s = S[q]; if (distSeg(px, py, s[0], s[1], s[2], s[3]) < RAIO + 0.005) { v = -1; break; } }
+      livre[k2] = v; return v > 0;
+    }
+    k = cel(x, y); fila = ok(k) ? [k] : []; if (fila.length) visto[k] = 1;
+    while (fila.length) {
+      k = fila.pop(); n++; i = k % W; j = Math.floor(k / W); d = A.regiaoEm(c.x0 + i * e, c.y0 + j * e); if (d) regs[d.id] = (regs[d.id] || 0) + 1;
+      [k - 1, k + 1, k - W, k + W].forEach(function (v) { if (v >= 0 && v < W * H && !visto[v] && ok(v)) { visto[v] = 1; fila.push(v); } });
+    }
+    return { regioes: regs, celulas: n, chega: function (px, py) { var kk = cel(px, py), dd, o; for (dd = 0; dd < 4; dd++) for (o = 0; o < 9; o++) { var v = kk + ((o % 3) - 1) * dd + (Math.floor(o / 3) - 1) * dd * W; if (v >= 0 && v < W * H && visto[v]) return true; } return false; } };
+  };
   P.colocar = function (andar, x, y, yaw, pitch) {
     P.auto = null; P.escada = false; P.x = x; P.y = y; definirAndar(andar); P.andar = andar; P.h = altDeck(andar, x, y); P.z = andar * ALT.andar; P.zs = P.z + P.h;
     P.yaw = yaw === undefined || yaw === null ? P.melhorOlhar(andar, x, y) : yaw; P.pitch = pitch || 0; P.vx = P.vy = 0;

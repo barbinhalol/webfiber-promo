@@ -44,11 +44,12 @@ Malha.prototype.pano = function (ax, ay, bx, by, z0a, z1a, z0b, z1b, nx, ny, e, 
     [[u0 * e, (z0a - v0) * e], [(u0 + L) * e, (z0b - v0) * e], [(u0 + L) * e, (z1b - v0) * e], [u0 * e, (z1a - v0) * e]]);
 };
 /* polígono horizontal na altura z, virado para cima ou para baixo; uv = fn(x,y) */
-Malha.prototype.chapa = function (pts, z, cima, fuv) {
-  var i, V = [], tri, base = this.n, a, b, c, p, s, u;
+Malha.prototype.chapa = function (pts, z, cima, fuv, furo) {           // furo: polígono de um buraco (opcional)
+  var i, V = [], F = [], tri, base = this.n, a, b, c, p, s, u;
   if (pts.length < 3) return;
   for (i = 0; i < pts.length; i++) V.push(new T3.Vector2(pts[i][0], pts[i][1]));
-  tri = T3.ShapeUtils.triangulateShape(V, []);
+  if (furo) { for (i = 0; i < furo.length; i++) F.push(new T3.Vector2(furo[i][0], furo[i][1])); pts = pts.concat(furo); }
+  tri = T3.ShapeUtils.triangulateShape(V, furo ? [F] : []);
   for (i = 0; i < pts.length; i++) { p = pts[i]; u = fuv ? fuv(p[0], p[1]) : [p[0], p[1]]; this.v(p[0], p[1], z, 0, 0, cima ? 1 : -1, u[0], u[1]); }
   for (i = 0; i < tri.length; i++) {
     a = tri[i][0]; b = tri[i][1]; c = tri[i][2];
@@ -109,6 +110,42 @@ Malha.prototype.face = function (p0, p1, p2, p3, dica, e) {
   hl = hyp(nx, ny);
   function uv(p) { if (hl < 0.5) return [p[0] * e, p[1] * e]; tx = -ny / hl; ty = nx / hl; return [(p[0] * tx + p[1] * ty) * e, p[2] * e]; }
   this.quad(p0, p1, p2, p3, [nx, ny, nz], [uv(p0), uv(p1), uv(p2), uv(p3)]);
+};
+/* tubo redondo entre dois pontos de planta [x, y, z] (corrimãos, hastes, pés) */
+Malha.prototype.tubo = function (a, b, r, seg, r2) {
+  var A = new T3.Vector3(a[0], a[2], -a[1]), B = new T3.Vector3(b[0], b[2], -b[1]), d = B.clone().sub(A), L = d.length();
+  if (L < 1e-4) return;
+  var t = this.tr; this.tr = null;
+  this.geo(new T3.CylinderGeometry(r2 === undefined ? r : r2, r, L, seg || 10, 1, false), new T3.Matrix4().compose(A.add(B).multiplyScalar(0.5), new T3.Quaternion().setFromUnitVectors(new T3.Vector3(0, 1, 0), d.normalize()), new T3.Vector3(1, 1, 1)));
+  this.tr = t;
+};
+/* tubo no referencial local atual (ver em()) */
+Malha.prototype.tuboLoc = function (a, b, r, seg, r2) {
+  var t = this.tr || { ox: 0, oy: 0, oz: 0, c: 1, s: 0 };
+  function g(p) { return [t.ox + p[0] * t.c - p[1] * t.s, t.oy + p[0] * t.s + p[1] * t.c, t.oz + p[2]]; }
+  this.tubo(g(a), g(b), r, seg, r2);
+};
+/* almofada: caixa de cantos bem arredondados (raio r), com abaulado opcional numa face: bojo = [eixo 0..2, sinal, altura].
+   Cada face é uma grade; os pontos são puxados para a superfície arredondada e a normal sai da própria forma. */
+Malha.prototype.almofada = function (x0, y0, z0, x1, y1, z1, r, e, bojo) {
+  var lo = [x0, y0, z0], hi = [x1, y1, z1], q = this, a, s, b, c, i, j, base, P, cq, d, dl, k, N = 5, T = [0, 0.3, 1, -1, -0.3, 0], w, tb, tc;
+  r = Math.min(r, (x1 - x0) / 2.02, (y1 - y0) / 2.02, (z1 - z0) / 2.02); e = e || 1;
+  function par(ax, k2) { var t = T[k2]; return k2 < 3 ? lo[ax] + t * r : hi[ax] + t * r; }
+  for (a = 0; a < 3; a++) for (s = -1; s <= 1; s += 2) {
+    b = (a + 1) % 3; c = (a + 2) % 3; base = q.n;
+    for (i = 0; i <= N; i++) for (j = 0; j <= N; j++) {
+      P = [0, 0, 0]; P[a] = s > 0 ? hi[a] : lo[a]; P[b] = par(b, i); P[c] = par(c, j);
+      cq = [clamp(P[0], lo[0] + r, hi[0] - r), clamp(P[1], lo[1] + r, hi[1] - r), clamp(P[2], lo[2] + r, hi[2] - r)];
+      d = [P[0] - cq[0], P[1] - cq[1], P[2] - cq[2]]; dl = Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) || 1; d = [d[0] / dl, d[1] / dl, d[2] / dl];
+      P = [cq[0] + d[0] * r, cq[1] + d[1] * r, cq[2] + d[2] * r];
+      if (bojo && bojo[0] === a && bojo[1] === s) { tb = (P[b] - lo[b]) / (hi[b] - lo[b]); tc = (P[c] - lo[c]) / (hi[c] - lo[c]); w = (1 - Math.pow(2 * tb - 1, 4)) * (1 - Math.pow(2 * tc - 1, 4)); P[a] += s * bojo[2] * w; }
+      q.v(P[0], P[1], P[2], d[0], d[1], d[2], (a === 2 ? P[0] : a === 0 ? P[1] : P[0]) * e, (a === 2 ? P[1] : P[2]) * e);
+    }
+    for (i = 0; i < N; i++) for (j = 0; j < N; j++) {
+      k = base + i * (N + 1) + j;
+      if (s > 0) q.idx.push(k, k + N + 1, k + N + 2, k, k + N + 2, k + 1); else q.idx.push(k, k + N + 2, k + N + 1, k, k + 1, k + N + 2);
+    }
+  }
 };
 /* acrescenta uma geometria do three.js (já em coordenadas do three), com matriz opcional */
 Malha.prototype.geo = function (g, m) {
@@ -206,17 +243,20 @@ function* texLajota(S, n, cor, seed, o) {
   o = o || {};
   var n1 = reticula(seed, 6, 6), n2 = reticula(seed + 1, 28, 28), n3 = reticula(seed + 2, 160, 160), n4 = reticula(seed + 3, 9, 40), px = S / n;
   var jw = o.junta || 1.6, bw = 2.2, jc = o.corJunta || [150, 145, 136], vr = o.variacao === undefined ? 0.05 : o.variacao, ro0 = o.ro === undefined ? 0.2 : o.ro, veio = o.veio === undefined ? 1 : o.veio;
+  var nR = reticula(seed + 7, 3, 260), riscos = o.riscos || 0, pedra = o.pedra || 0;      // riscos: escovado fino da cerâmica; pedra: relevo de pedra estampada
   return yield* pintar(S, function (u, v, q) {
     var tu = u * n, tv = v * n, ix = Math.floor(tu), iy = Math.floor(tv), fu = tu - ix, fv = tv - iy, e = Math.min(fu, 1 - fu, fv, 1 - fv) * px;
     var hx = hash2(ix, iy, seed), hy = hash2(ix, iy, seed + 9), uu = u + hx * 3.7, vv = v + hy * 5.3, tl = 1 + (hx - 0.5) * vr;
     var m = (n1(uu * 6, vv * 6) - 0.5) * 0.06 + (n2(uu * 28, vv * 28) - 0.5) * 0.035 + (n3(u * 160, v * 160) - 0.5) * 0.022, ve = Math.abs(n4(uu * 9, vv * 40) - 0.5);
     if (ve < 0.02) m -= (0.02 - ve) * 0.9 * veio;
+    if (riscos) m += (nR(uu * 3, vv * 260) - 0.5) * riscos;
     var r = cor[0] * tl * (1 + m), g = cor[1] * tl * (1 + m), b = cor[2] * tl * (1 + m * 1.15) * (1 + (hy - 0.5) * vr * 0.5);
     var ro = ro0 + (n2(uu * 28, vv * 28) - 0.5) * 0.07 + (n3(u * 160, v * 160) - 0.5) * 0.05, h = 1, k;
     if (e < jw + bw) {
       if (e < jw) { k = 1; h = 0; } else { k = 0; h = (e - jw) / bw; h = h * h * (3 - 2 * h); }
       if (k) { var jn = 0.9 + (n3(u * 160, v * 160) - 0.5) * 0.25; r = jc[0] * jn; g = jc[1] * jn; b = jc[2] * jn; ro = 0.92; }
     }
+    if (pedra) h *= 0.72 + pedra * ((n1(uu * 6, vv * 6) - 0.5) * 0.9 + (n2(uu * 28, vv * 28) - 0.5) * 0.7 + (ve < 0.03 ? -0.25 : 0));
     q.r = r; q.g = g; q.b = b; q.ro = ro; q.h = h;
   }, { ro: true, rel: o.rel === undefined ? 1.1 : o.rel });
 }
@@ -227,22 +267,6 @@ function* texLiso(S, cor, seed) {
     var m = (n1(u * 5, v * 5) - 0.5) * 0.07 + (n2(u * 22, v * 22) - 0.5) * 0.04 + (n3(u * 128, v * 128) - 0.5) * 0.03;
     q.r = cor[0] * (1 + m); q.g = cor[1] * (1 + m); q.b = cor[2] * (1 + m); q.ro = 0.3 + (n2(u * 22, v * 22) - 0.5) * 0.12;
   }, { ro: true });
-}
-/* pedra em placas (terraço): fiadas com placas de comprimentos variados, tons de pedra, superfície lascada */
-function* texPedraPiso(S, seed) {
-  var r = rng(seed), fi = 6, fiadas = [], i, x, pal = [[214, 196, 160], [223, 207, 172], [200, 181, 150], [216, 192, 152], [206, 184, 164], [190, 184, 168], [226, 212, 184]];
-  for (i = 0; i < fi; i++) { var b = [], off = r(); x = 0; while (x < 5.5) { x += r() < 0.45 ? 1 : (r() < 0.6 ? 1.5 : 2); b.push(Math.min(x, 6)); } if (b[b.length - 1] < 6) b.push(6); fiadas.push({ b: b, off: off * 0.8, c: b.map(function () { return Math.floor(r() * pal.length); }), t: b.map(function () { return 0.92 + r() * 0.16; }) }); }
-  var n1 = reticula(seed + 1, 12, 12), n2 = reticula(seed + 2, 48, 48), n3 = reticula(seed + 3, 200, 200), n4 = reticula(seed + 4, 5, 5), px = S / fi;
-  return yield* pintar(S, function (u, v, q) {
-    var tv = v * fi, iy = Math.floor(tv), fv = tv - iy, F = fiadas[iy % fi], tu = ((u * 6 + F.off) % 6 + 6) % 6, k = 0, a = 0;
-    while (k < F.b.length - 1 && tu > F.b[k]) k++;
-    a = k ? F.b[k - 1] : 0;
-    var e = Math.min((tu - a) * px, (F.b[k] - tu) * px, fv * px, (1 - fv) * px), c = pal[F.c[k]], t = F.t[k];
-    var uu = u + k * 0.37 + iy * 0.19, lasca = n1(uu * 12, v * 12) * 0.55 + n2(uu * 48, v * 48) * 0.3 + n3(u * 200, v * 200) * 0.15, m = (lasca - 0.5) * 0.22 + (n4(u * 5, v * 5) - 0.5) * 0.08;
-    var rr = c[0] * t * (1 + m), g = c[1] * t * (1 + m), bb = c[2] * t * (1 + m * 1.2), h = 0.55 + lasca * 0.45, ro = 0.82 + (lasca - 0.5) * 0.2, jw = 3.2;
-    if (e < jw + 3) { var kk = e < jw ? 1 : 1 - (e - jw) / 3; kk = kk * kk; rr += (128 - rr) * kk; g += (120 - g) * kk; bb += (106 - bb) * kk; h *= 1 - kk; ro += (0.95 - ro) * kk; }
-    q.r = rr; q.g = g; q.b = bb; q.ro = ro; q.h = h;
-  }, { ro: true, rel: 2.6 });
 }
 /* parede de pedra em filetes (canjiquinha): fiadas finas de alturas diferentes, pedras de tons terrosos, junta funda */
 function* texPedraParede(S, seed) {
@@ -292,12 +316,13 @@ function* texMadeira(S, seed, pal, tabuas) {
   }, { ro: true, rel: tabuas ? 2.4 : 0.7 });
 }
 /* azulejo retificado branco (colunas × linhas), esmalte levemente ondulado */
-function* texAzulejo(S, seed) {
-  var nx = 4, ny = 2, n1 = reticula(seed, 9, 9), n2 = reticula(seed + 1, 40, 40), n3 = reticula(seed + 2, 150, 150);
+function* texAzulejo(S, seed, cor, nx, ny) {
+  cor = cor || [240, 240, 236]; nx = nx || 4; ny = ny || 2;
+  var n1 = reticula(seed, 9, 9), n2 = reticula(seed + 1, 40, 40), n3 = reticula(seed + 2, 150, 150);
   return yield* pintar(S, function (u, v, q) {
     var tu = u * nx, tv = v * ny, ix = Math.floor(tu), iy = Math.floor(tv), e = Math.min((tu - ix) * S / nx, (1 - tu + ix) * S / nx, (tv - iy) * S / ny, (1 - tv + iy) * S / ny);
-    var tl = 1 + (hash2(ix, iy, seed) - 0.5) * 0.018, m = (n2(u * 40, v * 40) - 0.5) * 0.012, r = 240 * tl * (1 + m), g = 240 * tl * (1 + m), b = 236 * tl * (1 + m), ro = 0.11 + (n2(u * 40, v * 40) - 0.5) * 0.04, h = 1 + (n1(u * 9 + ix * 1.7, v * 9 + iy * 2.3) - 0.5) * 0.5;
-    if (e < 3.4) { if (e < 1.3) { var j = 0.94 + (n3(u * 150, v * 150) - 0.5) * 0.2; r = 186 * j; g = 186 * j; b = 182 * j; ro = 0.9; h = 0; } else h *= (e - 1.3) / 2.1; }
+    var tl = 1 + (hash2(ix, iy, seed) - 0.5) * 0.018, m = (n2(u * 40, v * 40) - 0.5) * 0.012 + (cor[2] < 225 ? (n1(u * 9 + ix * 1.7, v * 9 + iy * 2.3) - 0.5) * 0.05 : 0), r = cor[0] * tl * (1 + m), g = cor[1] * tl * (1 + m), b = cor[2] * tl * (1 + m), ro = 0.11 + (n2(u * 40, v * 40) - 0.5) * 0.04, h = 1 + (n1(u * 9 + ix * 1.7, v * 9 + iy * 2.3) - 0.5) * 0.5;
+    if (e < 3.4) { if (e < 1.3) { var j = 0.94 + (n3(u * 150, v * 150) - 0.5) * 0.2; r = cor[0] * 0.78 * j; g = cor[1] * 0.78 * j; b = cor[2] * 0.77 * j; ro = 0.9; h = 0; } else h *= (e - 1.3) / 2.1; }
     q.r = r; q.g = g; q.b = b; q.ro = ro; q.h = h;
   }, { ro: true, rel: 1.3 });
 }
@@ -320,12 +345,13 @@ function* texGranito(S, seed, base, salp) {
 }
 /* pintura: variação de tom quase invisível + relevo de rolo (fino) ou de grafiato (riscado, para fora) */
 function* texPintura(S, seed, grafiato) {
-  var n1 = reticula(seed, 4, 4), n2 = reticula(seed + 1, 17, 17), n3 = reticula(seed + 2, 110, 110), n4 = reticula(seed + 3, 256, 256), n5 = reticula(seed + 4, 180, 14);
+  var n1 = reticula(seed, 4, 4), n2 = reticula(seed + 1, 17, 17), n3 = reticula(seed + 2, 110, 110), n4 = reticula(seed + 3, 256, 256), n5 = reticula(seed + 4, 180, 14), n6 = reticula(seed + 5, 56, 56);
   return yield* pintar(S, function (u, v, q) {
     var m = (n1(u * 4, v * 4) - 0.5) * (grafiato ? 0.06 : 0.022) + (n2(u * 17, v * 17) - 0.5) * (grafiato ? 0.04 : 0.012), c = 247 * (1 + m);
     q.r = c; q.g = c; q.b = c;
-    q.h = grafiato ? n5(u * 180, v * 14) * 0.7 + n3(u * 110, v * 110) * 0.3 : n3(u * 110, v * 110) * 0.6 + n4(u * 256, v * 256) * 0.4;
-  }, { rel: grafiato ? 2.4 : 1.5 });
+    /* por fora: massa texturada (grãos de 1 a 3 cm, como chapisco fino desempenado), não riscos */
+    q.h = grafiato ? Math.pow(n6(u * 56, v * 56), 1.5) * 0.55 + n3(u * 110, v * 110) * 0.45 + (n5(u * 180, v * 14) - 0.5) * 0.12 : n3(u * 110, v * 110) * 0.6 + n4(u * 256, v * 256) * 0.4;
+  }, { rel: grafiato ? 2.6 : 1.5 });
 }
 function* texConcreto(S, seed) {
   var n1 = reticula(seed, 5, 5), n2 = reticula(seed + 1, 30, 30), n3 = reticula(seed + 2, 190, 190);
@@ -371,13 +397,6 @@ function texFachada(seed, cor) {
     }
   }
   return { map: texDe(c, true), emi: texDe(e, true) };
-}
-function* texMata(S, seed) {
-  var n1 = reticula(seed, 7, 7), n2 = reticula(seed + 1, 26, 26), n3 = reticula(seed + 2, 90, 90);
-  return yield* pintar(S, function (u, v, q) {
-    var a = n1(u * 7, v * 7) * 0.4 + n2(u * 26, v * 26) * 0.38 + n3(u * 90, v * 90) * 0.22, t = clamp((a - 0.3) * 2.2, 0, 1);
-    q.r = 30 + t * 62; q.g = 56 + t * 78; q.b = 24 + t * 30; q.h = a;
-  }, { rel: 3 });
 }
 function* texAsfalto(S, seed) {
   var n1 = reticula(seed, 6, 6), n2 = reticula(seed + 1, 200, 200);

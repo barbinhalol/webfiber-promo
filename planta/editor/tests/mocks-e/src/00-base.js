@@ -48,6 +48,46 @@ function pontoEmPoli(p, x, y) {
   }
   return c;
 }
+function voltas(p, x, y) {            // número de voltas do polígono em torno do ponto (≠ 0 = dentro, mesmo se o contorno se cruza)
+  var w = 0, i, j, n = p.length, a, b;
+  for (i = 0, j = n - 1; i < n; j = i++) {
+    a = p[j]; b = p[i];
+    if (a[1] <= y) { if (b[1] > y && (b[0] - a[0]) * (y - a[1]) - (x - a[0]) * (b[1] - a[1]) > 0) w++; }
+    else if (b[1] <= y && (b[0] - a[0]) * (y - a[1]) - (x - a[0]) * (b[1] - a[1]) < 0) w--;
+  }
+  return w;
+}
+/* Colunas: dentes retangulares pequenos que entram no cômodo (lados de 5 a 60 cm). Devolve o contorno SEM os dentes
+   (ou null se não houver nenhum): serve para a parede por trás da coluna ficar maciça e a fachada ficar reta. */
+function semDentes(pts) {
+  var MAXC = 0.66, p = pts.slice(), mudou = false, volta, n, s, i, k, m, j, ok, Z, P, N, X, d1x, d1y, d2x, d2y, cr, t, I, cadeia, novo, longo, rel, fora;
+  function reflexo(q, a) { var a2 = q[(a + q.length - 1) % q.length], b2 = q[a], c2 = q[(a + 1) % q.length]; return ((b2[0] - a2[0]) * (c2[1] - b2[1]) - (b2[1] - a2[1]) * (c2[0] - b2[0])) * s < -1e-9; }
+  for (volta = 0; volta < 40; volta++) {
+    n = p.length; if (n < 5) break;
+    s = sinalArea(p) >= 0 ? 1 : -1; ok = false;
+    for (i = 0; i < n && !ok; i++) {
+      if (!reflexo(p, i) || reflexo(p, (i + n - 1) % n)) continue;                 // começo de uma sequência de cantos reentrantes
+      m = 1; while (m < 3 && reflexo(p, (i + m) % n)) m++;
+      if (m > 2 || n - m - 2 < 3) continue;
+      cadeia = []; for (k = -1; k <= m; k++) cadeia.push(p[(i + k + n) % n]);
+      longo = false; for (j = 1; j < cadeia.length; j++) if (hyp(cadeia[j][0] - cadeia[j - 1][0], cadeia[j][1] - cadeia[j - 1][1]) > MAXC) longo = true;
+      if (longo) continue;
+      Z = p[(i - 2 + n) % n]; P = cadeia[0]; N = cadeia[m + 1]; X = p[(i + m + 1) % n];
+      d1x = P[0] - Z[0]; d1y = P[1] - Z[1]; d2x = X[0] - N[0]; d2y = X[1] - N[1]; cr = d1x * d2y - d1y * d2x; novo = [];
+      if (Math.abs(cr) < 1e-6 * (hyp(d1x, d1y) * hyp(d2x, d2y) + 1e-9)) {             // dente no meio da parede: tira só os cantos de dentro
+        for (k = 0; k < n; k++) { fora = false; for (j = 0; j < m; j++) if (k === (i + j) % n) fora = true; if (!fora) novo.push(p[k]); }
+      } else {                                                                      // coluna no canto: volta a ser o canto vivo
+        t = ((N[0] - Z[0]) * d2y - (N[1] - Z[1]) * d2x) / cr; I = [Z[0] + d1x * t, Z[1] + d1y * t];
+        if (hyp(I[0] - P[0], I[1] - P[1]) > MAXC || hyp(I[0] - N[0], I[1] - N[1]) > MAXC) continue;
+        for (k = 0; k < n; k++) { rel = (k - i + 1 + n) % n; if (rel === 0) novo.push(I); else if (rel > m + 1) novo.push(p[k]); }
+      }
+      novo = limparPoli(novo);
+      if (novo.length >= 3 && Math.abs(sinalArea(novo)) > Math.abs(sinalArea(p))) { p = novo; ok = true; mudou = true; }
+    }
+    if (!ok) break;
+  }
+  return mudou ? p : null;
+}
 function distSeg(px, py, ax, ay, bx, by) {
   var dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy, t = l2 > 1e-12 ? ((px - ax) * dx + (py - ay) * dy) / l2 : 0;
   t = t < 0 ? 0 : t > 1 ? 1 : t;

@@ -118,7 +118,7 @@ function remendar(mat, modo) {
 /* ---------- materiais (criados uma vez; a casa pode ser refeita sem refazê-los) ---------- */
 var MAT = null, TEX = null;
 /* escala do uv de cada textura: repetições por metro */
-var ESC = { p40: 1 / 2.0, p30: 1 / 1.5, pvar: 1 / 1.5, liso: 1 / 2.4, ppedra: 1 / 2.4, pint: 1 / 1.6, pext: 1 / 1.6, azul: 1 / 1.2, pedra: 1 / 1.25, deck: 1 / 1.5, mad: 1 / 1.4, gran: 1 / 0.9, conc: 1 / 2.2, papel: 1 / 0.9, telha: 1 / 2.0 };
+var ESC = { azulB: 1 / 0.9, tec: 1 / 0.26, couro: 1 / 0.6, fibra: 1 / 0.22, felpa: 1 / 0.5, papelQ: 1 / 1.3, papelS: 1 / 0.9, p40: 1 / 2.0, p30: 1 / 1.5, pvar: 1 / 1.8, liso: 1 / 2.4, ppedra: 1 / 1.8, pint: 1 / 1.6, pext: 1 / 1.6, azul: 1 / 1.2, pedra: 1 / 1.25, deck: 1 / 1.5, mad: 1 / 1.4, gran: 1 / 0.9, conc: 1 / 2.2, papel: 1 / 0.9, telha: 1 / 2.0 };
 function hex(c) { return new T3.Color(c); }                   // cor sRGB -> linear (ColorManagement moderno)
 function* fazerMateriais(S, prog) {
   /* gerador: cada textura é pintada em fatias; prog(fração) faz a tela de espera andar. S = lado das texturas grandes */
@@ -127,29 +127,43 @@ function* fazerMateriais(S, prog) {
   function fis(o) { return remendar(new T3.MeshPhysicalMaterial(o), 0); }
   function comRel(m, tx, f) { if (tx.rel) { m.normalMap = tx.rel; m.normalScale.set(f, f); } return m; }
   function ok() { k++; if (prog) prog(k / N); }
-  t = X.p40 = yield* texLajota(S, 5, [226, 218, 204], 11, { junta: 1.5 * S / 1024, variacao: 0.05, ro: 0.17, corJunta: [158, 152, 142] });
+  t = X.p40 = yield* texLajota(S, 5, [217, 214, 209], 11, { junta: 1.6 * S / 1024, variacao: 0.035, ro: 0.2, corJunta: [122, 119, 114], veio: 0.25, riscos: 0.05 });   // cerâmica cinza-clara 40 cm, escovada
   M.p40 = remendar(comRel(new T3.MeshStandardMaterial({ map: t.map, roughnessMap: t.ro, roughness: 1 }), t, 0.5), 1); ok(); yield;
   t = X.p30 = yield* texLajota(S, 5, [229, 229, 225], 21, { junta: 2 * S / 1024, variacao: 0.035, ro: 0.24, corJunta: [152, 152, 150], veio: 0.3 });
   M.p30 = remendar(comRel(new T3.MeshStandardMaterial({ map: t.map, roughnessMap: t.ro, roughness: 1 }), t, 0.5), 1); ok(); yield;
-  t = X.pvar = yield* texLajota(s2, 5, [208, 192, 162], 31, { junta: 2.2 * s2 / 512, variacao: 0.1, ro: 0.55, corJunta: [130, 122, 108], veio: 0.2, rel: 1.8 });
+  t = X.pvar = yield* texLajota(s2, 4, [228, 215, 192], 31, { junta: 2.0 * s2 / 512, variacao: 0.06, ro: 0.5, corJunta: [150, 140, 124], veio: 0.2, rel: 1.5 });      // varanda: bege 45 cm, assentado a 45°
   M.pvar = comRel(std({ map: t.map, roughnessMap: t.ro, roughness: 1 }), t, 0.8); ok(); yield;
   t = X.liso = yield* texLiso(s2, [204, 208, 210], 41); M.liso = remendar(new T3.MeshStandardMaterial({ map: t.map, roughnessMap: t.ro, roughness: 1 }), 1); ok(); yield;
-  t = X.ppedra = yield* texPedraPiso(S, 51); M.ppedra = comRel(std({ map: t.map, roughnessMap: t.ro, roughness: 1 }), t, 1.0); ok(); yield;
+  t = X.ppedra = yield* texLajota(S, 4, [190, 170, 138], 51, { junta: 5 * S / 1024, variacao: 0.1, ro: 0.72, corJunta: [104, 96, 86], veio: 1.4, rel: 2.2, pedra: 0.5 });   // terraço: lajota bege tipo pedra 45 cm, junta larga
+  M.ppedra = comRel(std({ map: t.map, roughnessMap: t.ro, roughness: 1 }), t, 1.0); ok(); yield;
   t = X.pedra = yield* texPedraParede(S, 61); M.pedra = comRel(std({ map: t.map, roughness: 0.92 }), t, 1.3); ok(); yield;
   t = X.pint = yield* texPintura(s2, 71, false);
   M.pint = comRel(std({ map: t.map, color: hex('#f3efe6'), roughness: 0.9 }), t, 0.13);
   M.teto = comRel(std({ map: t.map, color: hex('#f8f7f3'), roughness: 0.95 }), t, 0.06);
   M.guarda = comRel(std({ map: t.map, color: hex('#f4f2ed'), roughness: 0.8 }), t, 0.12); ok(); yield;
   t = X.pext = yield* texPintura(s2, 81, true);
-  M.pext = comRel(std({ map: t.map, color: hex('#ebe5d9'), roughness: 0.94 }), t, 0.55);
-  M.mureta = comRel(std({ map: t.map, color: hex('#e6dfd0'), roughness: 0.94 }), t, 0.55); ok(); yield;
-  t = X.azul = yield* texAzulejo(s2, 91); M.azul = comRel(std({ map: t.map, roughnessMap: t.ro, roughness: 1 }), t, 0.35); ok(); yield;
+  M.pext = comRel(std({ map: t.map, color: hex('#e6d181'), roughness: 0.94 }), t, 0.6);          // fachada, varanda e terraço: amarelo texturado
+  M.mureta = comRel(std({ map: t.map, color: hex('#e3cd7c'), roughness: 0.94 }), t, 0.6); ok(); yield;
+  t = X.azul = yield* texAzulejo(s2, 91, null, 6, 5); M.azul = comRel(std({ map: t.map, roughnessMap: t.ro, roughness: 1 }), t, 0.35); yield;
+  t = X.azulB = yield* texAzulejo(s2, 93, [218, 208, 192], 2, 2); M.azulB = comRel(std({ map: t.map, roughnessMap: t.ro, roughness: 1 }), t, 0.35); ok(); yield;   // banheiros: revestimento bege grande
   t = X.deck = yield* texMadeira(S, 101, [[58, 40, 28], [102, 74, 52], [142, 108, 78]], 10); M.deck = comRel(std({ map: t.map, roughnessMap: t.ro, roughness: 1 }), t, 1.0); ok(); yield;
   t = X.mad = yield* texMadeira(S, 111, [[112, 76, 46], [164, 120, 78], [198, 158, 112]], 0);
   M.mad = comRel(fis({ map: t.map, roughnessMap: t.ro, roughness: 1, clearcoat: 0.35, clearcoatRoughness: 0.22 }), t, 0.35); ok(); yield;
-  t = X.gran = yield* texGranito(s2, 121, [156, 154, 150], 0.5); M.soleira = std({ map: t.map, roughnessMap: t.ro, roughness: 1 });
-  t = X.granP = yield* texGranito(s2, 131, [26, 26, 29], 0.22); M.granito = fis({ map: t.map, roughnessMap: t.ro, roughness: 1, clearcoat: 0.6, clearcoatRoughness: 0.08 }); ok(); yield;
+  t = X.gran = yield* texGranito(s2, 121, [168, 160, 146], 0.5); M.soleira = std({ map: t.map, roughnessMap: t.ro, roughness: 1 });
+  t = X.granP = yield* texGranito(s2, 131, [150, 143, 124], 0.6); M.granito = fis({ map: t.map, roughnessMap: t.ro, roughness: 1, clearcoat: 0.5, clearcoatRoughness: 0.1 }); ok(); yield;   // bancadas: granito bege-esverdeado
+  t = X.tec = yield* texTecido(256, 171, 26, 1.6, 0.22);
+  M.tecCinza = comRel(fis({ map: t.map, color: hex('#868a90'), roughness: 0.95, sheen: 0.5, sheenRoughness: 0.6, sheenColor: hex('#c9ccd2') }), t, 0.7);
+  M.tecEscuro = comRel(std({ map: t.map, color: hex('#3d4046'), roughness: 0.95 }), t, 0.7);
+  M.tecBege = comRel(fis({ map: t.map, color: hex('#cfc0a4'), roughness: 0.9, sheen: 0.8, sheenRoughness: 0.5, sheenColor: hex('#f1e7d2') }), t, 0.45); yield;
+  t = X.couro = yield* texCouro(256, 181);
+  M.couro = comRel(fis({ map: t.map, color: hex('#a8612c'), roughnessMap: t.ro, roughness: 1, clearcoat: 0.22, clearcoatRoughness: 0.35 }), t, 0.55); yield;
+  t = X.fibra = yield* texTecido(256, 191, 6, 3.2, 0.5); M.fibra = comRel(std({ map: t.map, color: hex('#55585d'), roughness: 0.62 }), t, 1.0); yield;
+  t = X.felpa = yield* texFelpa(256, 201); M.tapete = comRel(fis({ map: t.map, color: hex('#d9c9a9'), roughness: 1, sheen: 1, sheenRoughness: 0.8, sheenColor: hex('#f4ead6') }), t, 1.3); yield;
+  t = X.ornato = yield* texOrnato(128, 211); M.dourado = comRel(std({ map: t.map, color: hex('#c9a04a'), metalness: 0.9, roughness: 0.36 }), t, 0.8); yield;
+  X.papelQ = texPapelDesenho(512, 221, 'pop'); M.papelQ = std({ map: X.papelQ, roughness: 0.85 });
+  X.papelS = texPapelDesenho(512, 231, 'folhas'); M.papelS = std({ map: X.papelS, roughness: 0.85 }); yield;
   t = X.conc = yield* texConcreto(s2, 141); M.conc = comRel(std({ map: t.map, color: hex('#d2cec5'), roughness: 0.95 }), t, 0.6);
+  M.pedraClara = comRel(std({ map: t.map, color: new T3.Color(1.34, 1.31, 1.22), roughness: 0.94 }), X.pedra, 1.7);        // colunas do aparador: pedra clara, com o relevo dos filetes
   t = X.papel = yield* texPapel(s2, 151); M.papel = comRel(std({ map: t.map, roughness: 0.88 }), t, 0.3);
   t = X.telha = yield* texTelha(256); M.telha = comRel(std({ map: t.map, roughness: 0.85 }), t, 1.0); ok(); yield;
   X.past = (yield* texPastilha(s2, 161)).map; X.ondas = yield* texOndas(256); UNI.uOndas.value = X.ondas; UNI.uPast.value = X.past;
@@ -160,7 +174,16 @@ function* fazerMateriais(S, prog) {
   M.louca = fis({ color: hex('#f6f6f3'), roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.04 });
   M.preto = fis({ color: hex('#161618'), roughness: 0.42, clearcoat: 0.3, clearcoatRoughness: 0.2 });
   M.armario = fis({ color: hex('#ece9e2'), roughness: 0.4, clearcoat: 0.3, clearcoatRoughness: 0.2 });
-  M.alu = std({ color: hex('#1d1d1f'), metalness: 0.75, roughness: 0.38 });
+  M.alu = std({ color: hex('#c2c5c8'), metalness: 0.9, roughness: 0.46 });                       // esquadrias: alumínio natural
+  M.ferro = std({ color: hex('#1b1b1d'), metalness: 0.7, roughness: 0.45 });
+  M.nogueira = comRel(fis({ map: X.mad.map, color: new T3.Color(0.5, 0.36, 0.3), roughnessMap: X.mad.ro, roughness: 1, clearcoat: 0.25, clearcoatRoughness: 0.3 }), X.mad, 0.35);
+  M.laminado = comRel(fis({ map: X.mad.map, color: new T3.Color(0.24, 0.2, 0.19), roughnessMap: X.mad.ro, roughness: 1, clearcoat: 0.25, clearcoatRoughness: 0.3 }), X.mad, 0.35);   // tampo e nichos da cozinha: laminado imitando nogueira escura (fotos)
+  M.verde = fis({ color: hex('#93bd2c'), roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.15, side: T3.DoubleSide });
+  M.vermelho = fis({ color: hex('#b3261d'), roughness: 0.4, clearcoat: 0.5, clearcoatRoughness: 0.2 });
+  M.acBege = std({ color: hex('#ddd3b6'), roughness: 0.55 });
+  M.planta = std({ color: hex('#356f2c'), roughness: 0.6, side: T3.DoubleSide });
+  M.persiana = std({ color: hex('#18181b'), roughness: 0.75, side: T3.DoubleSide });
+  M.vidroBloco = fis({ color: hex('#a9bcb8'), roughness: 0.12, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.05 });
   M.inox = std({ color: hex('#c9ccd0'), metalness: 1, roughness: 0.28 });
   M.cromo = std({ color: hex('#dfe2e6'), metalness: 1, roughness: 0.12 });
   M.espelho = remendar(new T3.MeshStandardMaterial({ color: hex('#f1f4f5'), metalness: 1, roughness: 0.02 }), 3);
@@ -169,11 +192,12 @@ function* fazerMateriais(S, prog) {
   M.borracha = std({ color: hex('#2a2b2d'), roughness: 0.8 });
   function vd(op, cor) { return remendar(new T3.MeshPhysicalMaterial({ color: cor || 0x000000, roughness: 0.03, metalness: 0, transparent: true, opacity: op, depthWrite: false, side: T3.DoubleSide,
     blending: T3.CustomBlending, blendSrc: T3.OneFactor, blendDst: T3.OneMinusSrcAlphaFactor, blendEquation: T3.AddEquation }), 0); }
-  M.vidro = vd(0.06); M.vidroVerde = vd(0.1, 0x020403);
+  M.vidro = vd(0.06); M.vidroVerde = vd(0.12, 0x030705); M.vidroFume = vd(0.5, 0x2a1309); M.vidroMesa = vd(0.16, 0x050807);   // fumê: portas de correr
   M.luzOn = new T3.MeshBasicMaterial({ color: new T3.Color(7.5, 6.0, 4.1), fog: false });
   M.luzOff = std({ color: hex('#f4f3ee'), roughness: 0.35 });
   M.luzAuto = M.luzOn;
   MAT = M; TEX = X; ok();
 }
 /* como cada material vira malha: lança sombra? recebe? camada 1 = vidro (fica fora do passe de oclusão) */
-var REGRA = { vidro: { sombra: false, camada: 1, ordem: 5 }, vidroVerde: { sombra: false, camada: 1, ordem: 5 }, agua: { sombra: false, camada: 1 } };
+var REGRA = { vidroFume: { sombra: false, camada: 1, ordem: 5 }, vidroMesa: { sombra: false, camada: 1, ordem: 5 }, tapete: { sombra: false }, papelQ: { sombra: false }, papelS: { sombra: false },
+  vidro: { sombra: false, camada: 1, ordem: 5 }, vidroVerde: { sombra: false, camada: 1, ordem: 5 }, agua: { sombra: false, camada: 1 } };

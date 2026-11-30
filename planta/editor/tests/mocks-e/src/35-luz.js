@@ -14,6 +14,7 @@ function iluminar(casa) {
           if (noRet(esc.B1, x, y, 0.15) || noRet(esc.C, x, y, 0.15)) continue;
           if (noRet(esc.B2, x, y)) { zt = esc.forro(esc.s2(x, y)); if (zt < 2.0 || !c.interno) continue; }
           else if (!c.interno && esc.vao.some(function (r) { return noRet(r, x, y, 0.3); })) continue;
+          if (esc.hall && pontoEmPoli(esc.hall.poli, x, y)) continue;   // o hall rebaixado tem o spot dele
         }
         d = distPoli(c.pts, x, y);
         A.comodos.forEach(function (o) { if (o.interno && o !== c) d = Math.min(d, distPoli(o.fora, x, y)); });
@@ -32,6 +33,7 @@ function iluminar(casa) {
         L.push({ x: best[0], y: best[1], z: best[3] - 0.13, cor: quente, pot: 16 * clamp(Math.sqrt(area / n / 9), 0.55, 1.15), alc: 5.6, andar: i, reg: c.id, tipo: 'plafon', sempre: false });
       }
     });
+    if (i === 0 && esc && esc.hall) L.push({ x: esc.hall.centro[0], y: esc.hall.centro[1], z: esc.hall.z - 0.05, cor: quente, pot: 6.5, alc: 3.4, andar: 0, reg: esc.hall.reg, tipo: 'plafon', spot: true, sempre: false });
     /* arandelas na parede de fora, ao lado de cada porta de correr que dá para a varanda ou o terraço */
     A.vaos.forEach(function (v) {
       if (v.tipo !== 'correr') return;
@@ -46,8 +48,13 @@ function iluminar(casa) {
       });
     });
   });
-  if (casa.piscina) { var r = casa.piscina.r; L.push({ x: (r.x0 + r.x1) / 2, y: (r.y0 + r.y1) / 2, z: casa.piscina.zAgua + 0.3, cor: [0.2, 0.72, 1.0], pot: 9, alc: 4.6, andar: casa.piscina.andar, reg: 'piscina', tipo: 'piscina', sempre: false }); }
-  if (L.length > N_LAMP) L.length = N_LAMP;
+  if (L.length > N_LAMP - 1) L.length = N_LAMP - 1;                    // fica um lugar para a luz da piscina
+  L.forEach(function (l, k) { l.k = k; });
+}
+function luzDaPiscina(casa) {                                         // depois dos móveis: é o croqui dos móveis que diz onde fica a piscina
+  var L = casa.lampadas, r;
+  if (!casa.piscina || L.length >= N_LAMP) return;
+  r = casa.piscina.r; L.push({ x: (r.x0 + r.x1) / 2, y: (r.y0 + r.y1) / 2, z: casa.piscina.zAgua + 0.3, cor: [0.2, 0.72, 1.0], pot: 9, alc: 4.6, andar: casa.piscina.andar, reg: 'piscina', tipo: 'piscina', sempre: false });
   L.forEach(function (l, k) { l.k = k; });
 }
 
@@ -196,32 +203,34 @@ function* atlasLuminarias(casa) {
 function luminarias(casa) {
   var O = casa.obra;
   casa.lampadas.forEach(function (l) {
-    if (l.tipo === 'plafon') {
+    var cmd = null; if (l.tipo === 'plafon') casa.an[l.andar].comodos.forEach(function (c) { if (c.id === l.reg) cmd = c; });
+    if (l.tipo === 'plafon' && cmd && cmd.piso === 30) {               // cozinha (fotos): luminária de placa de vidro quadrada com lâmpadas à vista
+      var zk = l.z + 0.13, mk = O.de(l.sempre ? 'luzAuto' : 'luzTeto');
+      O.de('vidroMesa').caixa(l.x - 0.2, l.y - 0.2, zk - 0.07, l.x + 0.2, l.y + 0.2, zk - 0.062, 1); O.de('inox').caixa(l.x - 0.07, l.y - 0.07, zk - 0.062, l.x + 0.07, l.y + 0.07, zk, 1);
+      [[-0.09, 0], [0.09, 0], [0, 0.09]].forEach(function (d) { mk.peca(new T3.SphereGeometry(0.032, 10, 8), l.x + d[0], l.y + d[1], zk - 0.105); });
+    } else if (l.globo) {                                              // pendente da sala (foto): canopla, haste e um globo de vidro com a lâmpada dentro
+      O.de('inox').peca(new T3.CylinderGeometry(0.06, 0.06, 0.02, 20), l.x, l.y, l.zTeto - 0.01); O.de('inox').tubo([l.x, l.y, l.zTeto - 0.02], [l.x, l.y, l.z + 0.17], 0.006, 6);
+      O.de('inox').peca(new T3.CylinderGeometry(0.035, 0.05, 0.05, 16), l.x, l.y, l.z + 0.165);
+      O.de('vidroMesa').peca(new T3.SphereGeometry(0.2, 28, 18, 0, 6.2832, 0.16, 2.42), l.x, l.y, l.z);
+      O.de(l.sempre ? 'luzAuto' : 'luzTeto').peca(new T3.SphereGeometry(0.045, 12, 10), l.x, l.y, l.z + 0.06);
+    } else if (l.spot) {                                               // spot quadrado embutido no forro rebaixado do hall (foto)
+      O.de(l.sempre ? 'luzAuto' : 'luzTeto').caixa(l.x - 0.055, l.y - 0.055, l.z + 0.042, l.x + 0.055, l.y + 0.055, l.z + 0.05, 1, 16);
+      O.de('laca').caixa(l.x - 0.075, l.y - 0.075, l.z + 0.044, l.x + 0.075, l.y + 0.075, l.z + 0.0505, 1, 31);
+    } else if (l.tipo === 'plafon') {
       var m = O.de(l.sempre ? 'luzAuto' : 'luzTeto'), zt = l.z + 0.13;
       m.peca(new T3.CylinderGeometry(0.15, 0.15, 0.03, 32), l.x, l.y, zt - 0.027);
       O.de('alu').peca(new T3.CylinderGeometry(0.165, 0.165, 0.012, 32, 1, true), l.x, l.y, zt - 0.006);
-    } else if (l.tipo === 'arandela') {
-      var a = O.de('alu').em(l.fx, l.fy, 0, graus(l.tx, l.ty) + (l.nx * -l.ty + l.ny * l.tx >= 0 ? 0 : 180)), e = O.de('luzFora').em(l.fx, l.fy, 0, graus(l.tx, l.ty) + (l.nx * -l.ty + l.ny * l.tx >= 0 ? 0 : 180));
-      a.caixa(-0.05, 0, l.z - 0.1, 0.05, 0.07, l.z + 0.1, 1, 1 | 2 | 8); a.caixa(-0.05, 0, l.z - 0.012, 0.05, 0.07, l.z + 0.012, 1);
-      e.quad([-0.045, 0.005, l.z + 0.099], [0.045, 0.005, l.z + 0.099], [0.045, 0.065, l.z + 0.099], [-0.045, 0.065, l.z + 0.099], [0, 0, 1], [[0, 0], [1, 0], [1, 1], [0, 1]]);
-      e.quad([-0.045, 0.005, l.z - 0.099], [0.045, 0.005, l.z - 0.099], [0.045, 0.065, l.z - 0.099], [-0.045, 0.065, l.z - 0.099], [0, 0, -1], [[0, 0], [1, 0], [1, 1], [0, 1]]);
-      a.em(); e.em();
+    } else if (l.tipo === 'arandela') {                                // arandela redonda tipo tartaruga (foto do terraço)
+      var ga = graus(l.nx, l.ny) , q = new T3.Quaternion().setFromUnitVectors(new T3.Vector3(0, 1, 0), new T3.Vector3(l.nx, 0, -l.ny));
+      var mA = new T3.Matrix4().compose(new T3.Vector3(l.fx + l.nx * 0.02, l.z, -(l.fy + l.ny * 0.02)), q, new T3.Vector3(1, 1, 1)), mB = new T3.Matrix4().compose(new T3.Vector3(l.fx + l.nx * 0.055, l.z, -(l.fy + l.ny * 0.055)), q, new T3.Vector3(1, 0.55, 1));
+      O.de('plastico').geo(new T3.CylinderGeometry(0.1, 0.105, 0.04, 20), mA); O.de('luzFora').geo(new T3.SphereGeometry(0.082, 16, 10), mB);
     }
   });
 }
 /* tudo pronto: uma malha por material */
 function montarCasa(casa) {
-  var G = new T3.Group(), O = casa.obra, cx = { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 };
-  Object.keys(O.m).forEach(function (ch) {
-    var geo = O.m[ch].pronta(), mat = MAT[ch] || (ch === 'luzTeto' || ch === 'luzFora' ? MAT.luzOff : MAT.conc), r = REGRA[ch] || {}, mesh;
-    if (!geo) return;
-    mesh = new T3.Mesh(geo, mat); mesh.name = ch; mesh.userData.chave = ch;
-    mesh.castShadow = r.sombra !== false && ch.indexOf('luz') !== 0; mesh.receiveShadow = ch.indexOf('luz') !== 0;
-    if (r.camada) mesh.layers.set(r.camada);
-    if (r.ordem) mesh.renderOrder = r.ordem;
-    mesh.matrixAutoUpdate = false; mesh.frustumCulled = true;
-    G.add(mesh);
-  });
+  var G = malhasDe(casa.obra, new T3.Group()), cx = { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 };
+  casa.colisaoBase = casa.colisao.map(function (c) { return c.slice(); });            // sem os sofás (que entram e saem)
   casa.an.forEach(function (A) { cx.x0 = Math.min(cx.x0, A.caixa.x0); cx.y0 = Math.min(cx.y0, A.caixa.y0); cx.x1 = Math.max(cx.x1, A.caixa.x1); cx.y1 = Math.max(cx.y1, A.caixa.y1); });
   casa.caixa = cx; casa.altura = casa.an.length * ALT.andar + 0.2;
   casa.grupo = G; casa.obra = null;
@@ -232,9 +241,10 @@ function* levantarCasa(estado) {
   var casa = construirCasa(estado), q = casa._, i;
   yield;
   for (i = 0; i < casa.an.length; i++) { q.pisos(casa.an[i], i); yield; q.paredes(casa.an[i], i); yield; }
-  mobiliar(casa); yield;
-  for (i = 0; i < casa.an.length; i++) { q.vaosDe(casa.an[i], i); yield; q.guardas(casa.an[i], i); yield; }
+  for (i = 0; i < casa.an.length; i++) { q.guardas(casa.an[i], i); yield; }
+  iluminar(casa);                                                     // antes dos móveis: o refletor do terraço fica ao lado de uma arandela
+  mobiliar(casa); luzDaPiscina(casa); yield;
+  for (i = 0; i < casa.an.length; i++) { q.vaosDe(casa.an[i], i); yield; }
   if (casa.esc) { q.escada(); yield; }
-  iluminar(casa);
   return casa;
 }
