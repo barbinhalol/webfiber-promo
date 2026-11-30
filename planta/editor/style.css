@@ -546,6 +546,36 @@ fieldset { border: 0; min-width: 0; }
 .ajustes { display: flex; flex-direction: column; gap: 12px; margin-top: 6px; padding-top: 14px; border-top: 1px solid var(--pl-linha); }
 .ajustes-tit { font-size: 16px; font-weight: 700; line-height: 1.25; }
 
+/* ---------- tela cheia ---------- */
+
+/* botão no topo, na linha das abas (em pé) ou na fila do topo (largo/deitado) */
+.tela-cheia {
+  position: absolute; right: var(--pl-margem-d); bottom: 0; min-height: 44px; padding: 0 8px; display: inline-flex; align-items: center; gap: 6px;
+  border: 0; border-radius: var(--pl-raio-p) var(--pl-raio-p) 0 0; background: transparent; color: var(--pl-apagado);
+  font-size: 14.5px; font-weight: 600; white-space: nowrap; transition: color var(--pl-rapido), background-color var(--pl-rapido);
+}
+.tela-cheia .ico { width: 20px; height: 20px; }
+.tela-cheia:active { background: var(--pl-papel-2); color: var(--pl-tinta); }
+
+/* em tela cheia some tudo o que não é a planta; no 3D fica a imagem e o controle de andar */
+#app.foco .topo, #app.foco .baixo, #app.foco .andar-barra, #app.foco .folha, #app.foco .vazio,
+#app.foco .dica, #app.foco .faixa, #app.foco .aviso { display: none !important; }
+/* reserva do 3D: esconde a interface do Planta.tresd mesmo que ele não tenha o próprio modo de tela cheia */
+#app.foco .p3d-topo, #app.foco .p3d-lado, #app.foco .p3d-dica, #app.foco .p3d-lista { display: none !important; }
+
+.foco-sair {
+  position: fixed; z-index: 30; top: max(10px, env(safe-area-inset-top, 0px)); right: max(10px, env(safe-area-inset-right, 0px));
+  min-width: 44px; height: 44px; padding: 0 11px; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  border: 1px solid rgba(255, 255, 255, .4); border-radius: 22px; background: rgba(19, 27, 38, .5); color: #fff;
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); box-shadow: 0 2px 10px rgba(0, 0, 0, .25);
+  font-size: 14px; font-weight: 600; white-space: nowrap; transition: background-color var(--pl-rapido);
+}
+.foco-sair[hidden] { display: none; }
+.foco-sair .ico { width: 20px; height: 20px; flex: none; }
+.foco-sair span { max-width: 10em; overflow: hidden; transition: max-width .45s ease, opacity .3s ease, margin .45s ease; }
+.foco-sair:not(.foco-sair--rotulo) span { max-width: 0; opacity: 0; margin-left: -7px; }
+.foco-sair:active { background: rgba(19, 27, 38, .75); }
+
 /* ---------- telas largas ---------- */
 
 /* também vale para celular deitado (largo e baixo): o painel vai para o lado e as barras ficam numa linha só */
@@ -557,12 +587,13 @@ fieldset { border: 0; min-width: 0; }
   .abas { margin-left: 0; align-items: stretch; }
   .aba { min-height: 55px; padding: 0 16px 2px 12px; font-size: 16px; }
   .aba::after { left: 12px; right: 16px; }
+  .tela-cheia { position: static; order: 4; align-self: center; margin-right: -8px; border-radius: var(--pl-raio); }
   .andar-barra { justify-content: flex-start; top: 14px; }
   .aviso { top: 80px; right: auto; width: 440px; }
   .dica { bottom: 16px; }
   .baixo { flex-direction: row-reverse; align-items: center; justify-content: space-between; gap: 24px; padding-top: 8px; padding-bottom: 8px; }
   .modos { grid-template-columns: repeat(3, 150px); }
-  .ferramentas { grid-template-columns: repeat(4, auto); gap: 6px; }
+  .ferramentas { grid-template-columns: repeat(5, auto); gap: 6px; }
   .ferr { flex-direction: row; gap: 8px; padding: 0 14px; font-size: 14px; min-height: 48px; }
   .conta { position: static; box-shadow: none; }
   .folha, .folha--alta {
@@ -585,9 +616,11 @@ fieldset { border: 0; min-width: 0; }
   @keyframes pl-entra { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }
 }
 
-/* celular deitado: tudo mais baixo, painel com metade da largura, ferramentas só com o ícone */
-@media (min-width: 600px) and (max-width: 859px) and (max-height: 540px) {
+/* celular deitado: tudo mais baixo, painel com metade da largura, ferramentas só com o ícone, sem o painel de ajuda */
+@media (min-width: 600px) and (max-height: 540px) {
   .topo { min-height: 48px; gap: 14px; }
+  .topo-titulo { display: none; }
+  .vazio { display: none !important; }
   .aba { min-height: 47px; padding: 0 12px 2px 8px; font-size: 15px; }
   .aba::after { left: 8px; right: 12px; }
   .estado { font-size: 12px; }
@@ -605,7 +638,7 @@ fieldset { border: 0; min-width: 0; }
   .baixo { gap: 10px; padding-top: 4px; padding-bottom: 4px; }
   .modos { grid-template-columns: repeat(3, minmax(0, 124px)); }
   .modo { min-height: 44px; font-size: 15px; }
-  .ferramentas { grid-template-columns: repeat(4, 48px); gap: 2px; }
+  .ferramentas { grid-template-columns: repeat(5, 48px); gap: 2px; }
   .ferr { min-height: 44px; padding: 0; }
   .ferr > span:not(.conta) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .conta { position: absolute; top: 1px; left: 26px; }
@@ -613,7 +646,9 @@ fieldset { border: 0; min-width: 0; }
 }
 
 @media (hover: hover) {
-  .aba:not(.ativa):hover { color: var(--pl-tinta); }
+  .aba:not(.ativa):hover, .tela-cheia:hover { color: var(--pl-tinta); }
+  .tela-cheia:hover { background: var(--pl-papel-2); }
+  .foco-sair:hover { background: rgba(19, 27, 38, .7); }
   .andar-btn:not(.ativa):hover, .zoom-btn:hover, .ferr:not(:disabled):hover, .btn-x:hover, .lado:hover, .lista-item:hover, .ficha:hover, .btn-mini:not(.btn-mini--cheio):not(.btn-mini--perigo):not(:disabled):hover, .btn--linha:not(:disabled):hover, .btn--icone:not(:disabled):hover { background: var(--pl-papel-2); }
   .modo:not(.ativa):hover, .opcao input:not(:checked):hover + span { background: var(--pl-linha); }
   .passo:not(:disabled):hover { border-color: var(--pl-tinta); }
@@ -621,6 +656,7 @@ fieldset { border: 0; min-width: 0; }
 }
 
 @media (max-width: 389px) {
+  .tela-cheia span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .topo-titulo { font-size: 11px; letter-spacing: .06em; }
   .estado { font-size: 12px; gap: 4px; }
 }

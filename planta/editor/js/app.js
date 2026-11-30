@@ -38,6 +38,7 @@ window.Planta = window.Planta || {};
   var avisoTimer = 0, ultimaMargem = '', margemTimer = 0, dicaMedidas = false;
   var coluna = null;                // diálogo de coluna aberto: { andarId, regiaoId, i }
   var dedoNaPlanta = { naPlanta: false, tipo: 'mouse', desceu: 0, soltou: 0, evento: 0 };   // último aperto: começou na planta? (barra o "clique fantasma")
+  var foco = { ligado: false, auto: false, real: false, rotulo: 0, orientacao: null, giro: 0 };   // tela cheia: ligado; ligou ao deitar o celular; o navegador entrou em tela cheia de verdade
 
   /* ---------------------------------------------------------------- utilidades */
 
@@ -74,6 +75,7 @@ window.Planta = window.Planta || {};
   function telaLarga() { try { return window.matchMedia('(min-width: 860px), (min-width: 600px) and (max-height: 540px)').matches; } catch (e) { return false; } }
   function larguraDoPainel() { var w = palco ? palco.clientWidth : 1280; return (w < 860) ? Math.min(396, Math.round(w * 0.5)) : 396; }
   function dedo() { try { return window.matchMedia('(hover: none), (pointer: coarse)').matches; } catch (e) { return true; } }
+  function baixa() { try { return window.matchMedia('(max-height: 540px)').matches; } catch (e) { return false; } }
 
   function fmt(m) { return M.formatar(m); }
   function fmtArea(a) {
@@ -371,6 +373,7 @@ window.Planta = window.Planta || {};
         var jaAbriu = tresd.abriu;
         T.abrir($('vista3d'), estado, { andarId: andarId });
         tresd.abriu = true;
+        if (typeof T.foco === 'function') T.foco(foco.ligado);
         if (jaAbriu && tresd.sujo && typeof T.atualizar === 'function') T.atualizar(estado);
         tresd.sujo = false;
       } catch (e) {
@@ -458,14 +461,98 @@ window.Planta = window.Planta || {};
     if (medida) infoDaMedida();
   }
 
+  /* ---------------------------------------------------------------- tela cheia */
+  // Esconde tudo o que não é a planta (no 3D fica a imagem e o controle de andar) e deixa um botão pequeno para sair.
+  // Deitar o celular liga sozinho; pôr de pé desliga, se foi o celular deitado que ligou. Onde o navegador deixa, o
+  // botão pede também a tela cheia de verdade (some a barra do navegador); onde não deixa, fica a da página.
+  function definirFoco(ligar, comoAuto) {
+    ligar = !!ligar;
+    if (ligar === foco.ligado) { if (ligar && !comoAuto) foco.auto = false; return; }
+    foco.ligado = ligar; foco.auto = ligar && !!comoAuto;
+    app.classList.toggle('foco', ligar);
+    app.dataset.foco = ligar ? (foco.auto ? 'auto' : 'sim') : '';
+    if (!ligar) delete app.dataset.foco;
+    marcar($('btn-tela-cheia'), ligar, 'aria-pressed');
+    var b = $('btn-foco-sair');
+    b.hidden = !ligar;
+    clearTimeout(foco.rotulo);
+    if (ligar) { b.classList.add('foco-sair--rotulo'); foco.rotulo = setTimeout(function () { b.classList.remove('foco-sair--rotulo'); }, 3200); }
+    else b.classList.remove('foco-sair--rotulo');
+    var T = P.tresd;
+    if (abaPrincipal === '3d' && T && typeof T.foco === 'function') { try { T.foco(ligar); } catch (e) { relatar(e); } }
+    if (abaPrincipal === 'croqui') {
+      if (ligar) { fecharAviso(); cancelarArraste(); }
+      ultimaMargem = '';
+      ajustarMargem(true);
+      if (ligar) v('enquadrar');
+    }
+    if (!ligar) sairTelaCheiaReal();
+  }
+  function pedirTelaCheiaReal() {
+    var el = document.documentElement, f = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (!f || document.fullscreenElement || document.webkitFullscreenElement) return;
+    try {
+      var r = f.call(el, { navigationUI: 'hide' });
+      if (r && typeof r.catch === 'function') r.catch(function () { /* o navegador não deixou: fica a tela cheia da página */ });
+    } catch (e) { /* idem */ }
+  }
+  function sairTelaCheiaReal() {
+    var d = document, f = d.exitFullscreen || d.webkitExitFullscreen;
+    if (!f || !(d.fullscreenElement || d.webkitFullscreenElement)) return;
+    try { var r = f.call(d); if (r && typeof r.catch === 'function') r.catch(function () { /* nada */ }); } catch (e) { /* nada */ }
+  }
+  // saiu da tela cheia do navegador (voltar do Android, Esc no computador): sai da nossa também
+  function aoMudarTelaCheiaReal() {
+    if (document.fullscreenElement || document.webkitFullscreenElement) { foco.real = true; return; }
+    if (foco.real) { foco.real = false; if (foco.ligado) definirFoco(false); }
+  }
+  function orientacao() {
+    try { var o = window.screen && window.screen.orientation; if (o && typeof o.type === 'string') return o.type.indexOf('landscape') === 0 ? 'deitado' : 'em-pe'; } catch (e) { /* segue */ }
+    if (typeof window.orientation === 'number') return Math.abs(window.orientation) === 90 ? 'deitado' : 'em-pe';
+    return null;
+  }
+  // o giro do aparelho (não o formato da janela: o teclado aberto deixa a janela "deitada" sem ninguém girar nada)
+  function aoGirar() {
+    clearTimeout(foco.giro);
+    foco.giro = setTimeout(function () {                      // espera a página tomar o tamanho novo
+      var o = orientacao();
+      if (!o || o === foco.orientacao) return;
+      foco.orientacao = o;
+      if (!pronto || !dedo()) return;
+      if (o === 'deitado') { if (!foco.ligado && baixa() && !dialogoAberto()) definirFoco(true, true); }
+      else if (foco.ligado && foco.auto) definirFoco(false);
+    }, 250);
+  }
+  function ligarTelaCheia() {
+    ligar('btn-tela-cheia', 'click', function () {
+      if (foco.ligado) { definirFoco(false); return; }
+      definirFoco(true);
+      pedirTelaCheiaReal();
+    });
+    ligar('btn-foco-sair', 'click', function () { definirFoco(false); });
+    document.addEventListener('fullscreenchange', aoMudarTelaCheiaReal);
+    document.addEventListener('webkitfullscreenchange', aoMudarTelaCheiaReal);
+    foco.orientacao = orientacao();
+    var o = null;
+    try { o = window.screen && window.screen.orientation; } catch (e) { o = null; }
+    if (o && typeof o.addEventListener === 'function') o.addEventListener('change', aoGirar);
+    else window.addEventListener('orientationchange', aoGirar);
+  }
+
   /* ---------------------------------------------------------------- folhas */
 
   function margemAtual() {
+    if (foco.ligado) return { topo: 14, dir: 14, base: 14, esq: 14 };
     var m = { topo: 72, dir: 14, base: 14, esq: 14 };
     var el = folha ? $('folha-' + folha) : null, dica = $('dica');
-    if (telaLarga()) m.dir = larguraDoPainel() + 30;         // com painel lateral o lugar dele é fixo: a planta nunca pula
+    if (telaLarga() && (folha || !baixa())) m.dir = larguraDoPainel() + 30;   // com painel lateral o lugar dele é fixo: a planta nunca pula (celular deitado: só com a folha aberta)
     else if (el && !el.hidden && (folha === 'comodo' || folha === 'parede')) m.base = Math.round(Math.min(el.offsetHeight || 0, (palco ? palco.clientHeight : 600) * 0.62)) + 12;
-    if (dica && !dica.hidden && m.base === 14) m.base = (dica.offsetHeight || 60) + 24;
+    if (telaLarga() && baixa() && !folha) {
+      // celular deitado sem folha aberta: os botões de andar e a dica ficam à esquerda; a planta usa a altura toda ao lado deles
+      var z = palco && palco.querySelector('.andar-barra .zoom'), pr = palco ? palco.getBoundingClientRect() : null;
+      if (z && pr && z.offsetWidth) { m.topo = 14; m.esq = Math.max(m.esq, Math.round(z.getBoundingClientRect().right - pr.left) + 16); }
+      if (dica && !dica.hidden) m.esq = Math.max(m.esq, (dica.offsetWidth || 300) + 24);
+    } else if (dica && !dica.hidden && m.base === 14) m.base = (dica.offsetHeight || 60) + 24;
     return m;
   }
   // Reserva espaço para o que flutua por cima da planta (extra do desenho: vista.margem; se não existir, não faz nada).
@@ -483,7 +570,7 @@ window.Planta = window.Planta || {};
   }
   // Com a folha de um cômodo aberta, a planta chega perto dele: assim as medidas de todas as paredes aparecem.
   function focarSelecao() {
-    if (arraste || !sel || folha !== 'comodo' || modo === 'paredes') return;
+    if (arraste || foco.ligado || !sel || folha !== 'comodo' || modo === 'paredes') return;
     v('focar', sel.regiaoId);
   }
 
@@ -1371,6 +1458,7 @@ window.Planta = window.Planta || {};
     FOLHAS.forEach(function (n) { ligarPuxar($('folha-' + n)); });
 
     document.addEventListener('keydown', function (ev) {
+      if (!ev.defaultPrevented && ev.key === 'Escape' && foco.ligado && !dialogoAberto()) { definirFoco(false); return; }
       if (ev.defaultPrevented || abaPrincipal !== 'croqui') return;
       var alvo = ev.target, escrevendo = alvo && (alvo.tagName === 'INPUT' || alvo.tagName === 'TEXTAREA' || alvo.isContentEditable);
       if (ev.key === 'Escape') {
@@ -1445,6 +1533,7 @@ window.Planta = window.Planta || {};
       v('enquadrar');
       prepararAndares();
       ligarControles();
+      ligarTelaCheia();
       textosDeToque();
     } catch (e) { relatar(e); falhaFatal(); return; }
     renderEstado();
@@ -1471,7 +1560,8 @@ window.Planta = window.Planta || {};
   // Para testes e para o agente que lê a página: só leitura.
   P.app = {
     estado: function () { return estado; },
-    situacao: function () { return { pronto: pronto, andarId: andarId, modo: modo, folha: folha, aba: abaPrincipal, podeEscrever: podeEscrever, salvamento: situacao.estado, onde: situacao.onde, selecionado: sel ? { regiaoId: sel.regiaoId, i: sel.i } : null }; },
+    telaCheia: function (ligar) { if (ligar !== undefined && app) definirFoco(!!ligar); return foco.ligado; },
+    situacao: function () { return { pronto: pronto, andarId: andarId, modo: modo, folha: folha, aba: abaPrincipal, telaCheia: foco.ligado, telaCheiaAuto: foco.auto, podeEscrever: podeEscrever, salvamento: situacao.estado, onde: situacao.onde, selecionado: sel ? { regiaoId: sel.regiaoId, i: sel.i } : null }; },
     vista: function () { return vista; }
   };
 })(window.Planta);

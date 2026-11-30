@@ -32,8 +32,11 @@ Página para corrigir as medidas, ajustar paredes e anotar observações por cô
   medida. A função é `Planta.modelo.inserirColuna`; ela recusa parede inclinada e trecho com porta ou janela.
 - "Reiniciar" volta paredes e colunas ao desenho original; as medidas anotadas e as observações ficam, e dá para desfazer.
 - Os nomes dos cômodos vêm sempre de `js/dados.js`, mesmo para quem já tinha a planta salva.
+- "Tela cheia" (botão no topo, nas duas abas) esconde tudo e deixa só a planta, ou no 3D só a imagem e o controle de
+  andar; "Mostrar botões" volta. Deitar o celular liga sozinho e ficar de pé desliga. Onde o navegador deixa, vira tela
+  cheia de verdade. Deitado, a barra de baixo fica numa linha e a planta usa a altura toda.
 - Testes: `node tests/modelo.test.js`, `node tests/coluna.test.js`, `node tests/anotada.test.js`, `node tests/e2e.js` (Playwright; `--sem-3d` pula a
-  aba 3D) e `node tests/novidades.e2e.js` (etiquetas e pontos, coluna, Reiniciar).
+  aba 3D), `node tests/novidades.e2e.js` (etiquetas e pontos, coluna, Reiniciar) e `node tests/tela-cheia.e2e.js`.
 
 ### Aba "Croqui 3D" (`editor/js/tresd.js`)
 
