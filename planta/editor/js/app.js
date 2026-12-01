@@ -35,7 +35,7 @@ window.Planta = window.Planta || {};
   var prefs = { dica: false, andar: null };
   var rascunhos = {};             // 'a1:sala' -> texto ainda não guardado
   var tresd = { abriu: false, sujo: false, ouvindo: false, andar: null };
-  var avisoTimer = 0, ultimaMargem = '', margemTimer = 0, dicaMedidas = false;
+  var avisoTimer = 0, ultimaMargem = '', margemTimer = 0, focoTimer = 0, dicaMedidas = false;
   var entrada = { ativa: false, veu: false, timer: 0, recepcao: false };   // abertura direta no passeio 3D (ver entrar())
   var coluna = null;                // diálogo de coluna aberto: { andarId, regiaoId, i }
   var dedoNaPlanta = { naPlanta: false, tipo: 'mouse', desceu: 0, soltou: 0, evento: 0 };   // último aperto: começou na planta? (barra o "clique fantasma")
@@ -244,6 +244,50 @@ window.Planta = window.Planta || {};
     if (conf && Math.abs(m.valor - l.comp) > 0.005) sub += ' · no desenho ≈ ' + fmt(l.comp);
     return { conf: conf, valor: valor, anotada: m && typeof m.valor === 'number' ? m.valor : null, desatualizada: !!(m && m.desatualizada && !conf), texto: (conf ? '' : '≈ ') + fmt(valor), sub: sub, alerta: alerta,
       so: !!(conf && m.so), nota: (m && typeof m.nota === 'string') ? m.nota : '' };
+  }
+
+  /* ---------------------------------------------------------------- parede livre (medida útil) */
+
+  // "porta do banho suíte", "porta da cozinha", "porta de entrada": o nome da abertura vem do dados.js, em minúsculas
+  var NOME_FEMININO = /^(sala|su[ií]te|cozinha|varanda|circula[cç][aã]o|[aá]rea|lavanderia|copa|despensa|garagem|sacada)(?=\s|$)/i;
+  function nomeDaPorta(nome) {
+    var n = String(nome == null ? '' : nome).replace(/\s+/g, ' ').trim();
+    if (!n) return 'porta';
+    if (/^entrada$/i.test(n)) return 'porta de entrada';
+    return 'porta ' + (NOME_FEMININO.test(n) ? 'da ' : 'do ') + n;
+  }
+  function juntar(l) { return l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1]; }
+  // Frase curta sobre quanto de parede sobra para encostar móvel naquele lado, e o que tira parede dali.
+  // Devolve null quando não há nada a dizer (lado inteiro livre e sem janela). A conta é do modelo, pelo desenho:
+  // se a pessoa anotou uma medida diferente da do desenho para esse lado, a frase avisa ("pelo desenho").
+  function infoLivre(aId, reg, l) {
+    if (typeof M.livres !== 'function') return null;
+    var r = null;
+    try { r = M.livres(estado, aId, reg.id, l.i); } catch (e) { relatar(e); }
+    if (!r) return null;
+    var tiram = [], janelas = [];
+    (r.vaos || []).forEach(function (x) {
+      var t = ' (' + fmt(x.tam) + ')';
+      if (x.tipo === 'janela') janelas.push('janela' + t);
+      else if (x.tipo === 'correr') tiram.push('porta de correr' + t);
+      else if (x.tipo === 'vao') tiram.push('passagem sem porta' + t);
+      else tiram.push(nomeDaPorta(x.nome) + t);
+    });
+    (r.folhas || []).forEach(function (x) { tiram.push('a ' + nomeDaPorta(x.nome) + ' abre encostada aqui (' + fmt(x.tam) + ')'); });
+    (r.escadas || []).forEach(function (x) { tiram.push('a escada encosta aqui (' + fmt(x.tam) + ')'); });
+    if (!tiram.length && !janelas.length) return null;
+    if (!tiram.length) return { titulo: 'Tem ' + juntar(janelas), resto: '', texto: 'Tem ' + juntar(janelas) };
+    var m = (estado.medidas || {})[M.chave(aId, reg.id, l.i)];
+    var outra = !!(m && m.confirmada && typeof m.valor === 'number' && Math.abs(m.valor - l.comp) > 0.005);      // a medida anotada não é a do desenho
+    var trechos = (r.trechos || []).slice().sort(function (p, q) { return q.tam - p.tam; }).map(function (t) { return fmt(t.tam); });
+    var titulo = trechos.length ? (outra ? 'Livre pelo desenho: ' : 'Livre: ') + juntar(trechos) : 'Sem parede livre' + (outra ? ' pelo desenho' : '');
+    var resto = tiram.concat(janelas).join(' · ');
+    return { titulo: titulo, resto: resto, texto: titulo + ' · ' + resto };
+  }
+  function livreEl(info, classe) {
+    var e = cria('span', { classe: classe }, [cria('strong', { texto: info.titulo })]);
+    if (info.resto) e.appendChild(document.createTextNode(' · ' + info.resto));
+    return e;
   }
 
   /* ---------------------------------------------------------------- avisos, dica, estado do salvamento */
@@ -618,8 +662,12 @@ window.Planta = window.Planta || {};
     focarSelecao();
   }
   // Com a folha de um cômodo aberta, a planta chega perto dele: assim as medidas de todas as paredes aparecem.
-  function focarSelecao() {
+  // Com o mouse espera o tempo de um duplo clique: se a planta andasse logo depois do 1º clique, o 2º cairia em outro
+  // cômodo e abririam as observações dele.
+  function focarSelecao(ja) {
+    clearTimeout(focoTimer);
     if (arraste || foco.ligado || !sel || folha !== 'comodo' || modo === 'paredes') return;
+    if (ja !== true && dedoNaPlanta.tipo === 'mouse' && Date.now() - dedoNaPlanta.soltou < 450) { focoTimer = setTimeout(function () { focarSelecao(true); }, 460); return; }
     v('focar', sel.regiaoId);
   }
 
@@ -703,13 +751,15 @@ window.Planta = window.Planta || {};
       var b = cria('button', { type: 'button', id: 'lado-' + l.i, classe: 'lado' + (info.conf ? ' lado--ok' : '') + (sel.i === l.i ? ' ativa' : ''), dados: { i: l.i } });
       b.appendChild(mini(reg, l.i, 40));
       var linhas = [nomes[l.i], cria('span', { classe: 'lado-sub' + (info.alerta ? ' lado-sub--alerta' : ''), texto: info.sub })];
+      var livre = infoLivre(andarId, reg, l);
+      if (livre) linhas.push(livreEl(livre, 'lado-livre'));
       if (info.nota) linhas.push(cria('span', { classe: 'lado-nota', texto: info.nota }));
       b.appendChild(cria('span', { classe: 'lado-nome' }, linhas));
       var val = cria('span', { classe: 'lado-valor' }, [valorEl(info.texto)]);
       if (info.conf) val.appendChild(icone(I_CERTO, 'selo-ok'));
       b.appendChild(val);
       b.appendChild(icone(I_SETA));
-      b.setAttribute('aria-label', nomes[l.i] + ': ' + info.texto + ', ' + info.sub + (info.nota ? '. Anotação: ' + info.nota : '') + '. Anotar medida.');
+      b.setAttribute('aria-label', nomes[l.i] + ': ' + info.texto + ', ' + info.sub + (livre ? '. ' + livre.texto : '') + (info.nota ? '. Anotação: ' + info.nota : '') + '. Anotar medida.');
       ul.appendChild(cria('li', null, [b]));
     });
   }
@@ -1069,6 +1119,8 @@ window.Planta = window.Planta || {};
     else if (info.desatualizada) t = 'No desenho agora: ≈ ' + fmt(l.comp) + '. Você tinha medido ' + fmt(info.anotada) + ', mas um ajuste depois mudou este lado.';
     else t = 'No desenho agora: ≈ ' + fmt(l.comp) + ' (estimada)';
     $('medida-atual').textContent = t;
+    var livre = infoLivre(medida.andarId, reg, l), elLivre = $('medida-livre');
+    if (elLivre) { elLivre.textContent = ''; elLivre.hidden = !livre; if (livre) elLivre.appendChild(livreEl(livre, 'medida-livre-texto')); }
     mini(reg, l.i, 48, $('medida-mini'));
     leituraDaMedida();
   }

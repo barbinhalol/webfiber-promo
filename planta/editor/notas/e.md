@@ -643,3 +643,122 @@ coordenação que só leio: `tela-cheia.e2e.js` 13/13 e `decoracao.e2e.js` 7/7. 
   materiais antigos além do guia (`tela` e `louca`).
 - **Dedo de verdade, vibração e placa de vídeo de verdade**: como antes, nada disso foi testado; capturas com qualidade forçada.
 - **Loteria do clique no fim da montagem** (acima): medida e explicada, não resolvida.
+
+
+---
+
+# ETAPA 4, PARTE 1 — o 3D na planta oficial (base 3)
+
+A 2ª leva da etapa 3 foi conferida e publicada pela coordenação (PR #13; cópia em `rev/tresd.etapa3b2.js`). Esta parte adapta o
+`tresd.js` à base 3 (`js/dados.js` reescrito pelas plantas oficiais; paredes de 10 cm) e à regra da pessoa: **fotos e vídeo valem mais
+que a planta** (a planta manda nas medidas das paredes; o formato das coisas vem das fotos).
+
+## O que mudou no `tresd.js`
+- **Escada** (`10-planta.js`, `30-casa.js`): usa `escadas[0].inteira` quando existe. A escada já não encosta na parede do fundo; o
+  "cômodo da escada" (`esc.cm`) passou a ser o do lado aberto do 2º lance (a sala) e o código descobre, pela geometria, que cômodos
+  passam **por baixo** dela (`esc.sob`): o banheiro (debaixo do leque e do começo do lance) e o lavabo.
+  - Parede atrás do lance e do leque (y = 0,54), do degrau ao teto: é a "parede dos quadros" da foto; pinta-se como parede da sala.
+    O lado do leque (x = 3,0) fecha onde a parede da sala acaba; o papel de parede segue por ele até o canto. No fim do lance, o vão
+    debaixo dele fecha de frente para o hall (a quina branca da foto).
+  - As paredes dos cômodos de baixo que ficam dentro da pegada da escada param no forro do lance; a parede sul da sala (y = 1,03), que
+    na planta atravessa a escada, deixou de ser desenhada (ficava em pé no meio dos degraus) e de ser parede de pintar.
+  - **Banheiro e lavabo**: debaixo do lance ganham o forro inclinado do próprio lance e, por cima dele, a parede até o teto; debaixo do
+    leque (de 0,4 a 0,95 m de altura) fica fechado do chão ao teto. A pessoa só entra debaixo do lance onde há 1,80 m de altura
+    (`ESCADA.alturaLivre`); o resto barra. Nada da escada aparece dentro deles e nada deles aparece na escada.
+  - As barreiras de luz dos cômodos de baixo não valem dentro da pegada da escada (senão metade dos degraus ficava sem a luz da sala).
+  - **Hall**: o forro rebaixado com o spot continua nascendo da geometria; agora cobre o recanto da entrada e a faixa em frente a ele
+    (x de -0,52 a 0,45; y de -0,25 a 1,42), a 2,20 m.
+- **2º andar**: o vão é o retângulo do lance + leque; guarda-corpo como nas fotos (`ESCADA.guardaSup`: montantes com sapata preta,
+  corrimão branco largo e chato, duas barras intermediárias); **forro rebaixado** por cima do vão e do corredor de 79 cm
+  (`ESCADA.forroSup`: `queda` 0,20 m, `alem` 0 = até a borda norte do vão, 4 spots redondos a 0,38 m da testeira). Os 4 spots são
+  desenhados; a luz é uma fonte só, no meio (o limite é de 24 fontes e a casa usa 22).
+- **Vão sem folha** (`vao: true`): só o requadro e a soleira; passa-se por ele; o papel de parede encosta nele sem guarnição.
+- **Balanço**: onde o 2º andar passa do 1º (cerca de 0,9 m a oeste e sobre o corredor do prédio a sul), a fachada de cima desce até
+  cobrir a borda da laje e a laje ganha o lado de baixo.
+- **Parede de madeira da sala de cima**: quando o painel do croqui ocupa a parede toda, a TV fica por cima do rack, com uma peça
+  preta alta ao lado e três arandelas pequenas no alto (fotos); o rack ficou baixo e comprido, com um friso claro.
+- **Ponta da varanda**: a base 3 dá 1,86 m para a ponta fechada (era 1,20); continua parede cheia com as arandelas, como nas fotos
+  (o limite para "ponta curta" passou de 1,70 para 2,00 m).
+
+## Arrumação padrão ("Móveis originais")
+- **Sala do 1º andar** (fotos antigas): papel na parede leste; painel de TV na parede oeste do trecho estreito; sofá de 2 lugares na
+  parede da varanda e o de 3 de frente para a TV, encostado no papel; tapete entre eles; o **aparador do café** no lugar do `m_console`
+  do croqui (debaixo da escada; o croqui não desenha mais um console à parte); mesinha vermelha logo depois do vão da circulação;
+  lanterna no canto por cima do leque; pendente de globo.
+  - A sala oficial tem 2,34 m de largura nesse trecho (eram 3,00). O sofá de 3 fica a 1,00 m do painel (a regra aceitava 1,20; passou a
+    0,95) e desce um pouco para deixar 45 cm até o sofá de 2 (regra nova `passagem`), senão a porta da varanda ficava fechada.
+- **Sala do 2º andar** (três fotos novas): sofá grande (2,15 m, modelo retrátil) de **camurça caramelo** na parede norte (cor nova
+  `caramelo`, a 7ª amostra de tecido), tapete felpudo claro em frente à porta de correr, **lâmpada no fio** no lugar do plafon, espelho
+  de moldura branca no fundo do corredor (reflete de verdade, como os dos banheiros).
+- **Cozinha**: geladeira logo depois da porta; máquina de lavar ao lado do tanque. **Quartos**: só o que já havia (persiana, pendente
+  e espelho no Quarto Letícia); a decoração deles é a parte 2.
+- Itens de fábrica agora guardam modelo e cor próprios (`m0`, `c0`): "Móveis originais" devolve o sofá caramelo.
+
+## Onde a base 3 contradiz uma foto (para a coordenação decidir)
+1. **Foto `f6cc9195` (escada vista da sala)**: a parede do papel aparece inteira ao lado do 1º degrau, com a mesinha vermelha encostada
+   nela a meio metro do degrau. A base 3 põe ali o **vão da circulação** (y de 1,79 a 2,85, colado ao 1º degrau). Segui a base (sem o
+   vão não se chega aos quartos) e a mesinha foi para depois dele (y de 2,92 a 3,47).
+2. **Parede inclinada**: o chanfro da suíte e a parede inclinada do banho da suíte têm 1° de diferença em `dados.js`; as duas faces de
+   fora se encontram com um degrau de 5 a 10 mm na fachada. Não é fresta; `coluna.test.js` passou a aceitar ponta de face que encosta
+   noutra face a menos de 12 mm.
+3. **Largura da sala do 1º andar**: 2,34 m no trecho da TV. Nas fotos antigas os dois sofás e o painel cabem com folga; aqui cabem
+   justos (1,00 m entre o sofá e o painel).
+
+## Testes atualizados para a base 3 (o que mudou e por quê)
+A cópia de teste `tests/mocks-e/dados-mock.js` passou a ser a base 3 (a base 2 ficou em `saida/dados-mock.base2.js`). Nenhuma
+verificação foi afrouxada sem motivo; onde a expectativa mudou, o motivo é a geometria nova:
+- `passeio.test.js` (mock e real): todos os percursos reescritos (recanto da entrada, vão da circulação, portas, escada em y de 2,02
+  a 0,54, deck e terraço com as bordas novas). **Verificações novas**: passa pelo vão sem folha; entra no lavabo; `esc.sob` (a
+  escada é da sala e passa por cima do banheiro e do lavabo; no lavabo só o trecho com menos de 1,80 m é fechado); não se entra
+  debaixo do trecho baixo do lance nem debaixo do leque pelo banheiro; guarda-corpo do vão pelos dois lados; o corredor de 79 cm dá
+  passagem e leva ao corredor dos quartos. De 57 passou a 65 conferências. Esticar: o lado 3 da sala agora é a parede da varanda (2,22 m).
+- `moveis.test.js`: lista padrão (sofá de 3 e tapete na sala de cima, aparador do café); a coluna do Quarto Letícia fica em x = 3,88;
+  o aperto da sala é 1,80 m no lado 3.
+- `mover.test.js`: o chão livre da sala fica entre o aparador e o painel de TV; o sofá de 2 lugares é levado para lá antes de ser
+  arrastado (na parede da varanda ele não tem para onde ir); câmera mais inclinada no computador.
+- `apoio.test.js`: bancada em x de -2,70 a -2,10; fim da parede do papel no pilar (y = 6,31); TV de parede na parede oeste; o deco
+  `v: 1` de teste usa uma parede que existe (recanto da entrada).
+- `deco.test.js` e `foco.test.js`: o toque na "parede do fundo da escada" vai para y = 0,54; ela agora é um plano só (antes eram a
+  parede do fundo e o trecho por cima do lance, duas faces no mesmo grupo), por isso `faces >= 1` e comprimento 2,54 m.
+- `pecas.test.js`: 7 amostras de tecido (entrou caramelo); a mesa de jantar do teste da jiboia vai para a suíte (não cabe mais na sala).
+- `coluna.test.js`: ver "parede inclinada" acima (ponta que encosta noutra face a menos de 12 mm não é ponta solta).
+- `capturas5.js` e `capturas6.js` (etapa 3) usam coordenadas da base 2 e ficaram só como registro. As desta parte: `capturas7.js`.
+
+## Capturas (`saida/e7-cel-*-400.png` e `saida/e7-pc-*-1280.png`)
+`01-sala-para-a-escada`, `02-recanto-da-entrada`, `02b-porta-do-lavabo`, `03a-lavabo-para-a-escada`, `03b-banheiro-para-a-escada`,
+`04a-circulacao-para-o-norte`, `04b-circulacao-para-o-sul`, `05-no-meio-do-2o-lance`, `06-chegada-ao-2o-andar`,
+`07-do-sofa-para-o-vao`, `08-da-escada-para-o-sofa`, `09-corredor-do-2o-andar`, `10-terraco-deck-piscina`, `11a-fachada-oeste` (o balanço do 2º andar), `11b-fachada-nordeste`, `11c-fachada-sudoeste`,
+`12a-cozinha`, `12b-area-de-servico`, `13a` a `13d` (um por quarto).
+
+### O que ainda está diferente das fotos
+- **Sala de cima × `dee4370f` / `0e1f03f7`**: o sofá da foto é maior e tem chaise (o nosso é o retrátil de 3 lugares, 2,15 m); a
+  madeira da parede é de réguas largas e mais clara; o ar-condicionado da foto é um split comprido (o nosso é o aparelho de janela
+  bege da etapa 1; o split entra na parte 2); falta o quadro de luz cinza ao lado do espelho.
+- **`f7ee6deb`**: o rebaixo, os 4 spots, o guarda-corpo em U e o corredor estão lá; na foto o rebaixo parece um pouco mais raso
+  (por isso `queda` e `alem` são parâmetros).
+- **Escada do 1º andar × `6783a060`**: a parede atrás do lance é branca (na foto está pintada de preto, com os quadros); pinta-se
+  pelo modo Pintar. Os quadros "AMIGOS / FAMÍLIA" não foram feitos.
+- **Banheiro e lavabo**: não há foto; a parte debaixo da escada é suposição (forro inclinado e caixa fechada debaixo do leque).
+
+## O que NÃO foi feito ou verificado
+- **Decoração dos quartos, split, acabamento "ultra realista"**: parte 2.
+- **Luz debaixo da escada no lavabo**: a barreira de luz é em planta; o nicho debaixo do lance recebe a luz da sala, não a do lavabo.
+- **Fachada sul e oeste**: dão para dentro do prédio (corredor); vistas de fora mostram a porta de entrada numa parede amarela, como antes.
+- **Minimapa**: desenha os cômodos e a escada do croqui (`caixas`), sem o trecho que passa por cima dos banheiros.
+- **Aparelho de verdade, dedo, placa de vídeo**: como antes, nada disso foi testado; capturas com qualidade forçada.
+
+## Resultado dos testes no arquivo final (`js/tresd.js` com 487.291 bytes, 5.382 linhas)
+`coluna` 40 (os 10 casos, nenhum pulado), `passeio` 65 (mock) e 65 (real), `moveis` 13, `robustez` 12, `foco` 35, `deco` 48 em
+360×640, 400×820 e 1280×800, `mover` 30 nos dois tamanhos, `apoio` 27 nos dois, `pecas` 54 nos dois, `integra` sem erros nos dois;
+dos roteiros da coordenação que só leio: `tela-cheia.e2e.js` 13/13 e `mocks-c/tresd-pc.js` (clique em "Croqui" em 60 ms, sem erros).
+Não rodei `decoracao.e2e.js` nem `entrada.e2e.js` (usam coordenadas da base 2; a coordenação ajusta), nem `e2e.js`/`novidades.e2e.js`.
+`bash final.sh` refaz tudo; `bash mock.sh` refaz a cópia de teste da planta quando o `js/dados.js` mudar (mudou uma vez durante
+este trabalho: a porta de correr do Quarto Letícia e dois rótulos).
+
+## Números (sem placa de vídeo; três medidas de cada)
+- Montagem em 1280×800: 17,4 / 18,2 / 18,2 s; pior espera da página: 111 / 86 / 120 ms. Em 400×820: 14,1 / 14,8 / 14,8 s; pior
+  espera: 119 / 158 / 441 ms. Cliques fora do 3D: 29 a 98 ms. `fechar()`: 1 ms.
+- A montagem ficou uns 4 s mais longa que a medida da etapa 3 (13 a 14 s e 11 a 12 s). Medi as duas versões na mesma hora (com as
+  capturas rodando ao lado): `tresd` publicado + base 2 = 22,6 e 21,6 s; `tresd` novo + base 3 = 21,6 e 22,6 s. Ou seja, a
+  diferença é da máquina de hoje, não da base 3 nem do código novo.
+- Fontes de luz: 22 de 24.

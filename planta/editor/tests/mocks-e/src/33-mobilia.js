@@ -19,19 +19,19 @@
 var ACABAMENTO = { banho_social: { espelho: 'dourado' } };                // detalhes por cômodo que mudam o desenho de um móvel do croqui
 var MOBILIA = {
   sala: [
-    { item: 'papel', parede: ['L', 'N'], estampa: 'papelS' },                                         // papel de parede da parede leste (foto antiga)
+    { item: 'papel', parede: ['L', 'maior'], estampa: 'papelS' },                                     // papel de parede da parede leste (foto antiga); contorna o vão da circulação e segue até o canto da escada
     { item: 'painel_tv', id: 'tv', parede: ['O', 'N'], ponta: 'S', dist: 0.05, larg: 1.6, prof: 0.42 },   // painel de madeira com prateleira, gavetas e TV
-    { item: 'aparador_cafe', parede: ['S', 'N'], ponta: 'O', dist: 0.32, larg: 1.05, prof: 0.36 },   // cantinho do café: aparador de vidro sob a escada (foto), com a máquina e a bomboniere
-    { item: 'mesinha', id: 'mesinha', aoPe: 0.5, parede: ['L', 'N'], ponta: 'S', dist: 0.05, larg: 0.55, prof: 0.4 },   // mesinha vermelha com abajur ao pé da escada, de costas para a parede do lado dela, a `aoPe` metros do 1º degrau (foto); sem escada, vale a `parede`
-    { item: 'lanterna_parede', parede: ['L', 'N'], ponta: 'S', dist: 0.2 },                             // lanterna branca pendurada num suporte de ferro, no fim da parede do papel (foto); `sobre: 'id'` = por cima de um móvel
+    { item: 'aparador_cafe', parede: ['S', 'N'], ponta: 'O', dist: 0.32, larg: 1.05, prof: 0.36 },   // cantinho do café: aparador de vidro sob a escada (foto); se o croqui tiver o `m_console`, fica no lugar dele
+    { item: 'mesinha', id: 'mesinha', aoPe: 0.5, parede: ['L', 'maior'], ponta: 'S', dist: 0.05, larg: 0.55, prof: 0.4 },   // mesinha vermelha com abajur ao pé da escada, de costas para a parede do lado dela, a `aoPe` metros do 1º degrau ou logo depois do vão (foto); sem escada, vale a `parede`
+    { item: 'lanterna_parede', parede: ['L', 'maior'], ponta: 'S', dist: 0.2 },                         // lanterna branca pendurada num suporte de ferro, no canto da parede do papel por cima do leque (foto)
     { item: 'lustre_globo' },                                                                         // pendente de globo de vidro no lugar do plafon da sala mais longe da escada (foto)
-    { item: 'sofa', id: 'sofa3', lugares: 3, frente: 'tv' },                                          // 3 lugares de frente para a TV
-    { item: 'sofa', id: 'sofa2', lugares: 2, parede: ['N', 'N'], ponta: 'O', dist: 0.05 },            // 2 lugares em L, na parede da varanda
+    { item: 'sofa', id: 'sofa2', lugares: 2, parede: ['N', 'N'], ponta: 'O', dist: 0 },               // 2 lugares em L, na parede da varanda
+    { item: 'sofa', id: 'sofa3', lugares: 3, frente: 'tv', passagem: 0.45 },                          // 3 lugares de frente para a TV, sem fechar a passagem para a porta da varanda
     { item: 'tapete', entre: ['tv', 'sofa3'], larg: 1.9, prof: 1.4 }                                  // tapete felpudo bege
   ],
   cozinha: [
-    { item: 'geladeira', parede: ['L', 'maior'], ponta: 'S', dist: 0, larg: 0.7, prof: 0.68, desliza: 3 },   // do lado oposto à bancada, logo depois da porta
-    { item: 'maquina', parede: ['O', 'maior'], ponta: 'N', dist: 0.02, larg: 0.6, prof: 0.63, desliza: 1.6 } // máquina de lavar na área de serviço, ao lado do tanque
+    { item: 'geladeira', parede: ['L', 'S'], ponta: 'S', dist: 0, larg: 0.7, prof: 0.68, desliza: 3 },   // do lado oposto à bancada, logo depois da porta
+    { item: 'maquina', parede: ['O', 'maior'], ponta: 'N', dist: 0.02, larg: 0.6, prof: 0.63, desliza: 1.6, semFolga: true } // máquina de lavar na área de serviço, ao lado do tanque
   ],
   quarto2: [
     { item: 'persiana' },                                                                             // persiana vertical preta na porta de correr
@@ -42,8 +42,13 @@ var MOBILIA = {
     { item: 'conjunto_fibra', id: 'conjunto' },                                                       // sofá de 2 lugares, mesinha e poltronas de fibra, na ponta fechada da varanda
     { item: 'pendente', cor: 'branco', sobre: 'conjunto' }
   ],
-  sala_sup: [
-    { item: 'sofa', id: 'sofa_sup', lugares: 2, frente: 'croqui:painel' }                             // de frente para o painel de TV de cima
+  sala_sup: [                                                                                         // fotos da sala de cima: a parede de madeira, a TV e o rack vêm do croqui
+    { item: 'sofa', id: 'sofa_sup', lugares: 3, larg: 2.15, prof: 1.0, modelo: 2, cor: 'caramelo', parede: ['N', 'maior'], ponta: 'O', dist: 0.72 },   // sofá grande de camurça caramelo na parede norte
+    { item: 'tapete_porta', larg: 1.15, prof: 0.7 },                                                  // tapete felpudo claro perto da porta de correr
+    { item: 'lampada_fio', sobre: 'sofa_sup' }                                                        // pendente simples (lâmpada no fio) no lugar do plafon
+  ],
+  hall_sup: [
+    { item: 'espelho_moldura', parede: ['O', 'maior'], ponta: 'S', dist: 0.1, larg: 0.55 }            // espelho de moldura branca na parede do fundo do corredor (fotos)
   ],
   terraco: [
     { item: 'refletor' }, { item: 'tijolos_vidro' }
@@ -59,7 +64,7 @@ function mobiliaDasFotos(casa, H) {
   an.forEach(function (A, i) {
     A.vaos.forEach(function (v) {
       if (!v.passa) return;
-      var t = [v.tx, v.ty], n = [v.nx, v.ny], q0 = v.q0 - 0.06, q1 = v.q1 + 0.06, a = 0.8;
+      var t = [v.tx, v.ty], n = [v.nx, v.ny], q0 = v.q0 - (v.tipo === 'correr' ? 0.02 : 0.06), q1 = v.q1 + 0.06, a = 0.8;
       casa.folgas[i].push([soma(v.a, t, q0, n, v.d0 - a), soma(v.a, t, q1, n, v.d0 - a), soma(v.a, t, q1, n, v.d1 + a), soma(v.a, t, q0, n, v.d1 + a)]);
     });
     var e = casa.esc; if (!e) return;
@@ -79,6 +84,10 @@ function mobiliaDasFotos(casa, H) {
       if (reg && A.regiaoEm(p[0], p[1]) !== reg) return false;
       if (!o.semFolga) for (j = 0; j < casa.folgas[i].length; j++) if (casa.folgas[i][j] !== o.menos && pontoEmPoli(casa.folgas[i][j], p[0], p[1])) return false;
       if (!o.sobre) { for (j = 0; j < casa.blocos[i].length; j++) if (noBloco(casa.blocos[i][j], p[0], p[1])) return false; for (j = 0; j < casa.decks[i].length; j++) if (noRet(casa.decks[i][j], p[0], p[1])) return false; }
+    }
+    if (o.passagem) for (j = casa.nFixos[i]; j < casa.blocos[i].length; j++) {            // nem encostado nem com passagem: a menos de `passagem` de outro móvel solto, fecha o caminho
+      b = casa.blocos[i][j]; a = hyp(Math.max(0, b.x0 - c.x1, c.x0 - b.x1), Math.max(0, b.y0 - c.y1, c.y0 - b.y1));
+      if (a > 0.05 && a < o.passagem - 0.005) return false;
     }
     return true;
   }
@@ -119,18 +128,18 @@ function mobiliaDasFotos(casa, H) {
     return { andar: i, zb: i * ALT.andar, larg: larg, prof: prof, cx: c[0], cy: c[1], nx: f[0], ny: f[1], poli: [a, b, soma(b, f, prof), soma(a, f, prof)], ox: a[0], oy: a[1], ang: graus(t[0], t[1]) };
   }
   /* de frente para um alvo (painel de TV): encostado na parede oposta se ela estiver perto; senão solto no meio, sem fechar passagem */
-  function deFrente(A, i, reg, alvo, larg, prof) {
+  function deFrente(A, i, reg, alvo, larg, prof, o) {
     var n = [alvo.nx, alvo.ny], t = [-n[1], n[0]], Fc = soma([alvo.cx, alvo.cy], n, alvo.prof / 2), melhor = null, bd = 1e9, k, s, p, d, lat, c;
     A.faces.forEach(function (f) {
       if (f.frente !== reg || f.nx * n[0] + f.ny * n[1] > -0.97) return;
       var D = (f.a[0] - Fc[0]) * n[0] + (f.a[1] - Fc[1]) * n[1], sc = (Fc[0] - f.a[0]) * f.tx + (Fc[1] - f.a[1]) * f.ty;
       if (D > 0.5 && D < bd && sc > -0.6 && sc < f.comp + 0.6) { bd = D; melhor = { f: f, sc: sc }; }
     });
-    if (melhor && bd - prof >= 1.2 && bd <= 4.6) for (k = 0; k <= 72; k++) {                 // encostado, o mais alinhado possível com o alvo
+    if (melhor && bd - prof >= 0.95 && bd <= 4.6) for (k = 0; k <= 72; k++) {                 // encostado, o mais alinhado possível com o alvo
       s = melhor.sc + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * 0.025 - larg / 2;
       if (s < 0.02 || s + larg > melhor.f.comp - 0.02) continue;
       p = posto(i, melhor.f, s, s + larg, prof);
-      if (cabe(i, p.poli, reg)) return p;
+      if (cabe(i, p.poli, reg, o)) return p;
     }
     for (d = 2.2; d >= 1.19; d -= 0.2) for (k = 0; k <= 16; k++) {
       lat = (k % 2 ? -1 : 1) * Math.ceil(k / 2) * 0.1; c = soma(Fc, n, d + prof / 2, t, lat);
@@ -152,15 +161,27 @@ function mobiliaDasFotos(casa, H) {
   function simples(k) { return function (A, i, reg, L) { var p = naParede(A, i, reg, L, { alto: PECAS[k].alto || null, semFolga: !!L.semFolga }); return p ? item(i, reg, k, p, [p.nx, p.ny]) : null; }; }
   var FAZ = {
     papel: function (A, i, reg, L) {
-      var f = paredeDe(A, reg, L.parede[0], L.parede[1]), m, e = ESC[L.estampa] || 1; if (!f || f.vaos.length) return null;
-      m = O.de(L.estampa).em(f.a[0], f.a[1], i * ALT.andar, graus(f.tx, f.ty)); m.caixa(0.002, -0.004, 0.076, f.comp - 0.002, 0, ALT.pe - 0.056, e, 4 | 1 | 2); m.em(); return {};
+      var f = paredeDe(A, reg, L.parede[0], L.parede[1]), m, e = ESC[L.estampa] || 1, s = 0, z0 = 0.076, z1 = ALT.pe - 0.056, E = casa.esc; if (!f) return null;
+      m = O.de(L.estampa).em(f.a[0], f.a[1], i * ALT.andar, graus(f.tx, f.ty));
+      function tira(a, b, za, zb2) { if (b - a > 0.02 && zb2 - za > 0.02) m.caixa(a, -0.004, za, b, 0, zb2, e, 4 | 1 | 2); }
+      f.vaos.forEach(function (o) {                                    // em volta de cada vão (com a guarnição, se for porta com folha)
+        var g = o.v.ab && o.v.ab.vao ? 0.004 : 0.062;
+        tira(s + 0.002, o.s0 - g, z0, z1); tira(o.s0 - g, o.s1 + g, o.v.z1 + g, z1); if (o.v.z0 > 0.3) tira(o.s0 - g, o.s1 + g, z0, o.v.z0 - g); s = o.s1 + g;
+      });
+      tira(s + 0.002, f.comp - 0.002, z0, z1);
+      if (E && i === 0 && reg === E.cm && f.nx * E.u1[0] + f.ny * E.u1[1] < -0.97 && Math.abs((f.a[0] - E.piv[0]) * E.u1[0] + (f.a[1] - E.piv[1]) * E.u1[1] - E.W1) < 0.03) (function () {   // a parede segue por cima do leque até a parede de trás (base 3)
+        var kA = (f.a[0] - E.piv[0]) * E.u2[0] + (f.a[1] - E.piv[1]) * E.u2[1], kB = (f.b[0] - E.piv[0]) * E.u2[0] + (f.b[1] - E.piv[1]) * E.u2[1], fim = kA > kB ? 0 : f.comp, kb0 = Math.max(kA, kB), sg = kA > kB ? -1 : 1, kb, q, zq;
+        for (kb = kb0; kb < E.W2 - 0.004; kb += 0.05) { q = E.P(E.W1 - 0.01, Math.min(E.W2, kb + 0.025)); zq = E.altura(q[0], q[1]); zq = zq === null ? 0 : Math.ceil(zq / E.h - 1e-6) * E.h;
+          tira(Math.min(fim + sg * (kb - kb0), fim + sg * (Math.min(E.W2 - 0.004, kb + 0.05) - kb0)), Math.max(fim + sg * (kb - kb0), fim + sg * (Math.min(E.W2 - 0.004, kb + 0.05) - kb0)), zq + z0, z1); }
+      })();
+      m.em(); return {};
     },
     painel_tv: simples('painel_tv'),
     mesinha: function (A, i, reg, L) {                                  // ao pé da escada, de costas para a parede do lado do 1º lance; deixa passagem até o 1º degrau e metade da largura da escada livre
       var e = casa.esc, p, k, c, ka, q, f;
       if (e && i === 0 && L.aoPe && A.regiaoEm(e.baixo[0], e.baixo[1]) === reg) {
         for (ka = e.W1 - 0.06; ka < e.W1 + 0.3; ka += 0.01) { q = e.P(ka, -e.len1 - L.aoPe - L.larg / 2); if (A.regiaoEm(q[0], q[1]) !== reg) break; }
-        if (ka < e.W1 + 0.3 && ka - 0.01 - L.prof > 0.4) for (k = 0; k < 7; k++) {          // há parede desse lado e sobra entrada para a escada
+        if (ka < e.W1 + 0.3 && ka - 0.01 - L.prof > 0.3) for (k = 0; k < 16; k++) {         // há parede desse lado e sobra entrada para a escada; se houver um vão logo ali (base 3), fica depois dele
           c = e.P(ka - 0.012 - L.prof / 2, -e.len1 - L.aoPe - k * 0.05 - L.larg / 2); f = [-e.u1[0], -e.u1[1]];
           p = solto(i, c, f, L.larg, L.prof);
           if (cabe(i, p.poli, reg, { menos: casa.chegadaEscada })) { q = e.P(ka - 0.005, -e.len1 - L.aoPe - k * 0.05 - L.larg / 2); p.naParede = { p: q, n: f }; return item(i, reg, 'mesinha', p, f); }
@@ -171,7 +192,13 @@ function mobiliaDasFotos(casa, H) {
       return item(i, reg, 'mesinha', p, [p.nx, p.ny]);
     },
     aparador_cafe: function (A, i, reg, L) {                            // encostado na parede debaixo do 2º lance da escada, a ~60% do lance (foto); sem escada, vale a `parede` da linha
-      var e = casa.esc, p, k, c;
+      var e = casa.esc, p, k, c, cr = null;
+      (A.andar.moveis || []).forEach(function (mv) { if (!cr && mv && /console/i.test(String(mv.id || '')) && mv.pts && mv.pts.length > 1) { var r = ret2(mv.pts); if (A.regiaoEm((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2) === reg) cr = r; } });
+      if (cr) {                                                       // base 3: o croqui diz onde fica (`m_console`); a frente é o lado livre
+        var ld = H.ladoLivre(i, cr), nf = ld === 'x0' ? [-1, 0] : ld === 'x1' ? [1, 0] : ld === 'y0' ? [0, -1] : [0, 1];
+        p = solto(i, [(cr.x0 + cr.x1) / 2, (cr.y0 + cr.y1) / 2], nf, L.larg, L.prof);
+        if (cabe(i, p.poli, reg)) return item(i, reg, 'aparador_cafe', p, nf);
+      }
       if (!e || i !== 0) { p = naParede(A, i, reg, L); return p ? item(i, reg, 'aparador_cafe', p, [p.nx, p.ny]) : null; }
       for (k = 0; k < 12; k++) {
         c = e.P(0, -L.prof / 2 - 0.045, e.len2 * (0.62 - k * 0.03));
@@ -188,7 +215,7 @@ function mobiliaDasFotos(casa, H) {
       casa.itens.push({ k: 'tapete', a: i, r: reg.id, x: +p.cx.toFixed(3), y: +p.cy.toFixed(3), g: +graus(f[0], f[1]).toFixed(1), w: p.larg, d: +p.prof.toFixed(3) }); return p;
     },
     sofa: function (A, i, reg, L) {
-      var t = TAM_SOFA[L.lugares] || TAM_SOFA[2], p = null, alvo;
+      var t = TAM_SOFA[L.lugares] || TAM_SOFA[2], p = null, alvo, ex = {}; t = [L.larg || t[0], L.prof || t[1]]; if (L.modelo) { ex.m = ex.m0 = L.modelo; } if (L.cor) { ex.c = ex.c0 = L.cor; }
       if (L.frente) {
         alvo = postos[L.frente];
         if (!alvo && /^croqui:/.test(L.frente)) (A.andar.moveis || []).forEach(function (m) {
@@ -197,10 +224,10 @@ function mobiliaDasFotos(casa, H) {
           if (A.comodoEm((r.x0 + r.x1) / 2 + n[0] * 0.3, (r.y0 + r.y1) / 2 + n[1] * 0.3) !== reg) return;
           alvo = { cx: (r.x0 + r.x1) / 2, cy: (r.y0 + r.y1) / 2, nx: n[0], ny: n[1], prof: (n[0] ? r.x1 - r.x0 : r.y1 - r.y0) + 0.84 };   // + o rack na frente do painel
         });
-        if (alvo) p = deFrente(A, i, reg, alvo, t[0], t[1]);
+        if (alvo) p = deFrente(A, i, reg, alvo, t[0], t[1], L.passagem ? { passagem: L.passagem } : null);
       } else p = naParede(A, i, reg, { parede: L.parede, ponta: L.ponta, dist: L.dist, larg: t[0], prof: t[1] });
       if (!p) return null;
-      return item(i, reg, L.lugares === 3 ? 'sofa3' : 'sofa2', p, L.frente ? [-alvo.nx, -alvo.ny] : [p.nx, p.ny]);
+      return item(i, reg, L.lugares === 3 ? 'sofa3' : 'sofa2', p, L.frente ? [-alvo.nx, -alvo.ny] : [p.nx, p.ny], ex);
     },
     persiana: function (A, i, reg) {                                    // persiana vertical recolhida ao lado da porta de correr, com o trilho em cima
       var feito = null;
@@ -233,6 +260,7 @@ function mobiliaDasFotos(casa, H) {
       var b = L.sobre ? postos[L.sobre] : null, f, ref, s0, c, m, g, zb = i * ALT.andar;
       if (L.sobre && !b) return null;                                   // a lanterna vai com a mesinha
       if (b && b.naParede) { c = b.naParede.p; f = { nx: b.naParede.n[0], ny: b.naParede.n[1] }; }
+      else if (casa.esc && i === 0 && reg === casa.esc.cm && casa.esc.sob && casa.esc.sob.leque) { c = casa.esc.P(casa.esc.W1, casa.esc.W2 - 0.3); f = { nx: -casa.esc.u1[0], ny: -casa.esc.u1[1] }; zb += 0.15; }   // base 3: no canto da parede do papel, por cima do leque (foto)
       else {
         f = paredeDe(A, reg, L.parede[0], L.parede[1]); if (!f) return null;
         ref = (f.a[0] - f.b[0]) * DIR[L.ponta][0] + (f.a[1] - f.b[1]) * DIR[L.ponta][1] >= 0 ? 0 : 1; s0 = ref ? f.comp - L.dist : L.dist;
@@ -259,6 +287,34 @@ function mobiliaDasFotos(casa, H) {
       });
       if (!melhor) return null;
       melhor.globo = true; melhor.zTeto = melhor.z + 0.13; melhor.z = melhor.zTeto - 0.56; return {};
+    },
+    tapete_porta: function (A, i, reg, L) {                            // tapete no chão, de frente para a metade aberta da porta de correr do cômodo
+      var feito = null;
+      A.vaos.forEach(function (v) {
+        if (feito || v.tipo !== 'correr' || (v.ladoP !== reg && v.ladoN !== reg)) return;
+        var sn = v.ladoP === reg ? 1 : -1, d = sn > 0 ? v.d1 : v.d0, n = [v.nx * sn, v.ny * sn], c = soma(v.a, [v.tx, v.ty], (v.q0 + v.q1) / 2, n, Math.abs(d) + 0.12 + L.prof / 2), p = solto(i, c, n, L.larg, L.prof);
+        if (!cabe(i, p.poli, reg, { semFolga: true, sobre: true })) return;
+        casa.itens.push({ k: 'tapete', a: i, r: reg.id, x: +p.cx.toFixed(3), y: +p.cy.toFixed(3), g: +graus(n[0], n[1]).toFixed(1), w: p.larg, d: p.prof }); feito = p;
+      });
+      return feito;
+    },
+    lampada_fio: function (A, i, reg, L) {                              // lâmpada pendurada no fio (foto da sala de cima): toma o lugar do plafon do cômodo; quem desenha é luminarias()
+      var l = null, b = postos[L.sobre], c;
+      casa.lampadas.forEach(function (q) { if (!l && q.andar === i && q.tipo === 'plafon' && !q.spot && q.reg === reg.id) l = q; });
+      if (!l) return null;
+      if (b) { c = soma([b.cx, b.cy], [b.nx, b.ny], b.prof / 2 + 0.3); if (A.regiaoEm(c[0], c[1]) === reg) { l.x = c[0]; l.y = c[1]; } }
+      l.fio = true; l.zTeto = l.z + 0.13; l.z = l.zTeto - 0.5; return {};
+    },
+    espelho_moldura: function (A, i, reg, L) {                          // espelho de parede com moldura branca larga (fotos do corredor de cima)
+      var f = paredeDe(A, reg, L.parede[0], L.parede[1]), ref, s0, zb = i * ALT.andar, m, z0 = 0.95, z1 = 1.85, mo = 0.07; if (!f) return null;
+      ref = (f.a[0] - f.b[0]) * DIR[L.ponta][0] + (f.a[1] - f.b[1]) * DIR[L.ponta][1] >= 0 ? 0 : 1; s0 = ref ? f.comp - L.dist - L.larg : L.dist;
+      if (s0 < 0.02 || s0 + L.larg > f.comp - 0.02 || !vaoLivre(f, s0 - 0.05, s0 + L.larg + 0.05, 0.8, 2.0)) return null;
+      m = O.de('laca').em(f.a[0], f.a[1], zb, graus(f.tx, f.ty));
+      m.bloco(s0, -0.03, z0, s0 + mo, 0, z1, 0.004, 1); m.bloco(s0 + L.larg - mo, -0.03, z0, s0 + L.larg, 0, z1, 0.004, 1); m.bloco(s0 + mo, -0.03, z0, s0 + L.larg - mo, 0, z0 + mo, 0.004, 1); m.bloco(s0 + mo, -0.03, z1 - mo, s0 + L.larg - mo, 0, z1, 0.004, 1); m.em();
+      m = O.de('espelho').em(f.a[0], f.a[1], zb, graus(f.tx, f.ty)); m.quad([s0 + mo, -0.012, z0 + mo], [s0 + L.larg - mo, -0.012, z0 + mo], [s0 + L.larg - mo, -0.012, z1 - mo], [s0 + mo, -0.012, z1 - mo], [0, -1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]]); m.em();
+      var c = soma(f.a, [f.tx, f.ty], s0 + L.larg / 2, [f.nx, f.ny], 0.012);
+      casa.espelhos.push({ x: c[0], y: c[1], z: zb + (z0 + z1) / 2, nx: f.nx, ny: f.ny, larg: L.larg - 2 * mo, alt: z1 - z0 - 2 * mo, andar: i });
+      return {};
     },
     conjunto_fibra: function (A, i, reg) { return conjuntoFibra(A, i, reg); },
     refletor: function (A, i) {                                         // refletor na parede do terraço, ao lado da arandela (foto)

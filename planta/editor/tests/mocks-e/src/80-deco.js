@@ -289,7 +289,7 @@ function porNaParede(casa, it, u, q, z) {
 function resolverItens() {                                            // deco + casa de agora → S3.itens (posições absolutas)
   var casa = S3.casa, D = S3.deco, porId = {}, mx = 0;
   if (!casa) return;
-  if (!D.moveis) { S3.itens = casa.itens.slice(); S3.itens.forEach(function (it, k) { it.oculto = false; it.e = null; delete it.m; delete it.c; it.z = 0; it.em = ''; it.id = 'm' + (k + 1); }); S3.seq = S3.itens.length; return; }
+  if (!D.moveis) { S3.itens = casa.itens.slice(); S3.itens.forEach(function (it, k) { it.oculto = false; it.e = null; if (it.m0) it.m = it.m0; else delete it.m; if (it.c0) it.c = it.c0; else delete it.c; it.z = 0; it.em = ''; it.id = 'm' + (k + 1); }); S3.seq = S3.itens.length; return; }
   D.moveis.forEach(function (e) { if (e.id) mx = Math.max(mx, +e.id.slice(1) || 0); }); S3.seq = mx;
   S3.itens = D.moveis.map(function (e) {
     var ai = andarDe(casa, e.a), pc = PECAS[e.k], ref = ai >= 0 ? refDe(casa, ai, e.r) : null, it = { k: e.k, a: Math.max(ai, 0), r: e.r, x: 0, y: 0, g: e.g, w: e.w || pc.tam[0], d: e.d || pc.tam[1], e: e, oculto: !ref, z: e.z || 0, em: e.em || '', ef: e.ef || 0, id: e.id || novoId() }, u, x0, y0;

@@ -69,7 +69,7 @@ function sofaFibra(A, W, D, lug) {                                    // fibra s
 }
 /* cor da peça (etapa 3B): [id, nome, cor da amostra, material]. TROCA_COR diz que materiais do desenho da peça dão lugar ao escolhido */
 var CORES_PECA = {
-  tecido: [['cinza', 'Cinza', '#868a90', 'tecCinza'], ['bege', 'Bege', '#cfc0a4', 'tecBege'], ['grafite', 'Grafite', '#3d4046', 'tecEscuro'], ['azul', 'Azul', '#4f6f95', 'tecAzul'], ['verde', 'Verde', '#6f8a63', 'tecVerde'], ['terracota', 'Terracota', '#b06a4a', 'tecTerra']],
+  tecido: [['cinza', 'Cinza', '#868a90', 'tecCinza'], ['bege', 'Bege', '#cfc0a4', 'tecBege'], ['grafite', 'Grafite', '#3d4046', 'tecEscuro'], ['azul', 'Azul', '#4f6f95', 'tecAzul'], ['verde', 'Verde', '#6f8a63', 'tecVerde'], ['terracota', 'Terracota', '#b06a4a', 'tecTerra'], ['caramelo', 'Caramelo', '#b5814f', 'tecCaramelo']],
   madeira: [['clara', 'Madeira clara', '#d9bb8c', 'madClara'], ['media', 'Madeira média', '#a9743f', 'mad'], ['escura', 'Madeira escura', '#5a3a28', 'nogueira']],
   laca: [['branca', 'Laca branca', '#f3f1eb', 'laca'], ['preta', 'Laca preta', '#161618', 'preto']],
   neon: [['rosa', 'Rosa', '#ff5fa8', 'luzNeonR', 'luzHaloR'], ['azul', 'Azul', '#5fc8ff', 'luzNeonA', 'luzHaloA'], ['amarelo', 'Amarelo', '#ffd95f', 'luzNeonY', 'luzHaloY']]

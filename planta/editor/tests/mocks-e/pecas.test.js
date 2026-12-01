@@ -72,7 +72,7 @@ const NOVAS = ['luminaria_globo', 'lanterna_decor', 'colecao_livros', 'jiboia', 
 
   console.log('— cor da peça');
   const sofa = (await mv()).find(i => /^sofa[23]$/.test(i.k) && !i.oculto); await dep('colocar', 0, sofa.x - 1.2, sofa.y - 1.5, 50, -20); await pega(sofa.id);
-  am = await amostras(); ok(am.length === 6 && am.every(a => a[2] >= 44 && a[3] >= 44), 'sofá selecionado: 6 amostras de tecido na folha, alvos de 44 px', am.map(a => a[0]));
+  am = await amostras(); ok(am.length === 7 && am.every(a => a[2] >= 44 && a[3] >= 44), 'sofá selecionado: 7 amostras de tecido na folha (a 7ª, caramelo, entrou com o sofá da sala de cima), alvos de 44 px', am.map(a => a[0]));
   const fh = await D(() => Math.round(document.getElementById('p3d-folha').getBoundingClientRect().height)); ok(fh <= Math.max(H * 0.53, 300) + 2, 'a folha com as amostras não cobre mais que o limite de sempre', [fh, H]);
   const nd0 = await D(() => window.eventos.filter(e => e.tipo === 'deco').length);
   await p.click('[data-corpeca="azul"]'); let sf = (await mv()).find(i => i.id === sofa.id); ml = await malhas();
@@ -118,8 +118,10 @@ const NOVAS = ['luminaria_globo', 'lanterna_decor', 'colecao_livros', 'jiboia', 
   await dep('colocar', 0, 1.6, 4.6, 0, 6); await poe('prateleira_parede'); const pr = await um('prateleira_parede'); await solta();
   await poe('jiboia'); r = await dep('moverSel', pr.x, pr.y); let jb = await um('jiboia'); await solta(); let zb = await baixo(jb.x, jb.y);
   ok(r.ok && jb.em === pr.id && zb < jb.z - 0.3 && zb > jb.z - 0.85, 'jiboia na prateleira de parede: os ramos caem de 30 a 80 cm pela frente', [jb.z, zb]);
-  await dep('colocar', 0, 0.9, 2.2, 90, -25); await poe('mesa_jantar'); const mj = await um('mesa_jantar'); await solta(); await pega(jb.id); r = await dep('moverSel', mj.x, mj.y); jb = await um('jiboia'); await solta(); zb = await baixo(jb.x, jb.y);
-  ok(r.ok && jb.em === mj.id && zb >= jb.z - 0.005, 'no meio da mesa de jantar os ramos ficam curtos, em cima do tampo (não atravessam a mesa)', [jb.z, zb]);
+  /* base 3: a mesa de jantar (1,4 × 1,7 m) só cabe num quarto vazio; a jiboia é posta ali e levada ao meio do tampo */
+  await pega(jb.id); await ac('movel-remover'); await solta(); await dep('colocar', 0, 4.4, 3.4, 90, -25); await poe('mesa_jantar'); const mj = await um('mesa_jantar'); await solta();
+  await poe('jiboia'); r = await dep('moverSel', mj.x, mj.y); jb = await um('jiboia'); await solta(); zb = await baixo(jb.x, jb.y);
+  ok(!!mj && r.ok && jb.em === mj.id && zb >= jb.z - 0.005, 'no meio da mesa de jantar os ramos ficam curtos, em cima do tampo (não atravessam a mesa)', [jb.z, zb]);
   await pega(mj.id); await ac('movel-remover'); await solta();
   await dep('colocar', 0, 0.9, 2.2, 90, -25); await poe('tapete_redondo'); const tp = await um('tapete_redondo'); await solta();
   const alc = await dep('alcance'); ok(!!tp && alc.every(x => x.falta.length === 0), 'o tapete redondo não barra o caminho', alc.map(x => x.falta));

@@ -16,6 +16,7 @@ function iluminar(casa) {
           else if (!c.interno && esc.vao.some(function (r) { return noRet(r, x, y, 0.3); })) continue;
           if (esc.hall && pontoEmPoli(esc.hall.poli, x, y)) continue;   // o hall rebaixado tem o spot dele
         }
+        if (esc && i === 1 && esc.forroSup && esc.forroSup.reg === c.id && noRet(esc.forroSup.ret, x, y, 0.5)) continue;   // o forro rebaixado de cima tem os spots dele
         d = distPoli(c.pts, x, y);
         A.comodos.forEach(function (o) { if (o.interno && o !== c) d = Math.min(d, distPoli(o.fora, x, y)); });
         cand.push([x, y, d, zt]);
@@ -34,6 +35,10 @@ function iluminar(casa) {
       }
     });
     if (i === 0 && esc && esc.hall) L.push({ x: esc.hall.centro[0], y: esc.hall.centro[1], z: esc.hall.z - 0.05, cor: quente, pot: 6.5, alc: 3.4, andar: 0, reg: esc.hall.reg, tipo: 'plafon', spot: true, sempre: false });
+    if (i === 1 && esc && esc.forroSup) (function (F) {               // fileira de spots redondos no forro rebaixado (foto): uma fonte de luz só, no meio, e os outros desenhados
+      var n = F.spots.length, mx = 0, my = 0; F.spots.forEach(function (q) { mx += q[0] / n; my += q[1] / n; });
+      L.push({ x: mx, y: my, z: i * ALT.andar + F.z - 0.05, cor: quente, pot: 9, alc: 4.2, andar: 1, reg: F.reg, tipo: 'plafon', spot: true, redondo: true, pontos: F.spots, sempre: false });
+    })(esc.forroSup);
     /* arandelas na parede de fora, ao lado de cada porta de correr que dá para a varanda ou o terraço */
     A.vaos.forEach(function (v) {
       if (v.tipo !== 'correr') return;
@@ -213,6 +218,14 @@ function luminarias(casa) {
       O.de('inox').peca(new T3.CylinderGeometry(0.035, 0.05, 0.05, 16), l.x, l.y, l.z + 0.165);
       O.de('vidroMesa').peca(new T3.SphereGeometry(0.2, 28, 18, 0, 6.2832, 0.16, 2.42), l.x, l.y, l.z);
       O.de(l.sempre ? 'luzAuto' : 'luzTeto').peca(new T3.SphereGeometry(0.045, 12, 10), l.x, l.y, l.z + 0.06);
+    } else if (l.fio) {                                                // lâmpada no fio (foto da sala de cima): canopla, fio preto, soquete e a lâmpada
+      O.de('preto').peca(new T3.CylinderGeometry(0.045, 0.045, 0.018, 16), l.x, l.y, l.zTeto - 0.009); O.de('preto').tubo([l.x, l.y, l.zTeto - 0.018], [l.x, l.y, l.z + 0.11], 0.004, 5);
+      O.de('preto').peca(new T3.CylinderGeometry(0.022, 0.026, 0.06, 12), l.x, l.y, l.z + 0.085); O.de(l.sempre ? 'luzAuto' : 'luzTeto').peca(new T3.SphereGeometry(0.036, 14, 10), l.x, l.y, l.z + 0.025, 0, 1, 1.25, 1);
+    } else if (l.spot && l.redondo) {                                  // spots redondos embutidos no forro rebaixado do 2º andar (foto)
+      (l.pontos || [[l.x, l.y]]).forEach(function (q) {
+        O.de(l.sempre ? 'luzAuto' : 'luzTeto').peca(new T3.CylinderGeometry(0.038, 0.038, 0.006, 20), q[0], q[1], l.z + 0.046);
+        O.de('alu').peca(new T3.CylinderGeometry(0.052, 0.052, 0.008, 24, 1, true), q[0], q[1], l.z + 0.046); O.de('laca').peca(new T3.RingGeometry(0.038, 0.052, 24).rotateX(Math.PI / 2), q[0], q[1], l.z + 0.0425);
+      });
     } else if (l.spot) {                                               // spot quadrado embutido no forro rebaixado do hall (foto)
       O.de(l.sempre ? 'luzAuto' : 'luzTeto').caixa(l.x - 0.055, l.y - 0.055, l.z + 0.042, l.x + 0.055, l.y + 0.055, l.z + 0.05, 1, 16);
       O.de('laca').caixa(l.x - 0.075, l.y - 0.075, l.z + 0.044, l.x + 0.075, l.y + 0.075, l.z + 0.0505, 1, 31);

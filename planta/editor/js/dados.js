@@ -1,7 +1,9 @@
-/* Planta.BASE — os dois andares do apartamento, convertidos dos croquis em ref/
-   (ref/planta_1andar.py = 1º andar 'a1'; ref/planta_2andar_v3.py = 2º andar 'a2').
+/* Planta.BASE — os dois andares do apartamento, tirados das PLANTAS OFICIAIS (versão 3 da base).
    Metros; x cresce para o leste, y cresce para o norte. Toda coordenada mora num array `pts`.
-   Extensões mínimas ao contrato (todas opcionais para quem lê) estão descritas em notas/d.md. */
+   A planta oficial é desenhada girada 180° em relação a este sistema (lá a varanda fica à esquerda e embaixo);
+   as medidas são as mesmas. De onde saiu cada número, o que foi suposto e o que mudou: notas/base3.md.
+   Paredes de 10 cm (T), como no desenho oficial: os cômodos são os polígonos das faces de dentro, afastados 10 cm.
+   Extensões mínimas ao contrato (todas opcionais para quem lê) estão descritas em notas/d.md e notas/base3.md. */
 (function (window) {
 window.Planta = window.Planta || {};
 var Planta = window.Planta;
@@ -23,6 +25,8 @@ function area(id, nome, tipo, pts, rx, ry) { return { id: id, nome: nome, tipo: 
 function porta(id, x0, y0, x1, y1, dob, lado, nome) { return { id: id, tipo: 'porta', pts: [P(x0, y0), P(x1, y1)], dob: dob, lado: lado, nome: nome }; }
 function correr(id, x0, y0, x1, y1, nome) { return { id: id, tipo: 'correr', pts: [P(x0, y0), P(x1, y1)], dob: null, lado: null, nome: nome }; }
 function janela(id, x0, y0, x1, y1, nome) { return { id: id, tipo: 'janela', pts: [P(x0, y0), P(x1, y1)], dob: null, lado: null, nome: nome }; }
+/* vão sem folha (passagem aberta numa parede): é uma 'porta' com `vao: true`; quem não conhece o campo desenha uma porta comum */
+function vao(id, x0, y0, x1, y1, nome) { return { id: id, tipo: 'porta', vao: true, pts: [P(x0, y0), P(x1, y1)], dob: 'a', lado: 1, nome: nome }; }
 function guarda(id, tipo, pts) { return { id: id, tipo: tipo, pts: pts }; }
 function cx(x0, y0, x1, y1) { return { pts: cantos(x0, y0, x1, y1) }; }                       // caixa de escada
 function ln(x0, y0, x1, y1, trac) { return { pts: [P(x0, y0), P(x1, y1)], trac: !!trac }; }   // linha de degrau
@@ -46,216 +50,232 @@ function rot(id, x, y, texto, tam, cor, peso, giro, extra) {
   if (extra) { for (var k in extra) { r[k] = extra[k]; } }
   return r;
 }
-var k, linhas;
+var k, linhas, DEG = 1.77 / 8;      // piso dos 8 degraus do 2º lance (22,1 cm)
 
 /* =====================================================================================================
-   1º ANDAR  (ref/planta_1andar.py)
+   ESCADA (igual nos dois andares). Medidas da planta oficial e das fotos:
+     1º lance: 2 degraus, sobe para o sul encostado na parede dos quartos   x 2,23..2,97   y 1,42..2,02
+     leque:    4 degraus no canto                                           x 2,23..2,97   y 0,54..1,42
+     2º lance: 8 degraus, sobe para o oeste e chega ao 2º andar em x = 0,46 x 0,46..2,23   y 0,54..1,42
+   O lance tem 88 cm de largura e fica a 79 cm da parede do fundo: no 2º andar sobra um corredor atrás do vão.
+   No 1º andar, a faixa y 0,54..1,03 do lance passa POR CIMA do banheiro e do lavabo (por isso a planta oficial só
+   desenha 40 cm de escada): `caixas` é o que se vê no croqui, `inteira` é a escada toda (para o 3D).
+   ===================================================================================================== */
+var ESC = { x0: 0.46, x1: 2.23, x2: 2.97, y0: 0.54, y1: 1.42, y2: 2.02, corte: 1.03 };
+function leque(emCima) {             // 3 linhas do canto de dentro (x1, y1) até as bordas de fora: 4 degraus em leque
+  var fim = [[ESC.x2, 1.113], [ESC.x2, 0.68], [2.594, ESC.y0]], out = [], i, fx, fy, t;
+  for (i = 0; i < 3; i++) {
+    fx = fim[i][0]; fy = fim[i][1];
+    if (emCima || fy >= ESC.corte) { out.push(ln(ESC.x1, ESC.y1, fx, fy)); continue; }
+    t = (ESC.y1 - ESC.corte) / (ESC.y1 - fy);                       // onde a linha cruza a parede dos banheiros
+    out.push(ln(ESC.x1, ESC.y1, ESC.x1 + (fx - ESC.x1) * t, ESC.corte));
+    out.push(ln(ESC.x1 + (fx - ESC.x1) * t, ESC.corte, fx, fy, true));   // o resto passa por cima do banheiro (tracejado)
+  }
+  return out;
+}
+
+/* =====================================================================================================
+   1º ANDAR  (planta oficial "1º andar")
    ===================================================================================================== */
 linhas = [];
-/* escada como nas fotos da sala e do canto: 2 degraus retos, 4 em leque e 8 para o oeste (22,5 cm cada), até x = 0,30 */
-linhas.push(ln(2.1, 1.12, 2.98, 1.12));                                                              // 1º lance: só dois degraus retos
-linhas.push(ln(2.1, 0.85, 2.98, 0.486)); linhas.push(ln(2.1, 0.85, 2.98, -0.03)); linhas.push(ln(2.1, 0.85, 2.547, -0.23));   // canto em leque: 4 degraus
-for (k = 1; k <= 2; k++) { linhas.push(ln(2.1 - k * 0.225, -0.23, 2.1 - k * 0.225, 0.85)); }         // começo do 2º lance
-for (k = 3; k <= 8; k++) { linhas.push(ln(2.1 - k * 0.225, -0.23, 2.1 - k * 0.225, 0.83, true)); }   // degraus por cima do lavabo (acima do corte)
+linhas.push(ln(ESC.x1, 1.72, ESC.x2, 1.72));                                                          // 1º lance: dois degraus
+linhas = linhas.concat(leque(false));
+for (k = 1; k <= 7; k++) {                                                                            // 2º lance: 8 degraus
+  linhas.push(ln(ESC.x1 - k * DEG, ESC.corte, ESC.x1 - k * DEG, ESC.y1));
+  linhas.push(ln(ESC.x1 - k * DEG, ESC.y0, ESC.x1 - k * DEG, ESC.corte, true));                       // por cima do banheiro e do lavabo
+}
+linhas.push(ln(ESC.x0, ESC.y0, ESC.x2, ESC.y0, true));                                                // borda de trás do lance (parede acima dele)
 
 var A1 = {
   id: 'a1', nome: '1º andar',
   comodos: [
-    comodo('sala', 'Sala', 40, [P(-1.1, -0.25), P(-1.1, 4.55), P(0, 4.55), P(0, 7.2), P(3.0, 7.2), P(3.0, 3.65), P(4.45, 3.65), P(4.45, 2.5), P(3.0, 2.5), P(3.0, -0.25)], 1.2, 4.0),
-    comodo('suite', 'Quarto Vovô e Vovó', 40, [P(3.15, 3.8), P(3.15, 7.2), P(5.0, 7.2), P(5.95, 6.25), P(5.95, 3.8)], 4.5, 5.6),
-    comodo('banho_suite', 'Banho suíte', 0, [P(6.1, 3.8), P(6.1, 6.1), P(8.0, 4.2), P(8.0, 3.8)], 6.75, 4.78),
-    comodo('quarto2', 'Quarto Letícia', 40, ret(4.6, 0.9, 8.0, 3.65), 6.3, 2.35),
-    comodo('banho_social', 'Banho social', 0, ret(3.3, 0.6, 4.45, 2.35), 3.87, 2.12),
-    comodo('cozinha', 'Cozinha', 30, [P(-3.2, 0.9), P(-3.2, 7.2), P(-2.05, 7.2), P(-2.05, 4.55), P(-1.25, 4.55), P(-1.25, 0.9)], -1.95, 3.1),
-    comodo('quarto_servico', 'Quarto de serviço', 40, ret(-1.9, 4.7, -0.15, 7.2), -1.35, 6.2),
-    /* interno: fica DENTRO do polígono da sala (embaixo da escada); parede e piso dele são desenhados por último */
-    comodo('lavabo', 'Lavabo', 0, ret(0.05, -0.25, 1.3, 0.7), 0.45, -0.1, { interno: true })
+    /* sala em L, com o recanto da entrada (sudoeste) e um pilar de 12 x 62 cm no canto nordeste */
+    comodo('sala', 'Sala', 40, [P(-0.52, -0.25), P(-0.52, 3.81), P(0.66, 3.81), P(0.66, 6.93), P(2.88, 6.93), P(2.88, 6.31), P(3.0, 6.31), P(3.0, 1.03), P(0.45, 1.03), P(0.45, -0.25)], 1.75, 4.6),
+    comodo('circulacao', 'Circulação', 40, ret(3.1, 1.03, 3.78, 2.85), 3.44, 1.6),
+    comodo('suite', 'Quarto Vovô e Vovó', 40, [P(3.1, 2.95), P(3.1, 6.93), P(5.02, 6.93), P(5.82, 6.13), P(5.82, 2.95)], 4.45, 4.9),
+    /* banho da suíte: vai até a fachada inclinada, onde fica a janela do box (visto no vídeo; a planta oficial pinta esse canto de preto) */
+    comodo('banho_suite', 'Banho suíte', 0, [P(5.92, 2.95), P(5.92, 6.03), P(6.99, 4.96), P(6.99, 2.95)], 6.45, 3.75),
+    comodo('quarto2', 'Quarto Letícia', 40, ret(3.88, 0.23, 6.99, 2.85), 5.45, 1.55),
+    comodo('banho_social', 'Banheiro', 0, ret(1.7, -0.25, 3.78, 0.93), 2.75, 0.5),
+    comodo('lavabo', 'Lavabo', 0, ret(0.55, -0.25, 1.6, 0.93), 1.08, 0.2),
+    /* cozinha + área de serviço: pilar de canto (10 x 29 cm) e pilar na parede da sala (11 x 22 cm) */
+    comodo('cozinha', 'Cozinha', 30, [P(-2.6, 0.78), P(-2.6, 1.07), P(-2.7, 1.07), P(-2.7, 6.93), P(-1.37, 6.93), P(-1.37, 3.81), P(-0.62, 3.81), P(-0.62, 3.65), P(-0.73, 3.65), P(-0.73, 3.43), P(-0.62, 3.43), P(-0.62, 0.78)], -1.65, 2.3),
+    /* quarto de serviço: coluna de 13 x 34 cm no canto noroeste */
+    comodo('quarto_servico', 'Quarto de serviço', 40, [P(-1.27, 3.91), P(-1.27, 6.59), P(-1.14, 6.59), P(-1.14, 6.93), P(0.56, 6.93), P(0.56, 3.91)], -0.35, 5.35)
   ],
   areas: [
-    area('varanda', 'Varanda', 'varanda', [P(-1.75, 7.35), P(-0.55, 8.55), P(5.559, 8.55), P(9.35, 4.759), P(9.35, 0.75), P(8.15, 0.75), P(8.15, 4.262), P(5.062, 7.35)], 1.5, 7.92)
+    area('varanda', 'Varanda', 'varanda', [P(8.95, 0.3), P(7.09, 0.3), P(7.09, 5.0), P(5.06, 7.03), P(-1.27, 7.03), P(-1.27, 7.62), P(5.37, 7.62), P(8.95, 4.0)], 1.9, 7.32)
   ],
   aberturas: [
-    porta('p_entrada', -1.175, -0.2, -1.175, 0.65, 'a', 1, 'entrada'),
-    porta('p_lavabo', -0.025, -0.13, -0.025, 0.57, 'b', -1, 'lavabo'),
-    porta('p_cozinha', -1.175, 1.2, -1.175, 2.0, 'a', -1, 'cozinha'),
-    porta('p_quarto_servico', -1.975, 4.9, -1.975, 5.6, 'a', 1, 'quarto de serviço'),
-    porta('p_suite', 3.3, 3.725, 4.1, 3.725, 'a', 1, 'suíte'),
-    porta('p_banho_suite', 6.025, 4.0, 6.025, 4.7, 'a', 1, 'banho suíte'),
-    porta('p_quarto2', 4.525, 2.8, 4.525, 3.55, 'b', 1, 'quarto 2'),
-    porta('p_banho_social', 3.5, 2.425, 4.2, 2.425, 'b', -1, 'banho social'),
-    correr('c_sala', 1.5, 7.275, 2.85, 7.275, 'sala → varanda'),
-    correr('c_suite', 3.6, 7.275, 4.8, 7.275, 'suíte → varanda'),
-    correr('c_quarto2', 8.075, 2.0, 8.075, 3.5, 'quarto 2 → varanda'),
-    janela('j_sala', 0.35, 7.275, 0.85, 7.275, 'janelinha sala'),
-    janela('j_quarto_servico', -1.7, 7.275, -0.85, 7.275, 'janela quarto de serviço'),
-    janela('j_quarto_servico2', -0.6, 7.275, -0.3, 7.275, 'janelinha quarto de serviço'),
-    janela('j_area_servico', -3.0, 7.275, -2.25, 7.275, 'janela área de serviço'),
-    janela('j_quarto2', 8.075, 1.1, 8.075, 1.6, 'janelinha quarto 2'),
-    janela('j_boxe', 6.5, 5.806, 6.95, 5.356, 'janela do box')            // na parede inclinada do banho da suíte
+    porta('p_entrada', -0.57, -0.25, -0.57, 0.68, 'a', 1, 'entrada'),
+    porta('p_cozinha', -0.57, 0.78, -0.57, 1.68, 'a', -1, 'cozinha'),
+    porta('p_lavabo', 0.5, -0.25, 0.5, 0.4, 'a', 1, 'lavabo'),
+    porta('p_banho_social', 3.12, 0.98, 3.72, 0.98, 'b', -1, 'banheiro'),
+    porta('p_quarto2', 3.83, 2.05, 3.83, 2.85, 'b', 1, 'quarto Letícia'),
+    porta('p_suite', 3.12, 2.9, 3.78, 2.9, 'a', 1, 'suíte'),
+    porta('p_banho_suite', 5.87, 2.95, 5.87, 3.62, 'a', 1, 'banho suíte'),
+    porta('p_quarto_servico', -1.32, 5.03, -1.32, 5.83, 'b', 1, 'quarto de serviço'),
+    vao('v_circulacao', 3.05, 2.2, 3.05, 2.85, 'sala → circulação'),
+    correr('c_sala', 1.37, 6.98, 2.87, 6.98, 'sala → varanda'),
+    correr('c_suite', 3.13, 6.98, 4.65, 6.98, 'suíte → varanda'),
+    correr('c_quarto2', 7.04, 1.15, 7.04, 2.85, 'quarto Letícia → varanda'),
+    janela('j_sala', 0.82, 6.98, 1.31, 6.98, 'janelinha sala'),
+    janela('j_quarto_servico', -1.12, 6.98, -0.18, 6.98, 'janela quarto de serviço'),
+    janela('j_quarto_servico2', -0.07, 6.98, 0.44, 6.98, 'janelinha quarto de serviço'),
+    janela('j_area_servico', -2.65, 6.98, -1.4, 6.98, 'janela área de serviço'),
+    janela('j_quarto2', 7.04, 0.44, 7.04, 0.91, 'janelinha quarto Letícia'),
+    janela('j_boxe', 6.65, 5.37, 6.33, 5.69, 'janela do box')                            // na parede inclinada do banho da suíte (vídeo)
   ],
   guardas: [
-    guarda('g_mureta_oeste', 'mureta', [P(-1.75, 7.35), P(-0.55, 8.55), P(0.1, 8.55)]),
-    guarda('g_vidro_norte', 'vidro', [P(0.1, 8.55), P(3.0, 8.55)]),
-    guarda('g_mureta_leste', 'mureta', [P(3.0, 8.55), P(5.559, 8.55), P(9.35, 4.759), P(9.35, 2.9)]),
-    guarda('g_vidro_leste', 'vidro', [P(9.35, 2.9), P(9.35, 0.75), P(8.15, 0.75)])
+    guarda('g_mureta_oeste', 'mureta', [P(-1.27, 7.03), P(-1.27, 7.62), P(1.2, 7.62)]),
+    guarda('g_vidro_norte', 'vidro', [P(1.2, 7.62), P(3.0, 7.62)]),
+    guarda('g_mureta_leste', 'mureta', [P(3.0, 7.62), P(5.37, 7.62), P(8.95, 4.0), P(8.95, 2.9)]),
+    guarda('g_vidro_leste', 'vidro', [P(8.95, 2.9), P(8.95, 0.3), P(7.09, 0.3)])
   ],
   escadas: [
     { id: 'escada',
-      caixas: [cx(2.1, 0.85, 2.98, 1.39),      // 1º lance: dois degraus encostados na parede dos quartos
-               cx(2.1, -0.23, 2.98, 0.85),     // canto em leque
-               cx(1.45, -0.23, 2.1, 0.85)],    // começo do 2º lance
+      caixas: [cx(ESC.x1, ESC.y1, ESC.x2, ESC.y2),        // 1º lance: dois degraus encostados na parede dos quartos
+               cx(ESC.x1, ESC.corte, ESC.x2, ESC.y1),     // canto em leque (parte que aparece)
+               cx(ESC.x0, ESC.corte, ESC.x1, ESC.y1)],    // 2º lance (parte que aparece)
+      inteira: [cx(ESC.x1, ESC.y1, ESC.x2, ESC.y2), cx(ESC.x1, ESC.y0, ESC.x2, ESC.y1), cx(ESC.x0, ESC.y0, ESC.x1, ESC.y1)],
       linhas: linhas,
-      seta: { pts: [P(2.55, 1.32), P(2.55, 0.31), P(1.55, 0.31)] },       // ponta da seta no último ponto
+      seta: { pts: [P(2.6, 1.95), P(2.6, 1.225), P(0.6, 1.225)] },        // ponta da seta no último ponto
       corrimao: null }
   ],
   moveis: [
     /* cozinha e área de serviço */
-    caixa('m_bancada', -3.2, 1.5, -2.6, 4.5),
-    pia('m_pia_cozinha', -2.9, 3.6, 0.42, 0.5),
-    caixa('m_armario_cozinha', -3.2, 0.9, -1.95, 1.5),
-    caixa('m_tanque', -2.95, 6.75, -2.4, 7.15, 'branco'),
+    caixa('m_bancada', -2.7, 1.4, -2.1, 3.75),
+    pia('m_pia_cozinha', -2.4, 3.05, 0.42, 0.5),
+    caixa('m_armario_cozinha', -2.6, 0.78, -1.65, 1.36),
+    caixa('m_tanque', -2.65, 6.45, -2.1, 6.88, 'branco'),
     /* quarto de serviço */
-    caixa('m_armarios_servico', -0.75, 4.75, -0.2, 7.15),
+    caixa('m_armarios_servico', 0.01, 3.96, 0.56, 6.3),
     /* lavabo */
-    vaso('m_vaso_lavabo', 0.62, 0.38, 0),
-    pia('m_pia_lavabo', 1.12, 0.02, 0.3, 0.36),
-    /* banho social */
-    pia('m_pia_banho_social', 3.58, 1.42, 0.46, 0.4),
-    vaso('m_vaso_banho_social', 4.14, 1.38, 90),
-    boxe('m_boxe_banho_social', 3.3, 0.6, 4.45, 1.05),
+    vaso('m_vaso_lavabo', 0.88, 0.6, 0),
+    pia('m_pia_lavabo', 1.38, -0.05, 0.3, 0.36),
+    /* banheiro */
+    pia('m_pia_banho_social', 3.32, -0.02, 0.6, 0.42),
+    vaso('m_vaso_banho_social', 2.68, 0.1, 180),
+    boxe('m_boxe_banho_social', 1.7, -0.25, 2.42, 0.93),
     /* banho da suíte */
-    pia('m_pia_banho_suite', 7.55, 4.03, 0.5, 0.4),
-    vaso('m_vaso_banho_suite', 6.85, 4.14, 180),
-    { id: 'm_boxe_banho_suite', tipo: 'boxe', pts: [P(6.1, 5.0), P(6.1, 6.1), P(7.2, 5.0)] },   // boxe triangular: 3 pontos = polígono
-    /* sala */
-    caixa('m_console', 2.72, 6.2, 3.0, 6.85),
-    /* quarto 2: faixa fina marcando a parede com papel de parede (linha roxa tracejada do croqui, em y = 3,60) */
-    caixa('m_papel_parede', 4.7, 3.585, 7.9, 3.615, 'papel')
+    pia('m_pia_banho_suite', 6.76, 3.5, 0.42, 0.8),
+    vaso('m_vaso_banho_suite', 6.72, 4.21, 90),
+    { id: 'm_boxe_banho_suite', tipo: 'boxe', pts: [P(5.92, 4.47), P(5.92, 6.03), P(6.99, 4.96), P(6.99, 4.47)] },   // boxe com o fundo inclinado (a fachada)
+    /* sala: aparador do cantinho do café, encostado na parede debaixo da escada */
+    caixa('m_console', 0.75, 1.42, 1.95, 1.77)
   ],
   rotulos: [
-    rot('r_bancada', -2.9, 2.5, 'bancada', 11, 'apagado', 400, -90),
-    rot('r_armario', -2.55, 1.15, 'armário', 11, 'apagado'),
-    rot('r_tanque', -2.67, 6.5, 'tanque', 11, 'apagado'),
-    rot('r_area_servico', -2.62, 5.9, 'ÁREA DE\nSERVIÇO', 12, 'tinta', 600),
-    rot('r_armarios', -0.47, 5.95, 'armários', 11, 'apagado', 400, -90),
-    rot('r_console', 2.3, 6.55, 'console', 11, 'apagado'),
-    rot('r_ar_suite', 5.2, 6.55, 'ar-cond.', 11, 'apagado', 400, 45),
-    rot('r_papel_parede', 6.3, 3.36, 'papel de parede', 11, 'apagado'),
-    rot('r_escada', 0.85, 1.5, 'ESCADA', 12, 'tinta', 700),
-    rot('r_escada_sobe', 0.85, 1.3, 'sobe em L, por cima do lavabo', 11, 'apagado', 500),
-    rot('r_hall', -0.6, 1.08, 'HALL', 11, 'tinta', 700),
-    rot('r_circulacao', 3.72, 3.12, 'circulação', 11, 'apagado', 500),
-    rot('r_lavabo_nota', 0.65, -0.62, 'lavabo embaixo da escada, de frente para a porta de entrada', 11, 'apagado', 500),
+    rot('r_bancada', -2.4, 2.3, 'bancada', 11, 'apagado', 400, -90),
+    rot('r_armario', -2.12, 1.02, 'armário', 11, 'apagado'),
+    rot('r_tanque', -2.37, 6.25, 'tanque', 11, 'apagado'),
+    rot('r_area_servico', -2.03, 5.4, 'ÁREA DE\nSERVIÇO', 12, 'tinta', 600),
+    rot('r_armarios', 0.28, 5.1, 'armários', 11, 'apagado', 400, -90),
+    rot('r_console', 1.35, 1.93, 'aparador do café', 10, 'apagado'),
+    rot('r_escada', 1.35, 1.27, 'ESCADA', 11, 'tinta', 700),
+    rot('r_escada_sobe', 1.35, 1.1, 'parede debaixo dela: 1,77 m', 9, 'apagado', 500),
+    rot('r_hall', -0.15, 0.3, 'HALL', 11, 'tinta', 700),
     /* a varanda dá a volta em três faces: o nome se repete nas outras duas (o nome principal o desenho gera) */
-    rot('r_varanda_leste', 8.72, 2.3, 'VARANDA', 13, 'tinta', 700, -90, { de: 'varanda' }),
-    rot('r_varanda_diagonal', 7.35, 6.0, 'VARANDA', 13, 'tinta', 700, 45, { de: 'varanda' }),
-    rot('r_entrada', -2.45, 0.37, 'ENTRADA', 12, 'tinta', 700),
-    rot('r_corredor', -2.45, -0.02, 'corredor do prédio', 11, 'apagado', 500),
-    rot('r_seta_entrada', -1.66, 0.15, '→', 22, 'tinta', 700),              // a seta da entrada do croqui (de x=-2,00 a x=-1,32, em y=0,22)
-    rot('r_guarda_vidro', 1.55, 8.67, 'guarda-corpo de vidro', 11, 'azul'),
-    rot('r_mureta', 4.2, 8.67, 'mureta', 11, 'ocre'),
-    rot('r_vista_norte', 1.9, 9.0, '↑ vista: árvores e a casa antiga', 12, 'apagado', 500),
-    rot('r_vista_leste', 9.75, 2.3, 'vista: avenida e posto →', 12, 'apagado', 500, -90)
+    rot('r_varanda_leste', 8.05, 2.2, 'VARANDA', 13, 'tinta', 700, -90, { de: 'varanda' }),
+    rot('r_varanda_diagonal', 6.95, 5.6, 'VARANDA', 13, 'tinta', 700, 45, { de: 'varanda' }),
+    rot('r_entrada', -1.75, 0.37, 'ENTRADA', 12, 'tinta', 700),
+    rot('r_corredor', -1.75, -0.02, 'corredor do prédio', 11, 'apagado', 500),
+    rot('r_seta_entrada', -1.0, 0.15, '→', 22, 'tinta', 700),
+    rot('r_guarda_vidro', 2.1, 7.75, 'guarda-corpo de vidro', 11, 'azul'),
+    rot('r_mureta', 4.2, 7.75, 'mureta', 11, 'ocre'),
+    rot('r_vista_norte', 1.9, 8.1, '↑ vista: árvores e a casa antiga', 12, 'apagado', 500),
+    rot('r_vista_leste', 9.35, 2.2, 'vista: avenida e posto →', 12, 'apagado', 500, -90)
   ]
 };
 
 /* =====================================================================================================
-   2º ANDAR  (ref/planta_2andar_v3.py — versão 3; a planta veio da foto aérea)
-   Mesmo sistema de coordenadas do 1º andar: a escada e as paredes coincidem.
+   2º ANDAR  (planta oficial "cobertura")
+   Mesmo sistema de coordenadas do 1º andar: a parede do fundo (y = -0,25), a parede leste da sala (x = 3,0)
+   e a escada coincidem. A sala é uma peça só: o corredor de 79 cm atrás do vão da escada faz parte dela.
    ===================================================================================================== */
-linhas = [];
-for (k = 1; k <= 7; k++) { linhas.push(ln(0.3 + k * 0.225, -0.23, 0.3 + k * 0.225, 0.85)); }         // lance encostado na parede do fundo: 8 degraus
-linhas.push(ln(2.1, 0.85, 2.98, 0.486)); linhas.push(ln(2.1, 0.85, 2.98, -0.03)); linhas.push(ln(2.1, 0.85, 2.547, -0.23));   // canto em leque: 4 degraus
-linhas.push(ln(2.1, 1.12, 2.98, 1.12));                                                              // 1º lance: dois degraus
+linhas = leque(true);
+for (k = 1; k <= 7; k++) { linhas.push(ln(ESC.x1 - k * DEG, ESC.y0, ESC.x1 - k * DEG, ESC.y1)); }      // 2º lance visto de cima: 8 degraus
 
 var A2 = {
   id: 'a2', nome: '2º andar',
   comodos: [
-    comodo('sala_sup', 'Sala de cima', 40, ret(-0.6, -0.25, 3.0, 4.2), 1.45, 2.95),
-    comodo('hall_sup', 'Hall', 40, ret(-1.55, -0.25, -0.75, 1.3), -1.15, 0.62),
-    comodo('banho_sup', 'Banheiro', 0, ret(-3.35, -0.25, -1.7, 1.3), -2.75, 0.75),
-    comodo('quarto_sup', 'Quarto Pai e Mãe', 40, ret(-3.35, 1.45, -0.75, 4.2), -2.1, 3.1)
+    comodo('sala_sup', 'Sala 2º andar', 40, ret(-0.73, -0.25, 3.0, 4.62), 1.15, 3.25),
+    comodo('hall_sup', 'Corredor', 40, ret(-1.63, -0.25, -0.83, 1.26), -1.23, 0.5),
+    /* banheiro com o nicho da pia (19 x 44 cm) na parede oeste */
+    comodo('banho_sup', 'Banheiro', 0, [P(-3.41, -0.25), P(-3.41, 0.82), P(-3.6, 0.82), P(-3.6, 1.26), P(-1.73, 1.26), P(-1.73, -0.25)], -2.55, 0.5),
+    /* quarto com um pilar de 21 x 30 cm no canto sudoeste */
+    comodo('quarto_sup', 'Quarto Pai e Mãe', 40, [P(-3.36, 1.36), P(-3.36, 1.66), P(-3.57, 1.66), P(-3.57, 4.62), P(-0.83, 4.62), P(-0.83, 1.36)], -2.2, 3.1)
   ],
   areas: [
-    /* terraço em L: faixa na frente do bloco + área do lado da avenida, com um canto chanfrado a 45° */
-    area('terraco', 'Terraço', 'terraco', [P(-2.3, 4.35), P(-2.3, 6.45), P(-0.8, 6.45), P(-0.8, 7.25), P(5.3, 7.25), P(8.5, 4.05), P(8.5, -0.25), P(3.15, -0.25), P(3.15, 4.35)], 1.6, 5.9)
+    /* área externa em L, com um canto chanfrado a 45° e o recorte do lado do quarto. A borda leste e o chanfro seguem o
+       contorno do prédio de baixo (a planta oficial da cobertura estica esse lado 1 m além da varanda) */
+    area('terraco', 'Terraço', 'terraco', [P(-3.32, 4.72), P(-3.32, 6.7), P(-1.7, 6.7), P(-1.7, 7.5), P(5.3, 7.5), P(8.85, 3.95), P(8.85, -0.25), P(3.1, -0.25), P(3.1, 4.72)], 1.6, 6.1)
   ],
   aberturas: [
-    porta('p_sala_sup', -0.675, 0.3, -0.675, 1.1, 'a', -1, 'sala de cima → hall'),
-    porta('p_quarto_sup', -1.5, 1.375, -0.8, 1.375, 'b', 1, 'quarto de cima'),
-    porta('p_banho_sup', -1.625, 0.3, -1.625, 1.0, 'b', -1, 'banheiro'),
-    correr('c_quarto_sup', -1.95, 4.275, -0.85, 4.275, 'quarto de cima → terraço'),
-    correr('c_sala_sup', 3.075, 1.4, 3.075, 2.95, 'sala de cima → terraço'),
-    janela('j_sala_sup', -0.45, 4.275, 0.15, 4.275, 'janelinha alta da sala de cima')
+    vao('p_sala_sup', -0.78, -0.25, -0.78, 0.5, 'sala → corredor'),
+    porta('p_quarto_sup', -1.62, 1.31, -0.85, 1.31, 'b', 1, 'quarto Pai e Mãe'),
+    porta('p_banho_sup', -1.68, 0.6, -1.68, 1.25, 'b', -1, 'banheiro'),
+    correr('c_quarto_sup', -2.35, 4.67, -0.85, 4.67, 'quarto Pai e Mãe → terraço'),
+    correr('c_sala_sup', 3.05, 1.44, 3.05, 2.94, 'sala → terraço'),
+    janela('j_sala_sup', -0.4, 4.67, 0.1, 4.67, 'janelinha alta da sala')
   ],
   guardas: [
-    guarda('g_sup_parede_alta', 'parede', [P(-2.3, 4.3), P(-2.3, 6.45)]),                                   // parede alta no fim do terraço (torneira)
-    guarda('g_sup_mureta_oeste', 'mureta', [P(-2.3, 6.45), P(-0.8, 6.45), P(-0.8, 7.25), P(1.1, 7.25)]),
-    guarda('g_sup_vidro_norte', 'vidro', [P(1.1, 7.25), P(2.7, 7.25)]),                                     // trecho de vidro
-    guarda('g_sup_mureta_leste', 'mureta', [P(2.7, 7.25), P(5.3, 7.25), P(8.5, 4.05), P(8.5, 1.4)]),
-    guarda('g_sup_vidro_leste', 'vidro', [P(8.5, 1.4), P(8.5, -0.25)]),
-    guarda('g_sup_pedra', 'pedra', [P(8.5, -0.25), P(3.1, -0.25)])                                          // parede alta revestida de pedra (toda a borda sul)
+    guarda('g_sup_parede_alta', 'parede', [P(-3.32, 4.72), P(-3.32, 6.7)]),                                  // parede alta no fim do terraço (torneira)
+    guarda('g_sup_mureta_oeste', 'mureta', [P(-3.32, 6.7), P(-1.7, 6.7), P(-1.7, 7.5), P(1.5, 7.5)]),
+    guarda('g_sup_vidro_norte', 'vidro', [P(1.5, 7.5), P(3.5, 7.5)]),                                        // trecho de vidro
+    guarda('g_sup_mureta_leste', 'mureta', [P(3.5, 7.5), P(5.3, 7.5), P(8.85, 3.95), P(8.85, 1.4)]),
+    guarda('g_sup_vidro_leste', 'vidro', [P(8.85, 1.4), P(8.85, -0.25)]),
+    guarda('g_sup_pedra', 'pedra', [P(8.85, -0.25), P(3.1, -0.25)])                                          // parede alta revestida de pedra (toda a borda sul)
   ],
   escadas: [
-    { id: 'escada_sup',                           // vão da escada visto de cima
-      caixas: [cx(0.3, -0.23, 2.1, 0.85),         // lance encostado na parede do fundo
-               cx(2.1, -0.23, 2.98, 0.85),        // canto em leque
-               cx(2.1, 0.85, 2.98, 1.39)],        // 1º lance (dois degraus)
+    { id: 'escada_sup',                           // vão da escada visto de cima: fica a 79 cm da parede do fundo
+      caixas: [cx(ESC.x0, ESC.y0, ESC.x1, ESC.y1),        // 2º lance
+               cx(ESC.x1, ESC.y0, ESC.x2, ESC.y1)],       // canto em leque
       linhas: linhas,
-      seta: { pts: [P(0.45, 0.31), P(2.55, 0.31), P(2.55, 1.3)] },                    // ponta da seta no último ponto
-      corrimao: { pts: [P(0.3, 0.85), P(2.1, 0.85), P(2.1, 1.39), P(2.98, 1.39)] } }     // guarda-corpo branco
+      seta: { pts: [P(0.6, 0.98), P(2.6, 0.98), P(2.6, 1.3)] },                           // ponta da seta no último ponto (desce)
+      corrimao: { pts: [P(ESC.x0, ESC.y1), P(ESC.x2, ESC.y1), P(ESC.x2, ESC.y0), P(ESC.x0, ESC.y0)] } }   // guarda-corpo branco em três lados; a saída é pelo oeste
   ],
   moveis: [
-    /* sala de cima */
-    movel('m_painel_tv', 'painel', -0.6, 1.5, -0.53, 4.05),          // painel de madeira
-    caixa('m_rack', -0.52, 1.9, -0.1, 3.95, 'escuro'),               // rack e armário preto
-    movel('m_pilar_sala_sup', 'pilar', 2.2, 4.02, 2.45, 4.2),        // pilar na parede do fundo
+    /* sala: a parede de madeira da TV é a que divide a sala do quarto (oeste) */
+    movel('m_painel_tv', 'painel', -0.73, 0.55, -0.66, 4.57),         // painel de madeira
+    caixa('m_rack', -0.66, 1.6, -0.24, 3.8, 'escuro'),                // rack preto
+    movel('m_pilar_sala_sup', 'pilar', 2.2, 4.44, 2.45, 4.62),        // pilar na parede do sofá
     /* banheiro */
-    boxe('m_boxe_banho_sup', -3.35, -0.25, -2.55, 0.55),
-    vaso('m_vaso_banho_sup', -2.08, 0.1, 180),
-    pia('m_pia_banho_sup', -2.35, 1.08, 0.5, 0.38),
-    /* quarto de cima */
-    caixa('m_espelho', -0.795, 2.35, -0.745, 3.35, 'espelho'),        // espelho na parede (linha de 5 cm do croqui, em x = -0,77)
-    movel('m_pilar_quarto_sup', 'pilar', -3.35, 3.3, -3.21, 3.75),
-    /* terraço: deck, piscina e degraus (medidos na foto aérea), torneira */
-    movel('m_deck', 'deck', 4.35, -0.25, 7.45, 2.35),
-    movel('m_piscina', 'piscina', 4.9, -0.05, 7.35, 1.8),
-    movel('m_degrau_deck_1', 'deck', 6.65, 2.35, 7.45, 2.62),        // degraus do deck: três tábuas, uma acima da outra
-    movel('m_degrau_deck_2', 'deck', 6.65, 2.62, 7.45, 2.88),        // (no croqui: uma caixa de y = 2,35 a 3,15 com linhas em y = 2,62 e 2,88)
-    movel('m_degrau_deck_3', 'deck', 6.65, 2.88, 7.45, 3.15),
-    caixa('m_torneira', -2.23, 5.65, -2.13, 5.75, 'torneira'),       // ponto azul de raio 5 cm no croqui, centro (-2,18; 5,70)
-    /* fora do apartamento: telhadinho visto na foto aérea, logo depois da parede alta (contorno tracejado) */
-    caixa('m_telhadinho', -3.5, 4.5, -2.45, 6.45, 'tracejado')
+    boxe('m_boxe_banho_sup', -3.41, -0.25, -2.51, 0.68),
+    vaso('m_vaso_banho_sup', -2.05, 0.05, 180),
+    pia('m_pia_banho_sup', -3.43, 1.04, 0.34, 0.38),
+    /* área externa: deck, piscina e degraus COMO NAS FOTOS E NO VÍDEO (a planta oficial desenha outra piscina; vale a real),
+       no mesmo lugar de antes em relação ao canto sudeste: deck a 1,05 m da borda leste, encostado na parede de pedra */
+    movel('m_deck', 'deck', 4.7, -0.25, 7.8, 2.35),
+    movel('m_piscina', 'piscina', 5.25, -0.05, 7.7, 1.8),
+    movel('m_degrau_deck_1', 'deck', 7.0, 2.35, 7.8, 2.62),           // degraus do deck: três tábuas, uma acima da outra
+    movel('m_degrau_deck_2', 'deck', 7.0, 2.62, 7.8, 2.88),
+    movel('m_degrau_deck_3', 'deck', 7.0, 2.88, 7.8, 3.15),
+    caixa('m_torneira', -3.27, 5.65, -3.17, 5.75, 'torneira')
   ],
   rotulos: [
-    rot('r_escada_sup', 0.95, 1.12, 'ESCADA · desce para o 1º andar', 11, 'tinta', 700),
-    rot('r_guarda_corpo_escada', 1.15, 0.5, 'guarda-corpo', 10, 'apagado', 500),
-    rot('r_painel_tv', 0.12, 2.95, 'painel de TV e rack', 11, 'apagado', 400, -90),
-    rot('r_ar_sala_sup', 1.45, 3.93, 'ar-cond.', 11, 'apagado'),
-    rot('r_janelinha_alta', 0.6, 3.93, 'janelinha alta', 10, 'apagado'),
-    rot('r_espelho', -1.0, 2.85, 'espelho', 10, 'apagado', 400, -90),
-    rot('r_ar_quarto_sup', -2.75, 3.97, 'ar-cond.', 10, 'apagado'),
-    rot('r_piscina', 6.12, 0.85, 'PISCINA', 12, 'tinta', 700),
-    rot('r_deck', 5.4, 2.55, 'deck de madeira', 11, 'apagado'),
-    rot('r_degraus', 7.95, 2.75, 'degraus', 10, 'apagado'),
-    rot('r_torneira', -1.75, 5.65, 'torneira', 10, 'apagado'),
-    rot('r_telhadinho', -2.97, 5.5, 'telhadinho', 10, 'apagado', 500, -90),
-    /* no croqui fica em y = 5,64, logo abaixo do nome; desci uma linha para não cair em cima da área (m²) que o desenho escreve */
-    rot('r_terraco_piso', 1.6, 5.38, 'piso de pedra · descoberto', 13, 'apagado', 500),
-    rot('r_terraco_leste', 5.6, 4.3, 'TERRAÇO', 15, 'tinta', 700, 0, { de: 'terraco' }),     // o nome se repete do lado da piscina
-    rot('r_trecho_vidro', 1.9, 7.4, 'trecho de vidro', 11, 'azul'),
-    rot('r_mureta_sup', 4.0, 7.4, 'mureta', 11, 'ocre'),
-    rot('r_parede_pedra', 5.8, -0.55, 'parede alta revestida de pedra', 11, 'pedra', 600),
-    rot('r_vidro_leste', 8.72, 0.55, 'vidro', 11, 'azul', 400, -90),
-    rot('r_vista_norte_sup', 2.0, 7.8, '↑ vista: árvores e a casa antiga', 12, 'apagado', 500),
-    rot('r_vista_leste_sup', 9.05, 2.9, 'vista: avenida e posto →', 12, 'apagado', 500, -90),
-    /* no croqui este texto começa em x = -2,05 (alinhado à esquerda); aqui o ponto é o MEIO do texto, como em todos os rótulos */
-    rot('r_parede_alta', -1.78, 4.75, 'parede alta', 10, 'apagado', 500)
+    rot('r_escada_sup', 1.5, 1.55, 'ESCADA · desce para o 1º andar', 10, 'tinta', 700),
+    rot('r_corredor_sala', 1.3, 0.1, 'corredor atrás da escada · 79 cm', 10, 'apagado', 500),
+    rot('r_painel_tv', -0.1, 2.7, 'painel de TV e rack', 11, 'apagado', 400, -90),
+    rot('r_ar_sala_sup', 1.1, 4.45, 'ar-cond.', 11, 'apagado'),
+    rot('r_janelinha_alta', -0.15, 4.45, 'janelinha alta', 10, 'apagado'),
+    rot('r_piscina', 6.47, 0.85, 'PISCINA', 12, 'tinta', 700),
+    rot('r_deck', 5.75, 2.1, 'deck de madeira', 11, 'apagado'),
+    rot('r_degraus', 8.3, 2.75, 'degraus', 10, 'apagado'),
+    rot('r_torneira', -2.8, 5.65, 'torneira', 10, 'apagado'),
+    rot('r_terraco_piso', 1.6, 5.75, 'piso de pedra · descoberto', 13, 'apagado', 500),
+    rot('r_terraco_leste', 5.9, 4.3, 'TERRAÇO', 15, 'tinta', 700, 0, { de: 'terraco' }),     // o nome se repete do lado da piscina
+    rot('r_trecho_vidro', 2.5, 7.65, 'trecho de vidro', 11, 'azul'),
+    rot('r_mureta_sup', 4.4, 7.65, 'mureta', 11, 'ocre'),
+    rot('r_parede_pedra', 6.0, -0.55, 'parede alta revestida de pedra', 11, 'pedra', 600),
+    rot('r_vidro_leste', 9.07, 0.55, 'vidro', 11, 'azul', 400, -90),
+    rot('r_vista_norte_sup', 2.0, 8.05, '↑ vista: árvores e a casa antiga', 12, 'apagado', 500),
+    rot('r_vista_leste_sup', 9.4, 2.9, 'vista: avenida e posto →', 12, 'apagado', 500, -90),
+    rot('r_parede_alta', -2.8, 5.0, 'parede alta', 10, 'apagado', 500)
   ]
 };
 
 Planta.BASE = {
-  versao: 2, T: 0.15, ancora: [-1.1, -0.25],        // âncora: canto da entrada/escada; a planta cresce para longe dela
+  versao: 3, T: 0.1, ancora: [-0.52, -0.25],        // âncora: canto da entrada; a planta cresce para longe dela
   andares: [A1, A2]
 };
 

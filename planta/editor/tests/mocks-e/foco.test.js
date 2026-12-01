@@ -35,7 +35,7 @@ let falhas = 0; const ok = (c, n, x) => { if (!c) falhas++; console.log((c ? '  
   ok(v.topo && v.lado && v.manche && !v.folha, 'foco(false): rótulo do cômodo, mapa e botões voltam', v);
 
   console.log('— foco no meio do modo Pintar e do modo Móveis');
-  await dep('colocar', 0, 2.3, 3.0, -90, 8); await p.click('#p3d-pintar'); const q = await dep('paraTela', 2.6, -0.25, 2.3); await p.mouse.click(q.x, q.y);
+  await dep('colocar', 0, 2.3, 3.0, -90, 8); await p.click('#p3d-pintar'); const q = await dep('paraTela', 1.2, 0.54, 2.45); await p.mouse.click(q.x, q.y);
   ok((await dep('estado')).modo === 'pintar' && await D(() => !!document.querySelector('.p3d-cor')), 'modo Pintar com uma parede escolhida');
   await D(() => window.Planta.tresd.foco(true)); v = await vista(); let e = await dep('estado');
   ok(e.modo === null && !v.folha && !v.lado && v.canto.length === 0 && await D(() => !window.Planta.tresd.depurar.interno.S3.pint), 'foco(true) sai do modo Pintar, some com a paleta e solta a parede', { modo: e.modo, v });
@@ -44,7 +44,7 @@ let falhas = 0; const ok = (c, n, x) => { if (!c) falhas++; console.log((c ? '  
   await D(() => window.Planta.tresd.depurar.acao('modo', 'pintar'));
   ok((await dep('estado')).modo === null, 'em tela cheia não se entra em modo nenhum');
   await D(() => window.Planta.tresd.foco(false));
-  await dep('colocar', 0, 1.0, 3.0, 90, -20); await p.click('#p3d-moveis'); await p.click('[data-peca="mesa_centro"]');
+  await dep('colocar', 0, 1.5, 1.95, 90, -20); await p.click('#p3d-moveis'); await p.click('[data-peca="mesa_centro"]');
   ok((await dep('estado')).moveis.some(m => m.sel), 'modo Móveis com um móvel selecionado');
   const nDeco = await D(() => window.eventos.filter(x => x.tipo === 'deco').length);
   await D(() => window.Planta.tresd.foco(true)); v = await vista(); e = await dep('estado');
@@ -76,7 +76,7 @@ let falhas = 0; const ok = (c, n, x) => { if (!c) falhas++; console.log((c ? '  
     ok(W - Math.min(...tudo.map(r => r.x)) <= 110 && !tudo.some(r => cruza(r, man)) && !cruza(topo, man) && !tudo.some(r => cruza(r, topo)), W + ' × ' + H + ': coluna fina à direita (até 110 px), sem encostar no manche nem no rótulo do cômodo', { largura: W - Math.min(...tudo.map(r => r.x)), manche: man });
     await D(() => window.Planta.tresd.depurar.interno.S3.ui.aviso('Arraste a tela para olhar · use o controle redondo para andar')); const dica = await caixa('.p3d-dica');
     ok(dica && dica.y > H * 0.55 && dica.y + dica.h <= H && !cruza(dica, man) && !tudo.some(r => cruza(r, dica)), W + ' × ' + H + ': a dica fica embaixo, fora do meio, sem cobrir manche nem botões', dica);
-    await p.click('#p3d-pintar'); await dep('colocar', 0, 2.3, 3.0, -90, 8); const qq = await dep('paraTela', 2.9, -0.25, 1.9); await p.mouse.click(Math.min(qq.x, 150), qq.y);
+    await p.click('#p3d-pintar'); await dep('colocar', 0, 2.3, 3.0, -90, 8); const qq = await dep('paraTela', 1.6, 0.54, 2.4); await p.mouse.click(Math.min(qq.x, 150), qq.y);
     let fo = await caixa('p3d-folha'); const cs = await D(() => [...document.querySelectorAll('.p3d-cor')].slice(0, 6).map(c => { const r = c.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; }));
     ok(fo && cs.length === 6 && cs.every(c => c[0] >= 44 && c[1] >= 44) && fo.x >= 0 && fo.y >= 0 && fo.y + fo.h <= H && fo.x + fo.w <= W && !cruza(fo, man) && !bs.some(r => cruza(r, fo)), W + ' × ' + H + ': a paleta abre como painel de lado, inteira na tela, sem cobrir manche nem botões', fo);
     await p.click('#p3d-moveis'); fo = await caixa('p3d-folha');

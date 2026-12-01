@@ -8,7 +8,10 @@ const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 function distSeg(p, a, b) { const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy; let t = l2 ? ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2 : 0; t = Math.max(0, Math.min(1, t)); return Math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dy * t); }
 function conferir(A, nome) {
   const soltas = [], curtas = A.faces.filter(f => f.comp < 0.003).length, descobertos = [];
-  A.faces.forEach((f, i) => [f.a, f.b].forEach(p => { if (!A.faces.some((g, j) => j !== i && (dist(g.a, p) < 0.003 || dist(g.b, p) < 0.003))) soltas.push([+p[0].toFixed(3), +p[1].toFixed(3), f.frente ? f.frente.id : 'fora']); }));
+  /* ponta solta = ponta de face sem outra face que comece ali (3 mm) NEM passe ali (12 mm). A 2ª condição entrou com a base 3: a parede
+     inclinada da suíte e a do banho da suíte têm 1° de diferença, e as faces de fora das duas se encontram com um degrau de 5 a 10 mm (não é fresta) */
+  const dSeg = (g, p) => { const dx = g.b[0] - g.a[0], dy = g.b[1] - g.a[1], l2 = dx * dx + dy * dy, t = l2 ? Math.max(0, Math.min(1, ((p[0] - g.a[0]) * dx + (p[1] - g.a[1]) * dy) / l2)) : 0; return Math.hypot(p[0] - g.a[0] - dx * t, p[1] - g.a[1] - dy * t); };
+  A.faces.forEach((f, i) => [f.a, f.b].forEach(p => { if (!A.faces.some((g, j) => j !== i && (dist(g.a, p) < 0.003 || dist(g.b, p) < 0.003 || dSeg(g, p) < 0.012))) soltas.push([+p[0].toFixed(3), +p[1].toFixed(3), f.frente ? f.frente.id : 'fora']); }));
   A.comodos.forEach(c => c.pts.forEach((a, k) => { const b = c.pts[(k + 1) % c.pts.length]; [0.2, 0.5, 0.8].forEach(t => { const p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; if (!A.faces.some(f => (f.frente === c || (f.frente && f.frente.interno)) && distSeg(p, f.a, f.b) < 0.002)) descobertos.push([c.id, k, t]); /* o lavabo fica dentro da sala: ali a face é dele */ }); }));
   ok(!soltas.length && !curtas && !descobertos.length, nome + ': faces fechadas (sem ponta solta), sem face minúscula, toda parede do cômodo coberta', soltas.length || curtas || descobertos.length ? { soltas: soltas.slice(0, 6), curtas, descobertos: descobertos.slice(0, 6) } : undefined);
   return A.faces.filter(f => !f.frente).length;
@@ -21,8 +24,8 @@ const casos = [
   ['a1', 'quarto2', 0, { dist: 0, larg: 0.25, prof: 0.4 }, 'coluna no canto (encostada)'],
   ['a1', 'quarto2', 1, { dist: 1.2, larg: 0.12, prof: 0.5 }, 'coluna fina e funda (12 × 50 cm) na parede do papel'],
   ['a1', 'suite', 0, { dist: 1.5, larg: 0.4, prof: 0.1 }, 'coluna rasa (40 × 10 cm) na suíte, parede com a sala'],
-  ['a1', 'sala', 3, { dist: 0.05, larg: 0.2, prof: 0.3 }, 'coluna na parede de fora da sala (fachada norte)'],
-  ['a1', 'cozinha', 0, { dist: 3.0, larg: 0.5, prof: 0.14 }, 'coluna na parede de fora da cozinha (fachada oeste)'],
+  ['a1', 'sala', 3, { dist: 0.02, larg: 0.12, prof: 0.3 }, 'coluna na parede de fora da sala (fachada norte; base 3: só há 16 cm de parede cega antes da janelinha)'],
+  ['a1', 'cozinha', 2, { dist: 3.0, larg: 0.5, prof: 0.14 }, 'coluna na parede de fora da cozinha (fachada oeste; base 3: é o lado 2, o lado 0 é o pilar do canto)'],
   ['a2', 'sala_sup', 1, { dist: 1.0, larg: 0.3, prof: 0.3 }, 'coluna na sala de cima'],
   ['a2', 'quarto_sup', 0, { dist: 0, larg: 0.14, prof: 0.45 }, 'coluna de canto no quarto de cima']
 ];

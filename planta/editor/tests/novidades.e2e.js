@@ -52,6 +52,8 @@ async function passo(nome, fn) { try { const d = await fn(); passou++; console.l
     exige(r.faltam.length === 0, 'lados sem etiqueta nem ponto: ' + r.faltam.join(',')); return r.lados + ' lados: ' + r.etq + ' etiquetas, ' + r.pontos + ' pontos';
   });
   await passo('coluna pelo diálogo: prévia, recusa em cima de porta, criação e Desfazer', async () => {
+    /* base 3: #lado-1 do quarto Letícia = parede norte (3,11 m). No canto dela (dist 0) fica a porta do quarto, na parede
+       ao lado: a coluna é recusada; a 1,20 m do canto ela cabe (fica depois da folha da porta, que toma 0,80 m). */
     await p.tap('#lado-1'); await p.waitForTimeout(500); exige(await p.isVisible('#dialogo-medida'), 'diálogo de medida não abriu');
     await p.tap('#btn-medida-coluna'); await p.waitForTimeout(500); exige(await p.isVisible('#dialogo-coluna') && !(await p.isVisible('#dialogo-medida')), 'diálogo de coluna');
     await p.fill('#coluna-larg', '40'); await p.fill('#coluna-prof', '25'); await p.fill('#coluna-dist', '0');

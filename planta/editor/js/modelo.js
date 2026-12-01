@@ -8,7 +8,18 @@
  * Nos dois: cômodos e áreas são mexidos ponto a ponto; aberturas, móveis e escadas nunca mudam de tamanho (andam
  * inteiros, acompanham a parede em que estão encostados e são empurrados pela parede que avança sobre eles);
  * tudo é validado depois e, se não passar, cada ponto volta exatamente ao valor de antes.
- * Decisões onde o contrato era omisso: ver notas/a.md. Testes: node tests/modelo.test.js */
+ * Decisões onde o contrato era omisso: ver notas/a.md. Testes: node tests/modelo.test.js
+ *
+ * Parede livre (medida útil para encostar móvel): livres(estado, andarId, regiaoId, i) devolve, para o lado i,
+ *   { total, livre, maior, trechos: [{ de, ate, tam }], vaos: [{ id, tipo, nome, de, ate, tam }], folhas: [{ id, nome, de, ate, tam }],
+ *     escadas: [{ id, de, ate, tam }] }
+ * com distâncias em metros ao longo do lado, a partir de pts[i]. Sai tudo do DESENHO (medida anotada não entra na conta).
+ *   vaos    aberturas que estão nesta parede; tipo 'porta' | 'correr' | 'vao' (passagem sem folha) | 'janela';
+ *   folhas  portas de OUTRA parede cuja folha, aberta, fica encostada neste lado (dobradiça junto do canto);
+ *   escadas trechos em que uma escada do andar encosta neste lado por dentro do cômodo (caixas do croqui a até 8 cm);
+ *   trechos o que sobra depois de tirar portas, portas de correr, vãos, folhas e escada (janela não tira: móvel baixo
+ *           cabe debaixo); trecho com menos de 5 cm não conta; livre = soma dos trechos; maior = o maior deles.
+ * Móveis fixos encostados na parede não entram na conta. Testes: node tests/livres.test.js */
 (function (window) {
   'use strict';
   window.Planta = window.Planta || {};
@@ -314,8 +325,9 @@
   // Corpos rígidos diante das paredes que andaram. `faces` = faces de região que andaram D no eixo p, com as
   // coordenadas de ANTES: { f, fora (+1/-1: para onde fica o lado de fora do cômodo), lo, hi }.
   // - móvel ou escada dentro do cômodo e encostado na face (até ENCOSTO): acompanha a parede;
-  // - qualquer corpo (inclusive abertura numa parede perpendicular) que ficaria atravessado pela parede que avança:
-  //   é empurrado só o necessário.
+  // - abertura numa parede perpendicular com a ponta encostada nessa face (porta ou janela de canto, até ENCOSTO):
+  //   acompanha também, para continuar no canto (e voltar com a parede se ela voltar);
+  // - qualquer outro corpo que ficaria atravessado pela parede que avança: é empurrado só o necessário.
   function acompanharRigidos(corpos, p, D, faces, tx, T) {
     if (!faces.length) return;
     var q = 1 - p;
@@ -332,7 +344,7 @@
         var w1 = m.fora > 0 ? p1 - m.f : m.f - p0;                     // ponto mais perto da face (<= 0: do lado de dentro do cômodo)
         if (w1 > TOL) return;                                          // está do outro lado da face
         var avanco = m.fora * D;                                       // < 0: a parede avança para dentro do cômodo
-        if (c.tipo !== 'abertura' && w1 >= -ENCOSTO) segue = true;
+        if (w1 >= -ENCOSTO - 1e-6) segue = true;                      // folga de ponto flutuante: quem está a exatos 6 cm vai e volta igual
         else if (avanco < 0 && w1 > avanco && Math.abs(avanco - w1) > Math.abs(empurra)) empurra = m.fora * (avanco - w1);
       });
       var d = segue ? D : empurra;
@@ -422,10 +434,10 @@
         if (sem) {                                     // mesmo andar: a face do cômodo e a outra face, até T para fora
           var u = nrm * (A[p] - f);
           if (u < -TOL || u > T + TOL) continue;
-        } else {                                       // outro andar: é a mesma parede se as espessuras se sobrepõem em metade de T ou mais
-          var fora = normalFora(reg, i)[p] || nrm;
+        } else {                                       // outro andar: é a mesma parede se as espessuras se sobrepõem em MAIS da metade de T
+          var fora = normalFora(reg, i)[p] || nrm;       // (metade exata não conta: com T = 10 cm e passos de 5 cm ela acontece a toda hora,
           var comum = Math.min(Math.max(A[p], A[p] + fora * T), Math.max(f, f + nrm * T)) - Math.max(Math.min(A[p], A[p] + fora * T), Math.min(f, f + nrm * T));
-          if (comum < T / 2 - 1e-9) continue;
+          if (comum <= T / 2 + 1e-9) continue;           //  e na dúvida o outro andar fica como está)
         }
         cands.push({ reg: reg, i: i, a: A, b: B, lo: Math.min(A[q], B[q]), hi: Math.max(A[q], B[q]), vai: false });
       }
@@ -709,8 +721,13 @@
     var s = pm[q] >= pf[q] ? 1 : -1, c = pm[q], D = s * delta;
     // Canto reentrante: a parede em que a ponta encosta fica do lado de cá (atrás da ponta). O corte passa então pela
     // outra face dessa parede, para ela andar inteira (sem engrossar) e levar junto a face do vizinho.
+    // Dente de pilar: se o lado é tão curto que o corte recuado alcançaria a outra ponta (lado <= T + tolerância), os dois
+    // cantos andariam juntos e a medida não mudaria. Aí não há parede atrás para levar: o corte fica na própria ponta.
     var corte = c;
-    if (modo === 'empurrar' && perpendicular(ponta) && normalFora(reg, vizinho(ponta))[q] * s < 0) corte = c - s * tDe(estado);
+    if (modo === 'empurrar' && perpendicular(ponta) && normalFora(reg, vizinho(ponta))[q] * s < 0) {
+      corte = c - s * tDe(estado);
+      if (s * (pf[q] - corte) >= -TOL) corte = c;
+    }
     var outros = outrosAndares(estado, a, opts), alvo = [a].concat(outros);
     var anc = ehPonto(estado.ancora) ? estado.ancora : null;
     var foto = fotoMedidas(estado);
@@ -936,6 +953,103 @@
     return { comp: L.comp, valor: valor, confirmada: conf, so: !!(m && m.so), nota: (m && m.nota) || '', eixo: L.eixo, texto: (conf ? '' : '≈ ') + formatar(valor) };
   }
 
+  // ---------------------------------------------------------------- parede livre (medida útil)
+
+  var MIN_LIVRE = 0.05;     // trecho livre menor que isto não conta
+  var FOLGA_VAO = 0.03;     // folga para dizer que a abertura está na espessura desta parede (eixo a T/2 da face)
+  var CANTO_FOLHA = 0.15;   // a folha aberta conta como encostada na parede se ficar a até 15 cm dela
+  var PARALELO = 0.05;      // seno máximo do ângulo entre duas direções que contam como paralelas
+  var ENCOSTO_ESCADA = 0.08; // a escada conta como encostada na parede se a caixa dela ficar a até 8 cm
+
+  // Para onde a folha aponta quando está aberta a 90° (mesma convenção do desenho: parede horizontal -> y + lado;
+  // vertical -> x + lado; inclinada -> perpendicular, à esquerda de a→b quando lado = 1).
+  function direcaoDaFolha(ab, ux, uy) {
+    var lado = ab.lado === -1 ? -1 : 1;
+    if (Math.abs(uy) < 1e-6) return [0, lado];
+    if (Math.abs(ux) < 1e-6) return [lado, 0];
+    return [-uy * lado, ux * lado];
+  }
+  function livres(estado, andarId, regiaoId, i) {
+    var a = andar(estado, andarId), reg = a && regiao(a, regiaoId), L = reg && lados(reg)[i];
+    if (!L) return null;
+    var A = L.a, comp = Math.hypot(L.b[0] - A[0], L.b[1] - A[1]);
+    if (!(comp > 1e-6)) return null;
+    var T = tDe(estado), tx = (L.b[0] - A[0]) / comp, ty = (L.b[1] - A[1]) / comp, nf = normalFora(reg, i);
+    var vaos = [], folhas = [], escadas = [], cortes = [];
+    (a.aberturas || []).forEach(function (ab) {
+      var P = ab && ab.pts;
+      if (!ehPts(P) || P.length !== 2) return;
+      var dx = P[1][0] - P[0][0], dy = P[1][1] - P[0][1], len = Math.hypot(dx, dy);
+      if (len < 1e-6) return;
+      var ux = dx / len, uy = dy / len, nome = typeof ab.nome === 'string' ? ab.nome : '';
+      if (Math.abs(ux * ty - uy * tx) <= PARALELO) {
+        // corre junto com este lado: está nesta parede se o eixo dela fica na espessura (do lado de fora, até T)
+        var mx = (P[0][0] + P[1][0]) / 2, my = (P[0][1] + P[1][1]) / 2;
+        var dn = (mx - A[0]) * nf[0] + (my - A[1]) * nf[1];
+        if (dn < -FOLGA_VAO || dn > T + FOLGA_VAO) return;
+        var s0 = (P[0][0] - A[0]) * tx + (P[0][1] - A[1]) * ty, s1 = (P[1][0] - A[0]) * tx + (P[1][1] - A[1]) * ty;
+        var lo = Math.max(0, Math.min(s0, s1)), hi = Math.min(comp, Math.max(s0, s1));
+        if (hi - lo < MIN_LIVRE - 1e-9) return;                       // a projeção cai fora deste lado
+        var tipo = ab.tipo === 'porta' ? (ab.vao === true ? 'vao' : 'porta') : ab.tipo === 'correr' ? 'correr' : ab.tipo === 'janela' ? 'janela' : null;
+        if (!tipo) return;
+        vaos.push({ id: ab.id, tipo: tipo, nome: nome, de: r3(lo), ate: r3(hi), tam: r3(hi - lo) });
+        if (tipo !== 'janela') cortes.push([lo, hi]);
+        return;
+      }
+      // porta de outra parede: a folha, aberta, encosta neste lado?
+      if (ab.tipo !== 'porta' || ab.vao === true) return;
+      var h = ab.dob === 'b' ? P[1] : P[0], fd = direcaoDaFolha(ab, ux, uy);
+      if (Math.abs(fd[0] * ty - fd[1] * tx) > PARALELO) return;       // aberta, ela não fica ao longo deste lado
+      var d = -((h[0] - A[0]) * nf[0] + (h[1] - A[1]) * nf[1]);       // quanto a folha fica para dentro do cômodo
+      if (d < -TOL || d > CANTO_FOLHA) return;
+      var sh = (h[0] - A[0]) * tx + (h[1] - A[1]) * ty, sentido = fd[0] * tx + fd[1] * ty;
+      var doA = sentido > 0 && sh >= -(T + TOL) && sh <= TOL;         // dobradiça no canto do começo do lado (na parede vizinha)
+      var doB = sentido < 0 && sh >= comp - TOL && sh <= comp + T + TOL;
+      if (!doA && !doB) return;
+      // abre para dentro DESTE cômodo? (o meio da folha, afastado da parede, tem de cair dentro do polígono)
+      var qx = h[0] + fd[0] * len / 2, qy = h[1] + fd[1] * len / 2, afasta = Math.max(d, 0.03) - d;
+      if (!dentro(reg.pts, qx - nf[0] * afasta, qy - nf[1] * afasta)) return;
+      var f0 = doA ? 0 : Math.max(0, comp - len), f1 = doA ? Math.min(comp, len) : comp;
+      folhas.push({ id: ab.id, nome: nome, de: r3(f0), ate: r3(f1), tam: r3(f1 - f0) });
+      cortes.push([f0, f1]);
+    });
+    // escada encostada neste lado, por dentro do cômodo (as caixas que aparecem no croqui): o trecho que ela ocupa não é livre
+    (a.escadas || []).forEach(function (es) {
+      var faixas = [];
+      (es && Array.isArray(es.caixas) ? es.caixas : []).forEach(function (c) {
+        var Q = c && c.pts;
+        if (!ehPts(Q) || Q.length !== 2) return;
+        var x0 = Math.min(Q[0][0], Q[1][0]), x1 = Math.max(Q[0][0], Q[1][0]), y0 = Math.min(Q[0][1], Q[1][1]), y1 = Math.max(Q[0][1], Q[1][1]);
+        if (!dentro(reg.pts, (x0 + x1) / 2, (y0 + y1) / 2)) return;                    // a caixa não é deste cômodo
+        var lo = Infinity, hi = -Infinity, perto = Infinity;
+        [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].forEach(function (p) {
+          var s = (p[0] - A[0]) * tx + (p[1] - A[1]) * ty, d = -((p[0] - A[0]) * nf[0] + (p[1] - A[1]) * nf[1]);
+          if (s < lo) lo = s; if (s > hi) hi = s; if (d < perto) perto = d;
+        });
+        if (perto > ENCOSTO_ESCADA) return;                                           // a caixa não chega nesta parede
+        lo = Math.max(0, lo); hi = Math.min(comp, hi);
+        if (hi - lo >= MIN_LIVRE - 1e-9) faixas.push([lo, hi]);
+      });
+      faixas.sort(function (x, y) { return x[0] - y[0]; });
+      var junta = [];
+      faixas.forEach(function (f) { var u = junta[junta.length - 1]; if (u && f[0] <= u[1] + 0.02) u[1] = Math.max(u[1], f[1]); else junta.push([f[0], f[1]]); });
+      junta.forEach(function (f) { escadas.push({ id: es.id, de: r3(f[0]), ate: r3(f[1]), tam: r3(f[1] - f[0]) }); cortes.push([f[0], f[1]]); });
+    });
+    cortes.sort(function (x, y) { return x[0] - y[0]; });
+    var trechos = [], cur = 0, soma = 0, maior = 0;
+    function trecho(de, ate) {
+      if (ate - de < MIN_LIVRE - 1e-9) return;
+      var t = { de: r3(de), ate: r3(ate), tam: r3(ate - de) };
+      trechos.push(t); soma += t.tam; if (t.tam > maior) maior = t.tam;
+    }
+    cortes.forEach(function (c) { if (c[0] > cur) trecho(cur, c[0]); if (c[1] > cur) cur = c[1]; });
+    trecho(cur, comp);
+    vaos.sort(function (x, y) { return x.de - y.de; });
+    folhas.sort(function (x, y) { return x.de - y.de; });
+    escadas.sort(function (x, y) { return x.de - y.de; });
+    return { total: L.comp, livre: r3(soma), maior: maior, trechos: trechos, vaos: vaos, folhas: folhas, escadas: escadas };
+  }
+
   // ---------------------------------------------------------------- observações
 
   var ultimoId = 0;
@@ -1053,9 +1167,13 @@
       anotacoes: anotacoesDe(estado)
     };
   }
+  /* Medidas anotadas e decoração valem só para a planta-base em que foram feitas (a chave da medida é o índice do lado, e a
+     decoração guarda posições dentro dos cômodos): ao salvar, cada medida leva `b` e a decoração leva `base` com a versão da
+     base; ao abrir, o que for de outra base (ou não tiver a marca) fica de fora. As observações são por cômodo e ficam sempre. */
   function anotacoesDe(estado) {
-    var a = { medidas: clonar(estado.medidas || {}), obs: clonar(estado.obs || {}) }, d = lerDeco(estado.deco);
-    if (d) a.deco = d;                  // só aparece quando existe: quem nunca decorou continua com o documento de antes
+    var a = { medidas: clonar(estado.medidas || {}), obs: clonar(estado.obs || {}) }, d = lerDeco(estado.deco), k;
+    for (k in a.medidas) if (a.medidas[k] && typeof a.medidas[k] === 'object') a.medidas[k].b = estado.versaoBase;
+    if (d) { d.base = estado.versaoBase; a.deco = d; }   // só aparece quando existe: quem nunca decorou continua com o documento de antes
     return a;
   }
   function geometriaServe(base, g) {
@@ -1091,6 +1209,7 @@
     for (k in med) {
       var m = med[k];
       if (!m || typeof m.valor !== 'number' || !isFinite(m.valor)) continue;
+      if (m.b !== e.versaoBase) continue;             // anotada em outra planta-base: o lado de mesmo índice já não é a mesma parede
       e.medidas[k] = { valor: m.valor, confirmada: !!m.confirmada };
       if (m.desatualizada) e.medidas[k].desatualizada = true;
       if (m.so) e.medidas[k].so = true;
@@ -1107,6 +1226,7 @@
       if (boas.length) e.obs[k] = boas;
     }
     e.deco = lerDeco(an.deco);
+    if (e.deco) { if (e.deco.base !== e.versaoBase) e.deco = null; else delete e.deco.base; }   // decoração de outra planta-base não serve
     // medida confirmada só continua confirmada se o desenho bate com ela (lados retos; os inclinados são só anotação)
     for (k in e.medidas) {
       if (!e.medidas[k].confirmada || e.medidas[k].so) continue;
@@ -1154,7 +1274,7 @@
     lados: lados, area: area, centro: centro, contem: contem, caixa: caixa, cadaPonto: cadaPonto,
     chave: chave, lerChave: lerChave, normalFora: normalFora,
     esticar: esticar, moverParede: moverParede, inserirColuna: inserirColuna, MIN_COLUNA: MIN_COLUNA, pontaAuto: pontaAuto, alternativas: alternativas, motivoTexto: motivoTexto,
-    definirMedida: definirMedida, medida: medida, MAX_NOTA: MAX_NOTA, reiniciar: reiniciar,
+    definirMedida: definirMedida, medida: medida, MAX_NOTA: MAX_NOTA, reiniciar: reiniciar, livres: livres,
     obsAdicionar: obsAdicionar, obsEditar: obsEditar, obsRemover: obsRemover, obsListar: obsListar, obsContar: obsContar,
     Historico: Historico, serializar: serializar, restaurar: restaurar, lerDeco: lerDeco, MAX_DECO: MAX_DECO,
     formatar: formatar, formatarArea: formatarArea, ler: ler

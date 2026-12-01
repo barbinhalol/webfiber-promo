@@ -10,6 +10,17 @@ function construirCasa(estado) {
   var casa = { an: an, esc: esc, T: T, obra: O, lampadas: [], colisao: [], luz: [], blocos: [], decks: [], espelhos: [], paredoes: [], mobilia: [], folgas: [], itens: [], tintas: [], apoios: [[], [], []], piscina: null, cobertura: null };
   an.forEach(function (A, i) { casa.colisao[i] = A.colisao.slice(); casa.luz[i] = A.luz.slice(); casa.decks[i] = []; casa.blocos[i] = []; });
   function zDe(i) { return i * ALT.andar; }
+  if (esc && esc.sob && (esc.sob.leque || esc.sob.lance.length)) (function () {      // base 3: a luz da sala chega à escada toda; quem fecha é a parede atrás do lance
+    var r = { x0: Math.min(esc.B2.x0, esc.C.x0) + 0.004, y0: Math.min(esc.B2.y0, esc.C.y0) + 0.004, x1: Math.max(esc.B2.x1, esc.C.x1) - 0.004, y1: Math.max(esc.B2.y1, esc.C.y1) - 0.004 }, out = [];
+    casa.luz[0].forEach(function (g) {
+      var dx = g[2] - g[0], dy = g[3] - g[1], t0 = 0, t1 = 1, k, p, q, c = [[-dx, g[0] - r.x0], [dx, r.x1 - g[0]], [-dy, g[1] - r.y0], [dy, r.y1 - g[1]]], fora = false;
+      for (k = 0; k < 4; k++) { p = c[k][0]; q = c[k][1]; if (Math.abs(p) < 1e-9) { if (q < 0) fora = true; } else if (p < 0) t0 = Math.max(t0, q / p); else t1 = Math.min(t1, q / p); }
+      if (fora || t0 >= t1) { out.push(g); return; }
+      if (t0 * hyp(dx, dy) > 0.02) out.push([g[0], g[1], g[0] + dx * t0, g[1] + dy * t0]);
+      if ((1 - t1) * hyp(dx, dy) > 0.02) out.push([g[0] + dx * t1, g[1] + dy * t1, g[2], g[3]]);
+    });
+    casa.luz[0] = out;
+  })();
   function retSeg(r, dest) { dest.push([r.x0, r.y0, r.x1, r.y0], [r.x1, r.y0, r.x1, r.y1], [r.x1, r.y1, r.x0, r.y1], [r.x0, r.y1, r.x0, r.y0]); }
   function ocupado(i, x, y, folga) {                                // parede ou móvel alto neste ponto?
     if (an[i].solido(x, y)) return true;
@@ -30,8 +41,18 @@ function construirCasa(estado) {
       if (!c.interno) A.comodos.forEach(function (o) { if (o.interno) { chao = menosRet(chao, o.fcx); teto = menosRet(teto, o.fcx); } });
       if (esc && i === 1) esc.vao.forEach(function (r) { chao = menosRet(chao, r); });
       if (esc && i === 0) { esc.vao.forEach(function (r) { teto = menosRet(teto, r); }); teto = menosRet(teto, esc.B2); }   // sob o 2º lance o teto é o forro da escada
+      var fs = esc && i === 1 && esc.forroSup && esc.forroSup.reg === c.id ? esc.forroSup : null, rb;
+      if (fs) {                                                      // forro rebaixado por cima do vão e do corredor (fotos): chapa mais baixa e a testeira
+        rb = { x0: Math.max(fs.ret.x0, c.cx.x0), y0: Math.max(fs.ret.y0, c.cx.y0), x1: Math.min(fs.ret.x1, c.cx.x1), y1: Math.min(fs.ret.y1, c.cx.y1) };
+        teto = menosRet(teto, rb); O.de('teto').chapa(retPts(rb), zb + fs.z, false, uvPiso('pint', 0, 0));
+        O.de('teto').pano(fs.borda[0][0], fs.borda[0][1], fs.borda[1][0], fs.borda[1][1], zb + fs.z, zb + ALT.pe, zb + fs.z, zb + ALT.pe, -esc.u2[0], -esc.u2[1], ESC.pint, 0, zb);
+      }
       chao.forEach(function (p) { O.de(ch).chapa(p, zb, true, uvPiso(ch, 0, 0.9)); });
       teto.forEach(function (p) { O.de('teto').chapa(p, zb + ALT.pe, false, uvPiso('pint', 0, 0)); });
+      if (i > 0) {                                                   // lado de baixo da laje, só onde o andar de cima passa do de baixo (balanço)
+        var sub = [c.capa]; an[i - 1].comodos.forEach(function (o) { sub = menosRet(sub, o.fcx); });
+        sub.forEach(function (p) { O.de('conc').chapa(p, zb - ALT.laje + 0.004, false, uvPiso('conc', 0, 0)); });
+      }
       if (temCima) an[i + 1].comodos.forEach(function (o) { topo = menosRet(topo, o.fcx); });
       topo.forEach(function (p) { O.de('conc').chapa(p, zb + ALT.andar - (temCima ? 0.03 : 0), true, uvPiso('conc', 0, 0)); });
     });
@@ -56,10 +77,17 @@ function construirCasa(estado) {
   function topoFace(f, s, zT, i) {                                   // debaixo do 2º lance a parede para no forro da escada
     if (i !== 0 || !esc || !f.frente) return zT;
     var x = f.a[0] + f.tx * s, y = f.a[1] + f.ty * s;
+    if (noRet(pegada, x, y, -0.004)) {                                // base 3: parede que atravessa a escada por dentro (a escada passa por cima de outros cômodos)
+      if (noRet(esc.C, x, y) || f.frente === esc.cm) return -9;      // no leque não sobra nada dela acima do piso; e a do próprio cômodo da escada fica toda dentro do vão fechado debaixo do lance
+      return Math.max(0.3, Math.min(zT, esc.forro(esc.s2(x, y)) - (f.frente === esc.cm ? 0.03 : 0)));
+    }
     if (noRet(esc.B2, x - f.nx * T / 2, y - f.ny * T / 2) || (f.frente.interno && noRet(esc.B2, x + f.nx * 0.04, y + f.ny * 0.04)))   // parede debaixo do lance, ou parede do cômodo que fica debaixo dele (o azulejo do lavabo não sobe pela escada)
       return Math.max(0.3, Math.min(zT, esc.forro(esc.s2(x, y)) - 0.03));                                                          // a faixa em dente de serra cobre o encontro
     return zT;
   }
+  var pegada = esc ? { x0: Math.min(esc.B2.x0, esc.C.x0), y0: Math.min(esc.B2.y0, esc.C.y0), x1: Math.max(esc.B2.x1, esc.C.x1), y1: Math.max(esc.B2.y1, esc.C.y1) } : null;   // leque + 2º lance
+  /* fachada do andar de cima: onde não há parede do andar de baixo por baixo dela (balanço), desce até cobrir a borda da laje */
+  function apoiada(i, x, y) { return i < 1 || an[i - 1].solido(x, y) || !!an[i - 1].comodoEm(x, y); }
   function paredes(A, i) {
     var zb = zDe(i);
     A.faces.forEach(function (f) {
@@ -68,22 +96,32 @@ function construirCasa(estado) {
       var zA = ext ? (i === 0 ? -0.3 : zb) : zb - (i ? ALT.laje : 0), zT = ext ? zb + ALT.andar : zb + ALT.pe;
       var u0 = f.a[0] * f.tx + f.a[1] * f.ty, cortes = [0, f.comp], j, n, s0, s1, sm, o, t0, t1, ax, ay, bx, by, vIni = m.n;
       f.vaos.forEach(function (q) { cortes.push(q.s0, q.s1); });
-      if (i === 0 && esc && !ext) [[esc.B2.x0, 0], [esc.B2.x1, 0], [esc.B2.y0, 1], [esc.B2.y1, 1]].forEach(function (Lr) {
-        var tt = Lr[1] ? f.ty : f.tx, s; if (Math.abs(tt) < 1e-6) return; s = (Lr[0] - f.a[Lr[1]]) / tt; if (s > 0.002 && s < f.comp - 0.002) cortes.push(s);
+      if (i === 0 && esc && !ext) [[esc.B2.x0, 0], [esc.B2.x1, 0], [esc.B2.y0, 1], [esc.B2.y1, 1], [esc.C.x0, 0], [esc.C.x1, 0], [esc.C.y0, 1], [esc.C.y1, 1]].forEach(function (Lr) {
+        var tt = Lr[1] ? f.ty : f.tx, s; if (Math.abs(tt) < 1e-6) return;
+        [0, -0.004, 0.004].forEach(function (dq) { s = (Lr[0] + dq - f.a[Lr[1]]) / tt; if (s > 0.002 && s < f.comp - 0.002) cortes.push(s); });     // ± 4 mm: a parede que é a própria borda da escada fica de fora do recorte
       });
+      if (ext && i > 0) { var sq, ap0 = apoiada(i, f.a[0] - f.nx * T / 2, f.a[1] - f.ny * T / 2), ap1;       // onde o apoio de baixo começa e acaba
+        for (sq = 0.05; sq < f.comp; sq += 0.05) { ap1 = apoiada(i, f.a[0] + f.tx * sq - f.nx * T / 2, f.a[1] + f.ty * sq - f.ny * T / 2); if (ap1 !== ap0) { cortes.push(sq - 0.025); ap0 = ap1; } } }
       cortes.sort(function (p, q) { return p - q; });
+      if (i === 0 && esc && !ext) {                                    // sobra menos de um palmo de parede à vista (o resto ficou dentro da escada): não é parede
+        var visto = 0; for (j = 0; j + 1 < cortes.length; j++) if (topoFace(f, (cortes[j] + cortes[j + 1]) / 2, zT, i) > zA + 0.01) visto += cortes[j + 1] - cortes[j];
+        if (visto < 0.08) return;
+      }
       for (j = 0; j + 1 < cortes.length; j++) {
         s0 = cortes[j]; s1 = cortes[j + 1]; if (s1 - s0 < 0.002) continue;
         sm = (s0 + s1) / 2; o = null;
         for (n = 0; n < f.vaos.length; n++) if (sm > f.vaos[n].s0 && sm < f.vaos[n].s1) o = f.vaos[n];
         t0 = topoFace(f, s0 + 0.001, zT, i); t1 = topoFace(f, s1 - 0.001, zT, i);
+        if (Math.max(t0, t1) <= zA + 0.01) continue;                    // parede que não existe aqui (por dentro do leque da escada)
         ax = f.a[0] + f.tx * s0; ay = f.a[1] + f.ty * s0; bx = f.a[0] + f.tx * s1; by = f.a[1] + f.ty * s1;
-        if (!o) m.pano(ax, ay, bx, by, zA, t0, zA, t1, f.nx, f.ny, e, u0 + s0, zb);
+        var zA2 = ext && i > 0 && !apoiada(i, f.a[0] + f.tx * sm - f.nx * T / 2, f.a[1] + f.ty * sm - f.ny * T / 2) ? zb - ALT.laje : zA;
+        if (!o) m.pano(ax, ay, bx, by, zA2, t0, zA2, t1, f.nx, f.ny, e, u0 + s0, zb);
         else {
-          if (zb + o.v.z0 > zA + 0.002) m.pano(ax, ay, bx, by, zA, zb + o.v.z0, zA, zb + o.v.z0, f.nx, f.ny, e, u0 + s0, zb);
+          if (zb + o.v.z0 > zA2 + 0.002) m.pano(ax, ay, bx, by, zA2, zb + o.v.z0, zA2, zb + o.v.z0, f.nx, f.ny, e, u0 + s0, zb);
           if (zb + o.v.z1 < Math.min(t0, t1) - 0.002) m.pano(ax, ay, bx, by, zb + o.v.z1, t0, zb + o.v.z1, t1, f.nx, f.ny, e, u0 + s0, zb);
         }
       }
+      if (m.n === vIni) return;                                        // nada desenhado: não é parede de pintar nem de pendurar
       /* unidade de pintura (etapa 2): os vértices desta face na malha do material, para trocar a cor sem remontar a casa;
          as faces de azulejo entram só para barrar o toque (não se pintam) */
       casa.tintas.push({ andar: i, reg: ext ? '#fora' : f.frente.id, a: f.a, b: f.b, n: [f.nx, f.ny], comp: f.comp, z0: zA, z1: zT, ch: ch, v0: vIni, v1: m.n, pinta: ch === 'pint' || ch === 'pext',
@@ -120,6 +158,7 @@ function construirCasa(estado) {
     });
   }
   function porta(v, i, loc) {
+    if (v.ab.vao) { (casa.portasAbertas = casa.portasAbertas || {})[v.id] = -1; return; }       // vão sem folha (base 3): só o requadro e a soleira, que já foram feitos
     var zb = zDe(i), L = v.larg, d0 = v.d0, d1 = v.d1, z1 = v.z1, e = 0.022, f = 0.012, ab = v.ab, chF = v.trancada ? 'mad' : 'laca', em = v.trancada ? ESC.mad : 1, A = loc(O.de(chF));
     /* marco (forra o requadro) e guarnição nas duas faces */
     A.bloco(0, d0 - f, 0, e, d1 + f, z1, 0.003, em, true); A.bloco(L - e, d0 - f, 0, L, d1 + f, z1, 0.003, em, true); A.bloco(e, d0 - f, z1 - e, L - e, d1 + f, z1, 0.003, em);
@@ -282,7 +321,7 @@ function construirCasa(estado) {
     var pts = g.pts, n = pts.length, out = [], k, fim, a, b, l, toca;
     if (g.tipo !== 'vidro' || n < 3) return [{ tipo: g.tipo, pts: pts }];
     function curto(i0, i1, ponta) {
-      a = pts[i0]; b = pts[i1]; l = hyp(b[0] - a[0], b[1] - a[1]); if (l > 1.7 || l < 0.4) return false;
+      a = pts[i0]; b = pts[i1]; l = hyp(b[0] - a[0], b[1] - a[1]); if (l > 2.0 || l < 0.4) return false;       // base 3: a ponta da varanda mede 1,86 m (continua fechada, como nas fotos)
       var e = pts[ponta], dx = (b[0] - a[0]) / l, dy = (b[1] - a[1]) / l, s = ponta === i1 ? 1 : -1;
       toca = A.solido(e[0] + dx * s * 0.05, e[1] + dy * s * 0.05) || A.solido(e[0] + dx * s * 0.05 - dy * 0.05, e[1] + dy * s * 0.05 + dx * 0.05) || A.solido(e[0] + dx * s * 0.05 + dy * 0.05, e[1] + dy * s * 0.05 - dx * 0.05);
       return toca;
@@ -408,6 +447,73 @@ function construirCasa(estado) {
       if (hl.s0 > e.len2 + 0.005) gd.face(pS(e.len2, z), pS(hl.s0, z), p3(0, 0, hl.s0, z), p3(0, 0, e.len2, z), [0, 0, -1], ep);
       tt.face(pS(hl.s0, z), pS(hl.s1, z), p3(0, hl.D, hl.s1, z), p3(0, hl.D, hl.s0, z), [0, 0, -1], ep);
     }
+    /* ---- base 3: a escada não encosta na parede do fundo e passa por cima do banheiro e do lavabo. Onde o cômodo da escada não tem
+       parede própria, fecha-se a caixa: parede atrás do lance e do leque (do degrau ao teto: a "parede dos quadros" da foto), o lado do
+       leque e o fim do vão debaixo do lance. Do lado dos cômodos de baixo: forro inclinado (o do próprio lance) e a parede por cima dele;
+       debaixo do leque, baixo demais, fica fechado até o chão. ---- */
+    (function () {
+      var pm = O.de('pint'), sob = e.sob || { lance: [], leque: null }, cm = e.cm, A0 = an[0], angC = Math.atan2(W2, W1), lim, k, v0, zmin, q, pa, pb, zl;
+      if (!cm) return;
+      function meu(ka, kb, kc) { var p = P(ka, kb, kc); return A0.comodoEm(p[0], p[1]) === cm; }
+      function quebras(a, b, f) { var o = [a], t, v = f(a + 0.004), w; for (t = a + 0.01; t < b - 0.004; t += 0.01) { w = f(t); if (w !== v) { o.push(t - 0.005); v = w; } } o.push(b); return o; }
+      function unir(l1, l2, a, b) { return l1.concat(l2).filter(function (t) { return t >= a - 1e-6 && t <= b + 1e-6; }).sort(function (x, y) { return x - y; }); }
+      function unidade(reg, pA, pB, nrm, z0, ini, ch) { if (pm.n > ini || ch) casa.tintas.push({ andar: 0, reg: reg.id, a: pA, b: pB, n: nrm, comp: hyp(pB[0] - pA[0], pB[1] - pA[1]), z0: z0, z1: ALT.pe, ch: ch || 'pint', v0: ini, v1: ch ? ini : pm.n, pinta: !ch, vaos: [] }); }
+      /* parede de trás (kb = W2), do lado da escada: do leque (ka de W1 a 0) e depois do lance (kc de 0 a len2) */
+      v0 = pm.n; zmin = 9;
+      lim = [0]; for (j = 1; j <= nw; j++) if (angs[j] > angC + 1e-6 && angs[j] < Math.PI / 2 - 1e-6) lim.push(W2 / Math.tan(angs[j])); lim.push(W1);
+      lim = unir(lim, quebras(0, W1, function (t) { return meu(t, W2 - 0.03); }), 0, W1);
+      for (k = lim.length - 1; k > 0; k--) {
+        q = (lim[k] + lim[k - 1]) / 2; if (lim[k] - lim[k - 1] < 0.003 || meu(q, W2 - 0.03)) continue;
+        zl = e.altura(P(q, W2 - 0.01)[0], P(q, W2 - 0.01)[1]); zl = Math.max(0, (zl === null ? (n1 + nw) * h : Math.ceil(zl / h - 1e-6) * h) - 0.02); zmin = Math.min(zmin, zl);
+        pm.face(p3(lim[k], W2, 0, zl), p3(lim[k - 1], W2, 0, zl), p3(lim[k - 1], W2, 0, ALT.pe), p3(lim[k], W2, 0, ALT.pe), neg(nU2), ep);
+      }
+      lim = [0]; for (i = 1; i <= n2; i++) lim.push(i * r2);
+      lim = unir(lim, quebras(0, e.len2, function (t) { return meu(0, W2 - 0.03, t); }), 0, e.len2);
+      for (k = 0; k + 1 < lim.length; k++) {
+        q = (lim[k] + lim[k + 1]) / 2; if (lim[k + 1] - lim[k] < 0.003 || meu(0, W2 - 0.03, q)) continue;
+        zl = (n1 + nw + Math.min(n2, Math.floor(q / r2) + 1)) * h - 0.02; zmin = Math.min(zmin, zl);
+        pm.face(p3(0, W2, lim[k], zl), p3(0, W2, lim[k + 1], zl), p3(0, W2, lim[k + 1], ALT.pe), p3(0, W2, lim[k], ALT.pe), neg(nU2), ep);
+      }
+      unidade(cm, P(W1, W2), P(0, W2, e.len2), [-e.u2[0], -e.u2[1]], zmin, v0);
+      /* lado do leque (ka = W1), onde a parede do cômodo acaba antes do canto */
+      v0 = pm.n; zmin = 9;
+      lim = [0]; for (j = 1; j <= nw; j++) if (angs[j] < angC - 1e-6) lim.push(W1 * Math.tan(angs[j])); lim.push(W2);
+      lim = unir(lim, quebras(0, W2, function (t) { return meu(W1 - 0.03, t); }), 0, W2);
+      for (k = 0; k + 1 < lim.length; k++) {
+        q = (lim[k] + lim[k + 1]) / 2; if (lim[k + 1] - lim[k] < 0.003 || meu(W1 - 0.03, q)) continue;
+        zl = e.altura(P(W1 - 0.01, q)[0], P(W1 - 0.01, q)[1]); zl = Math.max(0, (zl === null ? n1 * h : Math.ceil(zl / h - 1e-6) * h) - 0.02); zmin = Math.min(zmin, zl);
+        pm.face(p3(W1, lim[k], 0, zl), p3(W1, lim[k + 1], 0, zl), p3(W1, lim[k + 1], 0, ALT.pe), p3(W1, lim[k], 0, ALT.pe), neg(nU1), ep);
+        if (pa === undefined) pa = lim[k]; pb = lim[k + 1];
+      }
+      if (pa !== undefined) unidade(cm, P(W1, pa), P(W1, pb), [-e.u1[0], -e.u1[1]], zmin, v0);
+      /* fim do lance: fecha o vão debaixo dele onde dá para o cômodo (o resto é parede) */
+      v0 = pm.n; pa = undefined;
+      lim = quebras(0, W2, function (t) { var p = P(0, t, e.len2 + 0.03); return A0.solido(p[0], p[1]); });
+      for (k = 0; k + 1 < lim.length; k++) {
+        q = P(0, (lim[k] + lim[k + 1]) / 2, e.len2 + 0.03); if (lim[k + 1] - lim[k] < 0.003 || A0.solido(q[0], q[1])) continue;
+        pm.face(p3(0, lim[k], e.len2, 0), p3(0, lim[k + 1], e.len2, 0), p3(0, lim[k + 1], e.len2, ALT.pe), p3(0, lim[k], e.len2, ALT.pe), nD2, ep);
+        if (pa === undefined) pa = lim[k]; pb = lim[k + 1];
+      }
+      if (pa !== undefined) unidade(cm, P(0, pa, e.len2), P(0, pb, e.len2), [e.d2[0], e.d2[1]], 0, v0);
+      /* lado dos cômodos de baixo */
+      function chDe(r) { return r.piso === 0 ? 'azulB' : r.piso === 30 ? 'azul' : 'pint'; }
+      sob.lance.forEach(function (o) {
+        var ch = chDe(o.reg), m = O.de(ch), ini = m.n;
+        m.face(p3(0, W2, o.kc0, e.forro(o.kc0)), p3(0, W2, o.kc1, e.forro(o.kc1)), p3(0, W2, o.kc1, ALT.pe), p3(0, W2, o.kc0, ALT.pe), nU2, ESC[ch]);
+        casa.tintas.push({ andar: 0, reg: o.reg.id, a: P(0, W2, o.kc1), b: P(0, W2, o.kc0), n: [e.u2[0], e.u2[1]], comp: o.kc1 - o.kc0, z0: e.forro(o.kc0), z1: ALT.pe, ch: ch, v0: ini, v1: m.n, pinta: ch === 'pint', vaos: [] });
+      });
+      if (sob.leque) (function (o) {
+        var ch = chDe(o.reg), m = O.de(ch), ini = m.n, f0 = e.forro(0);
+        m.face(p3(0, W2, 0, 0), p3(W1, W2, 0, 0), p3(W1, W2, 0, ALT.pe), p3(0, W2, 0, ALT.pe), nU2, ESC[ch]);
+        casa.tintas.push({ andar: 0, reg: o.reg.id, a: P(0, W2), b: P(W1, W2), n: [e.u2[0], e.u2[1]], comp: W1, z0: 0, z1: ALT.pe, ch: ch, v0: ini, v1: m.n, pinta: ch === 'pint', vaos: [] });
+        q = P(W1 + 0.05, (o.kb + W2) / 2);
+        if (A0.comodoEm(q[0], q[1]) === o.reg) { ini = m.n; m.face(p3(W1, o.kb, 0, 0), p3(W1, W2, 0, 0), p3(W1, W2, 0, ALT.pe), p3(W1, o.kb, 0, ALT.pe), nU1, ESC[ch]);
+          casa.tintas.push({ andar: 0, reg: o.reg.id, a: P(W1, W2), b: P(W1, o.kb), n: [e.u1[0], e.u1[1]], comp: W2 - o.kb, z0: 0, z1: ALT.pe, ch: ch, v0: ini, v1: m.n, pinta: ch === 'pint', vaos: [] }); }
+        q = P(0, (o.kb + W2) / 2, 0.05);
+        if (A0.comodoEm(q[0], q[1]) === o.reg) m.face(p3(0, o.kb, 0, 0), p3(0, W2, 0, 0), p3(0, W2, 0, f0), p3(0, o.kb, 0, f0), nD2, ESC[ch]);
+      })(sob.leque);
+      casa.luz[0].push([P(W1, 0)[0], P(W1, 0)[1], P(W1, W2)[0], P(W1, W2)[1]], [P(W1, W2)[0], P(W1, W2)[1], P(0, W2, e.len2)[0], P(0, W2, e.len2)[1]]);
+    })();
     /* corrimãos (fotos): no 2º lance, barra branca chata e larga que sai alta de um montante em cima do leque e chega baixa num montante
        curto perto do meio do lance (ela é menos inclinada que os degraus), com uma barra fina paralela; no 1º lance, peça separada:
        montante no piso (sapata preta) e um tubo redondo grosso e curto até o canto */
@@ -450,7 +556,17 @@ function construirCasa(estado) {
     });
     /* guarda-corpo do vão no 2º andar (polilinha do croqui): o mesmo corrimão de tubo */
     if (e.corrimao) {
-      grade(e.corrimao.map(function (p) { return [p[0], p[1], ALT.andar]; }), 0.95, 0.95);
+      (function (G) {                                                // fotos: montantes brancos com sapata preta, corrimão branco largo e duas barras intermediárias
+        var pts = e.corrimao, n = pts.length, k, q, a, b, l, tx, ty, np, zb = ALT.andar, zt = zb + G.alto;
+        for (k = 0; k + 1 < n; k++) {
+          a = pts[k]; b = pts[k + 1]; l = hyp(b[0] - a[0], b[1] - a[1]); if (l < 0.05) continue; tx = (b[0] - a[0]) / l; ty = (b[1] - a[1]) / l;
+          var s0 = k === 0 ? -G.sobra : -G.largura / 2, s1 = k === n - 2 ? l + G.sobra : l + G.largura / 2;          // nas pontas livres o corrimão passa um pouco do montante; nos cantos, fecha com o vizinho
+          barraChata([a[0] + tx * s0, a[1] + ty * s0, zt - G.espessura / 2], [a[0] + tx * s1, a[1] + ty * s1, zt - G.espessura / 2], [-ty, tx], G.largura, G.espessura);
+          G.barras.forEach(function (fr) { barraChata([a[0], a[1], zb + G.alto * fr], [b[0], b[1], zb + G.alto * fr], [-ty, tx], 0.018, 0.03); });
+          np = Math.max(1, Math.round(l / G.passo));
+          for (q = k ? 1 : 0; q <= np; q++) poste([a[0] + (b[0] - a[0]) * q / np, a[1] + (b[1] - a[1]) * q / np, zb], G.alto - G.espessura + 0.01);
+        }
+      })(ESCADA.guardaSup);
       for (i = 0; i + 1 < e.corrimao.length; i++) casa.colisao[1].push([e.corrimao[i][0], e.corrimao[i][1], e.corrimao[i + 1][0], e.corrimao[i + 1][1]]);
     }
     e.barra1.forEach(function (sg) { casa.colisao[0].push(sg); });

@@ -23,23 +23,24 @@ let falhas = 0; const ok = (c, n, x) => { if (!c) falhas++; console.log((c ? '  
     pol.forEach((a, i) => pol.forEach((b2, j) => { if (j <= i || a.it.a !== b2.it.a || a.it.k === 'tapete' || b2.it.k === 'tapete') return; if (Math.hypot(a.it.x - b2.it.x, a.it.y - b2.it.y) < 0.25) ruins.push(a.it.k + ' em cima de ' + b2.it.k); }));
     return { itens: c.itens.map(i => i.k + '@' + i.r), ruins, tabela: c.mobilia.filter(m => !m.posto).map(m => m.item + '@' + m.regiao) };
   });
-  let r = await conferir(); ok(!r.ruins.length && !r.tabela.length && ['sofa3@sala', 'sofa2@sala', 'painel_tv@sala', 'mesinha@sala', 'tapete@sala', 'geladeira@cozinha', 'maquina@cozinha', 'espelho_apoiado@quarto2', 'sofa_fibra@varanda', 'mesa_fibra@varanda', 'poltrona_fibra@varanda', 'vaso_planta@varanda', 'sofa2@sala_sup'].every(k => r.itens.includes(k)), 'arranjo padrão: todos os móveis da tabela couberam, cada um dentro do seu cômodo', { itens: r.itens, ruins: r.ruins, naoCouberam: r.tabela });
+  let r = await conferir(); ok(!r.ruins.length && !r.tabela.length && ['sofa3@sala', 'sofa2@sala', 'painel_tv@sala', 'mesinha@sala', 'tapete@sala', 'geladeira@cozinha', 'maquina@cozinha', 'espelho_apoiado@quarto2', 'sofa_fibra@varanda', 'mesa_fibra@varanda', 'poltrona_fibra@varanda', 'vaso_planta@varanda', 'sofa3@sala_sup', 'tapete@sala_sup', 'aparador_cafe@sala'].every(k => r.itens.includes(k)), 'arranjo padrão: todos os móveis da tabela couberam, cada um dentro do seu cômodo', { itens: r.itens, ruins: r.ruins, naoCouberam: r.tabela });
   let al = await D(() => window.Planta.tresd.depurar.alcance()); ok(al.every(a => !a.falta.length && a.escada !== false && !a.portas.length), 'caminho livre: todos os cômodos, a escada e todas as portas', al.map(a => [a.andar, a.falta, a.portas]));
   /* coluna nova no Quarto Letícia (pedido da coordenação) */
   const col = await D(() => window.Planta.modelo.inserirColuna(window.estado, 'a1', 'quarto2', 0, { dist: 1, larg: 0.3, prof: 0.2 }));
   ok(col && col.ok, 'modelo.inserirColuna aceitou a coluna de 30 × 20 cm', col && (col.texto || col.motivo));
   await atualiza(); let e = await D(() => window.Planta.tresd.depurar.estado());
   ok(e.pronto && !e.erro && !erros.length, 'o 3D montou com a coluna, sem erro', erros);
-  await D(() => window.Planta.tresd.depurar.colocar(0, 5.6, 2.05, 180)); let w = await D(() => window.Planta.tresd.depurar.andarAte(4.5, 2.05, 5));
-  ok(!w.chegou && w.x > 4.95 && w.x < 5.05, 'a coluna barra a passagem na face dela (x = 4,80 + 20 cm de corpo)', w);
-  await D(() => window.Planta.tresd.depurar.colocar(0, 5.6, 1.4, 180)); w = await D(() => window.Planta.tresd.depurar.andarAte(4.5, 1.4, 5));
-  ok(!w.chegou && w.x > 4.75 && w.x < 4.85, 'ao lado da coluna, a parede continua onde estava (x = 4,60 + 20 cm)', w);
+  /* base 3: o quarto vai de x = 3,88 a 6,99 e de y = 0,23 a 2,85; a coluna (a 1 m do canto sul da parede oeste) ocupa y de 1,23 a 1,53 e chega a x = 4,08 */
+  await D(() => window.Planta.tresd.depurar.colocar(0, 5.6, 1.38, 180)); let w = await D(() => window.Planta.tresd.depurar.andarAte(3.6, 1.38, 5));
+  ok(!w.chegou && w.x > 4.23 && w.x < 4.33, 'a coluna barra a passagem na face dela (x = 4,08 + 20 cm de corpo)', w);
+  await D(() => window.Planta.tresd.depurar.colocar(0, 5.6, 0.7, 180)); w = await D(() => window.Planta.tresd.depurar.andarAte(3.6, 0.7, 5));
+  ok(!w.chegou && w.x > 4.03 && w.x < 4.13, 'ao lado da coluna, a parede continua onde estava (x = 3,88 + 20 cm)', w);
   r = await conferir(); ok(!r.ruins.length, 'com a coluna, os móveis continuam nos lugares', r.ruins);
   await p.screenshot({ path: path.join(__dirname, 'saida', 'moveis-coluna.png'), timeout: 300000 }).catch(() => {});
   /* sala encolhida: tenta, com o modelo de verdade, alguns apertos na sala até um ser aceito; o que não couber mais tem de sumir
      (nunca atravessar parede) e o caminho tem de continuar livre. Depois desfaz e tudo volta. */
   const guardado = await D(() => JSON.stringify(window.estado));
-  const tent = [['sala', 3, 2.3, { modo: 'so-parede', ponta: 'a' }], ['sala', 3, 2.2, { modo: 'so-parede', ponta: 'b' }], ['sala', 2, 1.9, { modo: 'empurrar', ambos: true }]];   // só a parede da TV anda (o hall e a escada ficam)
+  const tent = [['sala', 3, 1.8, { modo: 'so-parede', ponta: 'a' }], ['sala', 3, 1.8, { modo: 'so-parede', ponta: 'b' }], ['sala', 3, 1.8, { modo: 'empurrar', ambos: true }]];   // base 3: o lado 3 é a parede da varanda (2,22 m); com 1,80 m o sofá de frente para a TV não cabe mais   // só a parede da TV anda (o hall e a escada ficam)
   let feito = null;
   for (const t of tent) { const q = await D(t => window.Planta.modelo.esticar(window.estado, 'a1', t[0], t[1], t[2], t[3]), t); if (q && q.ok) { feito = t; break; } }
   ok(!!feito, 'modelo.esticar aceitou um aperto na sala', feito);

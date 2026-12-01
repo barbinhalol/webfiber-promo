@@ -16,6 +16,9 @@ const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '
 const srv = http.createServer((rq, rs) => { const f = path.join(EDITOR, decodeURIComponent(rq.url.split('?')[0])); if (!f.startsWith(EDITOR) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { rs.writeHead(404); rs.end(); return; } rs.writeHead(200, { 'content-type': TIPOS[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(rs); });
 let passou = 0, falhou = 0;
 function exige(c, m) { if (!c) throw new Error(m); }
+/* o mesmo conteúdo com os campos em ordem fixa: o 3D devolve cada móvel com os campos na ordem em que os preencheu
+   (a cor do tecido, `c`, pode vir antes ou depois do `id`), e isso não é diferença */
+function igualado(v) { return JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x)) ? Object.keys(x).sort().reduce((o, kk) => { o[kk] = x[kk]; return o; }, {}) : x); }
 async function passo(nome, fn) { try { const d = await fn(); passou++; console.log('  ok      ' + nome + (d ? ' — ' + d : '')); } catch (e) { falhou++; console.log('  FALHOU  ' + nome + ' — ' + String(e.message).split('\n')[0]); } }
 (async () => {
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
@@ -45,8 +48,8 @@ async function passo(nome, fn) { try { const d = await fn(); passou++; console.l
   await passo('Pintar com o dedo: a cor chega ao app e é salva', async () => {
     exige(!(await deco()), 'já começou com decoração');
     await p.tap('#p3d-pintar'); await p.waitForTimeout(400);
-    await dep('colocar', 0, 2.3, 3.0, -90, 8); await p.waitForTimeout(300);
-    await tocar(2.6, -0.25, 1.9);
+    await dep('colocar', 0, 1.3, 2.8, 180, 6); await p.waitForTimeout(300);   // meio da sala, olhando para a parede oeste (x = -0,52)
+    await tocar(-0.52, 2.8, 1.7);
     exige(await p.evaluate(() => document.querySelectorAll('.p3d-cor').length) === 24, 'a paleta não abriu');
     await p.tap('.p3d-cor[data-cor="grafite"]'); await p.waitForTimeout(1500);
     const d = await deco(); exige(d && d.v === 1 && d.cores && d.cores.some((c) => c.c === 'grafite'), 'deco no app: ' + JSON.stringify(d));
@@ -84,7 +87,7 @@ async function passo(nome, fn) { try { const d = await fn(); passou++; console.l
     await abrir3d();
     const d = await deco(); exige(JSON.stringify(d) === JSON.stringify(antes), 'deco mudou ao recarregar');
     const g = (await dep('paredes')).filter((x) => x.cor === 'grafite'); exige(g.length === 1 && g[0].rgb[0] < 0.2, 'parede grafite não voltou: ' + JSON.stringify(g));
-    const dd = await dep('deco'); exige(JSON.stringify(dd.moveis) === JSON.stringify(antes.moveis), 'móveis diferentes no 3D');
+    const dd = await dep('deco'); exige(igualado(dd.moveis) === igualado(antes.moveis), 'móveis diferentes no 3D');
   });
   await passo('coluna nova no croqui (a planta muda) e Desfazer: a decoração continua no 3D', async () => {
     await p.tap('#aba-croqui'); await p.waitForTimeout(800);
@@ -104,7 +107,7 @@ async function passo(nome, fn) { try { const d = await fn(); passou++; console.l
     exige(JSON.stringify(await deco()) === JSON.stringify(antes), 'a coluna mexeu no deco');
     await p.tap('#aba-3d'); await p.waitForFunction(() => { const e = window.Planta.tresd.depurar.estado(); return e.pronto || e.erro; }, null, { timeout: 180000 }); await p.waitForTimeout(800);
     let g = (await dep('paredes')).filter((x) => x.cor === 'grafite'); exige(g.length === 1 && g[0].rgb[0] < 0.2, 'com a coluna, a parede grafite sumiu: ' + JSON.stringify(g));
-    let dd = await dep('deco'); exige(JSON.stringify(dd.moveis) === JSON.stringify(antes.moveis), 'móveis mudaram com a coluna');
+    let dd = await dep('deco'); exige(igualado(dd.moveis) === igualado(antes.moveis), 'móveis mudaram com a coluna');
     await p.tap('#aba-croqui'); await p.waitForTimeout(600);
     await p.tap('#btn-desfazer'); await p.waitForTimeout(600);
     const q2 = await p.evaluate(() => { const M = window.Planta.modelo; return M.regiao(M.andar(window.Planta.app.estado(), 'a1'), 'quarto2').pts.length; });
@@ -123,7 +126,7 @@ async function passo(nome, fn) { try { const d = await fn(); passou++; console.l
     await poe('abajur'); const r = await dep('moverSel', cm.x, cm.y); let ab = await um('abajur');
     exige(r.ok && ab.em === cm.id && ab.z > 0.4, 'o abajur não subiu no criado-mudo: ' + JSON.stringify([r, ab]));
     await p.evaluate(() => window.Planta.tresd.depurar.acao('movel-soltar'));
-    await dep('colocar', 0, 1.6, 1.0, 0, 0); await poe('quadro'); const qd = await um('quadro');
+    await dep('colocar', 0, 1.6, 3.0, 0, 0); await poe('quadro'); const qd = await um('quadro');
     exige(qd && qd.pa, 'o quadro não foi para a parede: ' + JSON.stringify(qd));
     await p.evaluate(() => window.Planta.tresd.depurar.acao('movel-soltar')); await p.waitForTimeout(1500);
     const d = await deco(), sv = await salvo();
