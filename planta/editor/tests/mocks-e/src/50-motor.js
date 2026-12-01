@@ -182,7 +182,7 @@ function criarMotor(canvas) {
   function lampadas() {                                                // quais luminárias valem agora (de noite, todas; de dia, só as dos cômodos sem janela)
     var n = 0, L = E.casa ? E.casa.lampadas : [];
     L.forEach(function (l) {
-      if (n >= N_LAMP || !(E.noite || l.sempre)) return;
+      if (n >= N_LAMP || !(E.noite || l.sempre) || !(l.pot > 0)) return;
       var fora = l.tipo !== 'plafon', z0 = l.andar * ALT.andar;
       UNI.uPlPos.value[n].set(l.x, l.z, -l.y, l.alc);
       UNI.uPlCor.value[n].set(l.cor[0] * l.pot, l.cor[1] * l.pot, l.cor[2] * l.pot, l.k);
@@ -191,6 +191,7 @@ function criarMotor(canvas) {
     });
     UNI.uPlN.value = n;
   }
+  E.lampadas = function () { lampadas(); E.sujo = true; };              // a decoração apagou ou trocou a cor de uma luz (fita de LED)
   function enquadrarSol() {                                            // câmera de sombra do sol justa na casa
     var c = E.casa.caixa, zt = E.casa.altura + 0.6, cx = (c.x0 + c.x1) / 2, cy = (c.y0 + c.y1) / 2, D = 46, cam = sol.shadow.camera, v = new T3.Vector3(), mn = new T3.Vector3(1e9, 1e9, 1e9), mx = new T3.Vector3(-1e9, -1e9, -1e9), j;
     sol.target.position.set(cx, zt / 2, -cy); sol.target.updateMatrixWorld();

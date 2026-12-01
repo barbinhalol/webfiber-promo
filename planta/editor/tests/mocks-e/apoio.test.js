@@ -42,7 +42,7 @@ let falhas = 0; const ok = (c, n, x) => { if (!c) falhas++; console.log((c ? '  
   await D(() => window.Planta.tresd.depurar.acao('modo', null)); await dep('colocar', 0, 1.6, 4.6, 0, 6); await poe('quadro'); let qd = await um('quadro');
   ok(qd && qd.pa === 1 && Math.abs(qd.x - (3.0 - 0.0175 - 0.003)) < 0.02 && Math.abs(qd.z + 0.25 - 1.5) < 0.02 && qd.g === 180, 'o quadro nasce na parede para onde a pessoa olha (leste da sala), com o centro a 1,5 m', qd && [qd.x, qd.y, qd.z, qd.g]);
   const h = await D(() => ['p3d-girar', 'p3d-giro', 'p3d-duplicar', 'p3d-levar'].map(id => !!document.getElementById(id)).concat([document.getElementById('p3d-seta-f').getAttribute('aria-label')]));
-  ok(!h[0] && !h[1] && !h[2] && !h[3] && /Subir/.test(h[4]), 'peça de parede: sem giro, duplicar nem levar; as setas ↑ ↓ sobem e descem', h);
+  ok(!h[0] && !h[1] && h[2] && !h[3] && /Subir/.test(h[4]), 'peça de parede: sem giro nem levar; as setas ↑ ↓ sobem e descem; Duplicar existe (etapa 4, parte 2: toda peça nova duplica, inclusive as de parede)', h);
   let n0 = await nDeco(); await p.click('#p3d-seta-f'); await p.click('#p3d-seta-d'); let q2 = await um('quadro');
   ok(Math.abs(q2.z - qd.z - 0.01) < 0.0011 && Math.abs(Math.abs(q2.y - qd.y) - 0.01) < 0.0011 && Math.abs(q2.x - qd.x) < 0.001 && await nDeco() === n0 + 2, '↑ sobe 1 cm e → anda 1 cm ao longo da parede', [q2.y - qd.y, q2.z - qd.z]);
   let q = await dep('paraTela', q2.x, q2.y, q2.z + 0.25), a = await dep('paraTela', q2.x, q2.y + 0.8, q2.z + 0.25);
@@ -51,7 +51,8 @@ let falhas = 0; const ok = (c, n, x) => { if (!c) falhas++; console.log((c ? '  
   await dep('colocar', 0, 1.6, q3.y, 0, 6); a = await dep('paraTela', q3.x, q3.y + 4, q3.z + 0.25); q = await dep('paraTela', q3.x, q3.y, q3.z + 0.25);
   await p.mouse.move(q.x, q.y); await p.mouse.down(); await p.mouse.move(Math.max(4, Math.min(W - 4, a.x)), a.y, { steps: 8 }); await p.mouse.up(); let q4 = await um('quadro');
   ok(q4.y <= 6.31 - 0.35 - 0.015 && q4.y > q3.y, 'no fim da parede (base 3: o pilar em y = 6,31) ele para no canto', [q4.y]);
-  await D(() => window.Planta.tresd.depurar.acao('movel-soltar')); await dep('colocar', 0, 2.0, 6.2, 90, 0); await poe('tv_parede'); let tv = await um('tv_parede');
+  await D(() => window.Planta.tresd.depurar.acao('movel-soltar')); /* etapa 4, parte 2: os quartos já nascem com TV de parede; o que se confere é que não entrou MAIS uma */
+  const nTv = (await mv()).filter(i => i.k === 'tv_parede').length; await dep('colocar', 0, 2.0, 6.2, 90, 0); await poe('tv_parede'); let tv = (await mv()).filter(i => i.k === 'tv_parede').length > nTv ? await um('tv_parede') : null;
   ok(!tv && /parede/.test(await D(() => document.querySelector('.p3d-dica').textContent)), 'na parede da porta de correr e da janelinha não sobra 1,10 m livre: a TV não é posta em cima do vão (aviso)', tv || null);
   await dep('colocar', 0, 1.0, 2.8, 180, 6); await poe('tv_parede'); tv = await um('tv_parede');   // base 3: a parede oeste da sala, entre a porta da cozinha e o canto
   ok(tv && tv.pa === 1 && tv.r === 'sala', 'numa parede livre a TV de parede entra', tv && [tv.x, tv.y, tv.z]);

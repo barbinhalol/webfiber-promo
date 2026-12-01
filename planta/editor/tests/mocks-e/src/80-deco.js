@@ -36,14 +36,16 @@ function lerDecoE(d) {
       d.moveis.slice(0, MAX_ITENS).forEach(function (m) {
         if (!m || typeof m !== 'object' || typeof m.k !== 'string' || !PECAS.hasOwnProperty(m.k) || typeof m.a !== 'string' || typeof m.r !== 'string' || m.a.length > 40 || m.r.length > 60 || !numOk(m.x, 300) || !numOk(m.y, 300) || !numOk(m.g, 1e6)) return;
         var e = { k: m.k, a: m.a, r: m.r, x: m.x, y: m.y, g: ((Math.round(m.g) % 360) + 360) % 360 };
-        if (numOk(m.w, 6) && numOk(m.d, 6) && m.w >= 0.2 && m.d >= 0.1) { e.w = m.w; e.d = m.d; }
+        if (numOk(m.w, 6) && numOk(m.d, 6) && m.w >= 0.2 && m.d >= (PECAS[m.k].parede ? 0.015 : 0.1)) { e.w = m.w; e.d = m.d; }   // peça de parede pode ser fina (pôster, ripado, tijolinho)
         if (m.m === 1 || m.m === 2 || m.m === 3 || (m.m === (m.m | 0) && m.m > 3 && PECAS[m.k].modelos && m.m <= PECAS[m.k].modelos.length)) e.m = m.m;
         if (typeof m.id === 'string' && /^m\d{1,6}$/.test(m.id)) e.id = m.id;
+        if (numOk(m.h, 3) && m.h >= 0.1 && PECAS[m.k].altoLivre) e.h = m.h;                          // altura própria (revestimento de parede)
         if (typeof m.c === 'string' && corDaPeca(PECAS[m.k], e.m, m.c)) e.c = m.c;                 // cor da peça: só as da paleta dela
         if (numOk(m.z, 4) && m.z > 0) { e.z = m.z; if (typeof m.em === 'string' && /^m\d{1,6}$/.test(m.em)) e.em = m.em; if (m.ef === 1) e.ef = 1; }
         if (m.pa === 1 && Array.isArray(m.n) && numOk(m.n[0], 1.01) && numOk(m.n[1], 1.01) && PECAS[m.k].parede) { e.pa = 1; e.n = [m.n[0], m.n[1]]; if (!e.z) e.z = 1; }
         o.moveis.push(e);
       });
+      if (o.moveis.some(function (m) { return m.z > 0 || m.pa; })) o.v = 2;                        // a mesma conta de emitirDeco: o que volta do app igual ao que saiu não conta como mudança
     }
     return o;
   } catch (e) { return null; }
@@ -134,7 +136,7 @@ function aplicarCores() {
   function razao(ch, id) { var c = new T3.Color(COR[id][2]), b = MAT[ch].color; return [c.r / Math.max(b.r, 0.02), c.g / Math.max(b.g, 0.02), c.b / Math.max(b.b, 0.02)]; }
   function encher(at, v0, v1, r) { var a = at.array, j; for (j = v0; j < v1 && j < at.count; j++) { a[j * 3] = r[0]; a[j * 3 + 1] = r[1]; a[j * 3 + 2] = r[2]; } }
   if (toda && COR[toda]) { if (M.pext) encher(M.pext, 0, M.pext.count, razao('pext', toda)); if (M.mureta) encher(M.mureta, 0, M.mureta.count, razao('mureta', toda)); }
-  casa.grupos.forEach(function (G, gi) { var id = corG[gi]; G.cor = id && COR[id] ? id : ''; G.us.forEach(function (u) { if (M[u.ch]) encher(M[u.ch], u.v0, u.v1, G.cor ? razao(u.ch, G.cor) : [1, 1, 1]); }); });
+  casa.grupos.forEach(function (G, gi) { var id = corG[gi]; G.cor = id && COR[id] ? id : ''; G.us.forEach(function (u) { var idc = G.cor || (u.padrao && COR[u.padrao] ? u.padrao : ''); if (M[u.ch]) encher(M[u.ch], u.v0, u.v1, idc ? razao(u.ch, idc) : [1, 1, 1]); }); });   // sem cor escolhida vale a cor de fábrica da parede (a de trás da escada nasce preta)
   casa.fachadaToda = toda && COR[toda] ? toda : '';
   Object.keys(M).forEach(function (k) { M[k].needsUpdate = true; });
   if (S3.motor) S3.motor.sujar(true);
@@ -164,7 +166,7 @@ function tocarItem(R, andar, tMax) {
   S3.itens.forEach(function (it) {
     var pc = PECAS[it.k], e, o, d, lo, hi, t0 = 0, t1 = 1e9, k, a, b, h, zb = zb0 + (it.z || 0);
     if (!pc || it.oculto || it.a !== andar || (pc.sofa && !FAZ_SOFA[it.m || S3.sofa])) return;
-    e = eixosItem(it); h = Math.max(pc.alt || 0.9, 0.08);
+    e = eixosItem(it); h = Math.max(it.h || pc.alt || 0.9, 0.08);
     o = [(R.o[0] - it.x) * e.l[0] + (R.o[1] - it.y) * e.l[1], (R.o[0] - it.x) * e.f[0] + (R.o[1] - it.y) * e.f[1], R.o[2] - zb];
     d = [R.d[0] * e.l[0] + R.d[1] * e.l[1], R.d[0] * e.f[0] + R.d[1] * e.f[1], R.d[2]];
     lo = [-it.w / 2, -it.d / 2, 0]; hi = [it.w / 2, it.d / 2, h];
@@ -186,6 +188,7 @@ function podeFicar(casa, it, outros) {
   function nao(m) { S3.motivo = m; return false; }
   S3.motivo = '';
   if (!pc || !A) return nao('parede');
+  if (pc.teto) { reg = A.regiaoEm(it.x, it.y); return reg && reg.comodo ? true : nao('parede'); }   // peça de teto: só precisa estar dentro de um cômodo
   if ((it.z || 0) > 0) return true;                                    // em cima de outra peça ou na parede: as regras são outras (topoDe, porNaParede)
   e = eixosItem(it); nu = Math.max(2, Math.ceil(it.w / 0.12)); nv = Math.max(2, Math.ceil(it.d / 0.12));
   for (i = 0; i <= nu; i++) for (j = 0; j <= nv; j++) { u = (i / nu - 0.5) * it.w * 0.98; v = (j / nv - 0.5) * it.d * 0.98; P.push([it.x + e.l[0] * u + e.f[0] * v, it.y + e.l[1] * u + e.f[1] * v]); }
@@ -215,11 +218,12 @@ function encaixar(casa, it, outros, raio) {                           // procura
 function entradaDe(casa, it) {                                        // item → o que vai guardado no deco
   var A = casa.an[it.a], reg = A.regiaoEm(it.x, it.y), id = reg ? reg.id : it.r, ref = refDe(casa, it.a, id) || [0, 0], pc = PECAS[it.k], e = { k: it.k, a: A.id, r: id, x: +(it.x - ref[0]).toFixed(3), y: +(it.y - ref[1]).toFixed(3), g: ((Math.round(it.g) % 360) + 360) % 360 };
   if (Math.abs(it.w - pc.tam[0]) > 0.005 || Math.abs(it.d - pc.tam[1]) > 0.005) { e.w = +it.w.toFixed(3); e.d = +it.d.toFixed(3); }
-  if (it.m) e.m = it.m;
-  if (it.c) e.c = it.c;
+  if (it.m) e.m = it.m;                                                // os campos saem na mesma ordem em que lerDecoE os devolve: o que o app manda de volta tem de ser igual, letra por letra, ao que foi avisado
   if (!it.id) it.id = novoId(); e.id = it.id;
-  if (it.pa) { e.pa = 1; e.n = [+it.pn[0].toFixed(2), +it.pn[1].toFixed(2)]; e.r = it.r; ref = refDe(casa, it.a, it.r) || [0, 0]; e.x = +(it.x - ref[0]).toFixed(3); e.y = +(it.y - ref[1]).toFixed(3); id = it.r; }
+  if (it.h) e.h = +it.h.toFixed(3);
+  if (it.c) e.c = it.c;
   if ((it.z || 0) > 0) { e.z = +it.z.toFixed(3); if (it.em) e.em = it.em; if (it.ef) e.ef = 1; }
+  if (it.pa) { e.pa = 1; e.n = [+it.pn[0].toFixed(2), +it.pn[1].toFixed(2)]; e.r = it.r; ref = refDe(casa, it.a, it.r) || [0, 0]; e.x = +(it.x - ref[0]).toFixed(3); e.y = +(it.y - ref[1]).toFixed(3); id = it.r; }
   it.r = id; it.g = e.g; return e;
 }
 function novoId() { S3.seq = (S3.seq || 0) + 1; return 'm' + S3.seq; }
@@ -277,34 +281,44 @@ function faceDaParede(casa, andar, px, py, n) {
   return best;
 }
 function porNaParede(casa, it, u, q, z) {
-  var pc = PECAS[it.k], h = pc.alt, w2 = it.w / 2, zb = it.a * ALT.andar, j, v, x, y, g;
+  var pc = PECAS[it.k], h = it.h || pc.alt, w2 = it.w / 2, zb = it.a * ALT.andar, j, v, x, y, g;
   if (u.comp < it.w + 0.04) { S3.motivo = 'canto'; return false; }
   if (q < w2 + 0.02 || q > u.comp - w2 - 0.02) S3.canto = true;
   q = clamp(q, w2 + 0.02, u.comp - w2 - 0.02); z = clamp(z, 0.05, Math.max(0.05, u.z1 - zb - h - 0.03));
   for (j = 0; j < u.vaos.length; j++) { v = u.vaos[j]; if (q + w2 > v[0] - 0.03 && q - w2 < v[1] + 0.03 && zb + z + h > v[2] - 0.03 && zb + z < v[3] + 0.03) { S3.motivo = 'vao'; return false; } }
   x = u.a[0] + u.t[0] * q + u.n[0] * (it.d / 2 + 0.003); y = u.a[1] + u.t[1] * q + u.n[1] * (it.d / 2 + 0.003); g = ((Math.round(graus(u.n[0], u.n[1])) % 360) + 360) % 360;
-  if (S3.itens.some(function (o) { return o !== it && o.pa && !o.oculto && o.a === it.a && o.g === g && Math.abs((o.x - x) * u.n[0] + (o.y - y) * u.n[1]) < 0.3 && Math.abs((o.x - x) * u.t[0] + (o.y - y) * u.t[1]) < (o.w + it.w) / 2 + 0.01 && z < o.z + PECAS[o.k].alt + 0.01 && o.z < z + h + 0.01; })) { S3.motivo = 'movel'; return false; }
+  if (S3.itens.some(function (o) { return o !== it && o.pa && !o.oculto && !pc.fundo && !PECAS[o.k].fundo && o.a === it.a && o.g === g && Math.abs((o.x - x) * u.n[0] + (o.y - y) * u.n[1]) < 0.3 && Math.abs((o.x - x) * u.t[0] + (o.y - y) * u.t[1]) < (o.w + it.w) / 2 + 0.01 && z < o.z + (o.h || PECAS[o.k].alt) + 0.01 && o.z < z + h + 0.01; })) { S3.motivo = 'movel'; return false; }
   it.x = x; it.y = y; it.z = z; it.g = g; it.r = u.reg; it.pn = [u.n[0], u.n[1]]; it.pa = 1; S3.motivo = ''; return true;
 }
 function resolverItens() {                                            // deco + casa de agora → S3.itens (posições absolutas)
   var casa = S3.casa, D = S3.deco, porId = {}, mx = 0;
   if (!casa) return;
-  if (!D.moveis) { S3.itens = casa.itens.slice(); S3.itens.forEach(function (it, k) { it.oculto = false; it.e = null; if (it.m0) it.m = it.m0; else delete it.m; if (it.c0) it.c = it.c0; else delete it.c; it.z = 0; it.em = ''; it.id = 'm' + (k + 1); }); S3.seq = S3.itens.length; return; }
+  if (!D.moveis) {                                                    // "móveis originais": cada item de fábrica volta ao lugar, à parede, à altura e ao apoio de origem
+    S3.itens = casa.itens.slice();
+    S3.itens.forEach(function (it, k) {
+      var o = it.o || (it.o = { x: it.x, y: it.y, g: it.g, w: it.w, d: it.d, r: it.r, z: it.z || 0, pa: it.pa ? 1 : 0, pn: it.pn || null });
+      it.x = o.x; it.y = o.y; it.g = o.g; it.w = o.w; it.d = o.d; it.r = o.r; it.z = o.z; if (o.pa) { it.pa = 1; it.pn = o.pn; } else { delete it.pa; delete it.pn; }
+      it.oculto = false; it.e = null; if (it.m0) it.m = it.m0; else delete it.m; if (it.c0) it.c = it.c0; else delete it.c; it.ef = 0; it.id = 'm' + (k + 1);
+      it.em = it.sobre && casa.itens.indexOf(it.sobre) >= 0 ? 'm' + (casa.itens.indexOf(it.sobre) + 1) : '';
+    });
+    S3.seq = S3.itens.length; return;
+  }
   D.moveis.forEach(function (e) { if (e.id) mx = Math.max(mx, +e.id.slice(1) || 0); }); S3.seq = mx;
-  S3.itens = D.moveis.map(function (e) {
+  var lista = []; S3.itens = lista;                                    // a lista vai sendo montada: cada peça de parede só se compara com as que já entraram (e não com a própria sombra da lista antiga)
+  D.moveis.forEach(function (e) {
     var ai = andarDe(casa, e.a), pc = PECAS[e.k], ref = ai >= 0 ? refDe(casa, ai, e.r) : null, it = { k: e.k, a: Math.max(ai, 0), r: e.r, x: 0, y: 0, g: e.g, w: e.w || pc.tam[0], d: e.d || pc.tam[1], e: e, oculto: !ref, z: e.z || 0, em: e.em || '', ef: e.ef || 0, id: e.id || novoId() }, u, x0, y0;
-    if (e.m) it.m = e.m; if (e.c) it.c = e.c; if (!e.id) e.id = it.id;
+    if (e.m) it.m = e.m; if (e.c) it.c = e.c; if (e.h) it.h = e.h; if (!e.id) e.id = it.id;
     if (ref) {
       it.x = x0 = ref[0] + e.x; it.y = y0 = ref[1] + e.y;
       if (e.pa) { u = faceDaParede(casa, it.a, it.x - e.n[0] * it.d / 2, it.y - e.n[1] * it.d / 2, e.n); it.pa = 1; it.pn = e.n; if (!u || !porNaParede(casa, it, u, (it.x - u.a[0]) * u.t[0] + (it.y - u.a[1]) * u.t[1], it.z)) it.oculto = true; }   // segue a parede se ela andou; sem parede, fica guardada
       else if (!(it.z > 0) && !podeFicar(casa, it, null) && !encaixar(casa, it, null, 1.2)) it.oculto = true;   // a parede andou: empurra para dentro; sem lugar, fica guardado e some
       it.dx = it.x - x0; it.dy = it.y - y0;
     }
-    porId[it.id] = it; return it;
+    porId[it.id] = it; lista.push(it);
   });
   S3.itens.forEach(function (it) {                                    // o que estava em cima de outra peça vai com ela; sem o apoio, desce para o chão
     var sup, ap;
-    if (it.pa || !(it.z > 0) || it.oculto) return;
+    if (it.pa || !(it.z > 0) || it.oculto || PECAS[it.k].teto) return;
     sup = it.em ? porId[it.em] : null;
     if (sup && !sup.oculto) { it.x += sup.dx || 0; it.y += sup.dy || 0; return; }
     ap = !it.em ? topoDe(casa, it, it.x, it.y, true) : null;
@@ -349,12 +363,20 @@ function aplicarItens() {                                             // refaz s
   r = construirItens(c, { sofa: S3.sofa, itens: S3.itens, menos: sel ? [sel].concat(dependentes(sel)) : null });
   c.colisao = c.colisaoBase.map(function (b, i) { return b.concat(r.segs[i] || []); });
   M.definirSofas(r.grupo);
+  if (c.lampadas.some(function (l) { return l.deLed; })) {            // a luz azul de verdade acompanha as prateleiras de LED do cômodo: sem prateleira, apaga; a cor é a da fita
+    c.lampadas.forEach(function (l) {
+      if (!l.deLed) return;
+      var f = S3.itens.filter(function (o) { return o.k === 'prateleira_led' && !o.oculto && o.a === l.andar && o.r === l.reg; })[0], cp = f ? corDaPeca(PECAS.prateleira_led, f.m, f.c) : null;
+      l.pot = f ? l.pot0 : 0; l.cor = COR_LED[cp ? cp[0] : 'azul'] || COR_LED.azul;
+    });
+    if (M.lampadas) M.lampadas();
+  }
   desenharSel();
 }
 function desenharSel() {
   var M = S3.motor, sel = S3.sel, G;
   if (!M) return;
-  M.definirExtra('sel', sel ? construirItens(S3.casa, { sofa: S3.sofa || 1, itens: [sel].concat(dependentes(sel)) }).grupo : null);
+  M.definirExtra('sel', sel ? construirItens(S3.casa, { sofa: S3.sofa || 1, itens: [sel].concat(dependentes(sel)), todos: S3.itens }).grupo : null);   // todos: para a peça de parede selecionada continuar por cima do revestimento
   G = S3.pint && S3.casa.grupos ? S3.casa.grupos[S3.pint.g] : null;
   M.definirExtra('marca', sel ? marcaItem(sel) : G ? marcaGrupo(G) : null);
 }
@@ -374,7 +396,7 @@ function folhaDoModo() {
     bombearMinis();
     ui.folhaMoveis({ cat: S3.cat || 'sala', sofa: S3.sofa, originais: !S3.deco.moveis, desfaz: [S3.hist.length > 0, S3.refaz.length > 0],
       minis: S3.minis,
-      sel: sel ? { nome: pc.nome, cores: paletaDe(pc, sel.m) ? CORES_PECA[paletaDe(pc, sel.m)].map(function (q) { return [q[0], q[1], q[2]]; }) : null, cor: sel.c || '', tipo: sel.pa ? 'parede' : (sel.z || 0) > 0 ? 'apoio' : 'chao', modelo: pc.modelos ? (pc.sofa && sel.c ? FORMA_SOFA : pc.modelos)[((sel.m || S3.sofa || 1) - 1) % pc.modelos.length] : '', giro: ((Math.round(sel.g) + 180) % 360 + 360) % 360 - 180,
+      sel: sel ? { nome: pc.nome, cores: paletaDe(pc, sel.m) ? CORES_PECA[paletaDe(pc, sel.m)].map(function (q) { return [q[0], q[1], q[2]]; }) : null, cor: sel.c || '', tipo: sel.pa ? 'parede' : pc.teto ? 'teto' : (sel.z || 0) > 0 ? 'apoio' : 'chao', modelo: pc.modelos ? (pc.sofa && sel.c ? FORMA_SOFA : pc.modelos)[((sel.m || S3.sofa || 1) - 1) % pc.modelos.length] : '', giro: ((Math.round(sel.g) + 180) % 360 + 360) % 360 - 180,
         levar: S3.levar && !sel.pa && !(sel.z > 0) ? S3.casa.an[sel.a].regioes.filter(function (r) { return r.id !== sel.r; }).map(function (r) { return [r.id, r.nome]; }) : null } : null });
   }
 }
@@ -460,6 +482,10 @@ function porPeca(k) {
   it = { k: k, a: P.andar, r: reg.id, x: 0, y: 0, g: ((Math.round((P.yaw * 180 / Math.PI + 180) / 90) * 90) % 360 + 360) % 360, w: pc.tam[0], d: pc.tam[1], oculto: false };
   if (pc.modelos && !pc.sofa) it.m = 1;
   it.z = 0; it.em = '';
+  if (pc.teto) {                                                      // peça de teto: nasce no teto, um passo à frente de quem olha
+    it.z = ALT.pe - pc.alt; it.x = P.x + Math.cos(P.yaw) * 0.7; it.y = P.y + Math.sin(P.yaw) * 0.7; if (!podeFicar(casa, it, S3.itens)) { it.x = P.x; it.y = P.y; }
+    materializar(); it.e = entradaDe(casa, it); S3.deco.moveis.push(it.e); S3.itens.push(it); S3.sel = it; aplicarItens(); emitirDeco(); folhaDoModo(); return;
+  }
   if (pc.parede) {                                                    // peça de parede: vai para a parede para onde a pessoa olha
     var R = raioDaTela(0, 0.12), w = tocarParede(R, P.andar), q0;
     if (!w) { S3.ui.aviso('Olhe para uma parede para pendurar a peça.'); return; }
@@ -468,9 +494,12 @@ function porPeca(k) {
     if (!ok) { S3.ui.aviso('Não coube nesse trecho de parede. Olhe para um trecho livre.'); return; }
     materializar(); it.e = entradaDe(casa, it); S3.deco.moveis.push(it.e); S3.itens.push(it); S3.sel = it; aplicarItens(); emitirDeco(); folhaDoModo(); return;
   }
-  for (dist = pc.chao ? 0.4 : 0.9 + pc.tam[1] / 2; dist <= 3.4 && !ok; dist += 0.25) for (j = 0; j < 9 && !ok; j++) {       // tapete pode nascer debaixo dos pés: cabe em quarto pequeno
-    ang = P.yaw + (j % 2 ? 1 : -1) * Math.ceil(j / 2) * 0.32; it.x = P.x + Math.cos(ang) * dist; it.y = P.y + Math.sin(ang) * dist; ok = podeFicar(casa, it, S3.itens);
-    if (!ok && pc.pequeno) { var ap = topoDe(casa, it, it.x, it.y); if (ap && !S3.itens.some(function (o) { return !o.oculto && o.a === it.a && (o.z || 0) > 0 && !o.pa && Math.abs(o.z - ap.z) < 0.03 && retSobre(it, ap.x, ap.y, ap.g, o); })) { it.x = ap.x; it.y = ap.y; it.g = ap.g; it.z = ap.z; it.em = ap.sup ? ap.sup.id : ''; it.ef = ap.fixo ? 1 : 0; ok = true; } }   // peça pequena: pode nascer em cima do que está à frente
+  var tent = [], d0 = pc.chao ? 0.4 : 0.9 + pc.tam[1] / 2, perto = Math.max(0.45, pc.tam[1] / 2 + 0.38), vez, q;       // tapete pode nascer debaixo dos pés: cabe em quarto pequeno
+  for (dist = d0; dist <= 3.4; dist += 0.25) tent.push(dist);
+  for (dist = d0 - 0.1; dist >= perto; dist -= 0.1) tent.push(dist);    // cômodo apertado: tenta também mais perto de quem põe (sem pisar nos pés)
+  for (vez = 0; vez < 2 && !ok; vez++) for (q = 0; q < tent.length && !ok; q++) for (j = 0; j < 9 && !ok; j++) {       // 1ª vez: só no cômodo em que a pessoa está; 2ª: onde couber por perto
+    dist = tent[q]; ang = P.yaw + (j % 2 ? 1 : -1) * Math.ceil(j / 2) * 0.32; it.x = P.x + Math.cos(ang) * dist; it.y = P.y + Math.sin(ang) * dist; ok = podeFicar(casa, it, S3.itens) && (vez > 0 || A.regiaoEm(it.x, it.y) === reg);
+    if (!ok && pc.pequeno && (vez > 0 || A.regiaoEm(it.x, it.y) === reg)) { var ap = topoDe(casa, it, it.x, it.y); if (ap && !S3.itens.some(function (o) { return !o.oculto && o.a === it.a && (o.z || 0) > 0 && !o.pa && Math.abs(o.z - ap.z) < 0.03 && retSobre(it, ap.x, ap.y, ap.g, o); })) { it.x = ap.x; it.y = ap.y; it.g = ap.g; it.z = ap.z; it.em = ap.sup ? ap.sup.id : ''; it.ef = ap.fixo ? 1 : 0; ok = true; } }   // peça pequena: pode nascer em cima do que está à frente
   }
   if (!ok) { S3.ui.aviso('Não coube aqui. Vá para um lugar com mais espaço livre à frente.'); return; }
   materializar(); it.e = entradaDe(casa, it); S3.deco.moveis.push(it.e); S3.itens.push(it); S3.sel = it; olharPara(it);
@@ -573,10 +602,29 @@ function acaoDeco(nome, d) {                                          // devolve
     levarDeps(sel, x0, y0, sel.g); desenharSel();
   } else if (nome === 'movel-empurra-fim' && sel) mudouItem(sel);
   else if (nome === 'movel-duplicar' && sel) {
-    if (sel.pa || (sel.z || 0) > 0) { S3.ui.aviso('Duplicar vale para peças que estão no chão.'); return true; }
+    if (sel.pa) {                                                    // peça de parede: outra igual ao lado, na mesma parede e na mesma altura
+      var ud = faceDaParede(S3.casa, sel.a, sel.x - sel.pn[0] * sel.d / 2, sel.y - sel.pn[1] * sel.d / 2, sel.pn), nv = { k: sel.k, a: sel.a, r: sel.r, x: 0, y: 0, g: sel.g, w: sel.w, d: sel.d, oculto: false, z: sel.z, pa: 1, pn: sel.pn, em: '' }, qd, okd = false;
+      if (sel.m) nv.m = sel.m; if (sel.c) nv.c = sel.c; if (sel.h) nv.h = sel.h;
+      if (S3.itens.length >= MAX_ITENS) { S3.ui.aviso('Já há móveis demais. Remova algum antes de pôr outro.'); return true; }
+      if (ud) { qd = (sel.x - ud.a[0]) * ud.t[0] + (sel.y - ud.a[1]) * ud.t[1]; [sel.w + 0.05, -sel.w - 0.05, 2 * sel.w + 0.1, -2 * sel.w - 0.1].forEach(function (dq) { if (!okd && qd + dq > sel.w / 2 && qd + dq < ud.comp - sel.w / 2) okd = porNaParede(S3.casa, nv, ud, qd + dq, sel.z); }); }
+      if (!okd) { S3.ui.aviso('Não coube outra igual nessa parede.'); return true; }
+      materializar(); nv.e = entradaDe(S3.casa, nv); S3.deco.moveis.push(nv.e); S3.itens.push(nv); S3.sel = nv; aplicarItens(); emitirDeco(); folhaDoModo(); return true;
+    }
+    if ((sel.z || 0) > 0 && !pc.teto) {                             // peça em cima de um tampo: outra igual ao lado, no mesmo tampo; se não couber, no chão ali perto
+      var nd = { k: sel.k, a: sel.a, r: sel.r, x: 0, y: 0, g: sel.g, w: sel.w, d: sel.d, oculto: false, z: 0, em: '' }, ed = eixosItem(sel), okz = false;
+      if (sel.m) nd.m = sel.m; if (sel.c) nd.c = sel.c;
+      if (S3.itens.length >= MAX_ITENS) { S3.ui.aviso('Já há móveis demais. Remova algum antes de pôr outro.'); return true; }
+      [[sel.w + 0.03, 0], [-sel.w - 0.03, 0], [0, sel.d + 0.03], [0, -sel.d - 0.03]].forEach(function (q) {
+        var ap = okz ? null : topoDe(S3.casa, nd, sel.x + ed.l[0] * q[0] + ed.f[0] * q[1], sel.y + ed.l[1] * q[0] + ed.f[1] * q[1]);
+        if (ap && Math.abs(ap.z - sel.z) < 0.03 && !S3.itens.some(function (o) { return !o.oculto && o.a === nd.a && (o.z || 0) > 0 && !o.pa && Math.abs(o.z - ap.z) < 0.03 && retSobre(nd, ap.x, ap.y, ap.g, o); })) { nd.x = ap.x; nd.y = ap.y; nd.g = ap.g; nd.z = ap.z; nd.em = ap.sup ? ap.sup.id : ''; okz = true; }
+      });
+      if (!okz) { nd.x = sel.x; nd.y = sel.y; okz = encaixar(S3.casa, nd, S3.itens, 2.2); }
+      if (!okz) { S3.ui.aviso('Não coube outro igual aqui perto.'); return true; }
+      materializar(); nd.e = entradaDe(S3.casa, nd); S3.deco.moveis.push(nd.e); S3.itens.push(nd); S3.sel = nd; aplicarItens(); emitirDeco(); folhaDoModo(); return true;
+    }
     if (S3.itens.length >= MAX_ITENS) { S3.ui.aviso('Já há móveis demais. Remova algum antes de pôr outro.'); return true; }
     var e = eixosItem(sel), novo = { k: sel.k, a: sel.a, r: sel.r, x: 0, y: 0, g: sel.g, w: sel.w, d: sel.d, oculto: false }, ok = false;
-    if (sel.m) novo.m = sel.m; if (sel.c) novo.c = sel.c;
+    if (sel.m) novo.m = sel.m; if (sel.c) novo.c = sel.c; if (pc.teto) novo.z = sel.z;
     [[sel.w + 0.05, 0], [-sel.w - 0.05, 0], [0, sel.d + 0.05], [0, -sel.d - 0.05]].forEach(function (q) { if (ok) return; novo.x = sel.x + e.l[0] * q[0] + e.f[0] * q[1]; novo.y = sel.y + e.l[1] * q[0] + e.f[1] * q[1]; ok = podeFicar(S3.casa, novo, S3.itens); });
     if (!ok) { novo.x = sel.x; novo.y = sel.y; ok = encaixar(S3.casa, novo, S3.itens, 2.2); }
     if (!ok) { S3.ui.aviso('Não coube outro igual aqui perto.'); return true; }

@@ -87,7 +87,7 @@ function ok(cond, nome, extra) { if (!cond) falhas++; console.log((cond ? '  ok 
   }
   await D(() => window.Planta.tresd.depurar.sofa(1));
   const its = await D(() => window.Planta.tresd.depurar.estado().itens.map(i => i.k + '@' + i.r));
-  ok(['sofa3@sala', 'sofa2@sala', 'painel_tv@sala', 'tapete@sala', 'mesinha@sala', 'aparador_cafe@sala', 'geladeira@cozinha', 'maquina@cozinha', 'sofa_fibra@varanda', 'sofa3@sala_sup', 'tapete@sala_sup'].every(k => its.includes(k)), 'os móveis das fotos estão na lista de itens', its);
+  ok(['sofa3@sala', 'sofa2@sala', 'painel_tv@sala', 'tapete@sala', 'mesinha@sala', 'aparador_cafe@sala', 'geladeira@cozinha', 'maquina@cozinha', 'sofa_fibra@varanda', 'sofa_chaise@sala_sup', 'tapete@sala_sup'].every(k => its.includes(k)), 'os móveis das fotos estão na lista de itens', its);
   await D(() => window.Planta.tresd.depurar.colocar(0, 1.5, 4.6, 0)); r = await ir(2.6, 4.6, 5); ok(!r.chegou && r.x < 1.95, 'o sofá barra a passagem', r);
   await D(() => window.Planta.tresd.depurar.sofa(0)); await D(() => window.Planta.tresd.depurar.colocar(0, 1.5, 4.6, 0)); r = await ir(2.6, 4.6, 5); ok(r.chegou, 'sem sofá, passa', r);
   /* a contagem é feita sempre no mesmo degrau de qualidade: o orçamento de quadro cria e solta alvos de desenho conforme o degrau, e isso

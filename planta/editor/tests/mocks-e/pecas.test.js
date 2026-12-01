@@ -40,10 +40,11 @@ const NOVAS = ['luminaria_globo', 'lanterna_decor', 'colecao_livros', 'jiboia', 
     ok(!!it && it.sel && !it.oculto, 'põe: ' + k, it ? [it.x, it.y, it.z] : await aviso());
     if (it) await ac('movel-remover');
   }
+  const azul0 = (await malhas()).luzNeonA || 0;   /* etapa 4, parte 2: o quarto da Letícia já tem fita de LED azul de fábrica; conta-se o que há antes do neon */
   await ac('modo', null); await dep('colocar', 0, 1.6, 4.6, 0, 6); await poe('neon_parede'); let ne = await um('neon_parede');
   ok(ne && ne.pa === 1 && ne.m === 1 && Math.abs(ne.z + 0.25 - 1.6) < 0.02, 'o neon nasce na parede para onde a pessoa olha, com o centro a 1,6 m', ne && [ne.x, ne.y, ne.z, ne.m]);
   let am = await amostras(); ok(am.length === 3 && am.every(a => a[2] >= 44 && a[3] >= 44 && a[1] === 'false'), 'neon: 3 amostras de cor (rosa, azul, amarelo), alvos de 44 px', am);
-  let ml = await malhas(); ok(ml.luzNeonR >= 1 && ml.luzHaloR >= 1 && !ml.luzNeonA, 'sem cor escolhida o neon é rosa, com o clarão na parede', [ml.luzNeonR, ml.luzHaloR]);
+  let ml = await malhas(); ok(ml.luzNeonR >= 1 && ml.luzHaloR >= 1 && (ml.luzNeonA || 0) === azul0, 'sem cor escolhida o neon é rosa, com o clarão na parede', [ml.luzNeonR, ml.luzHaloR]);
   await p.click('[data-corpeca="azul"]'); ne = await um('neon_parede'); ml = await malhas(); am = await amostras();
   ok(ne.c === 'azul' && (await entrada(ne.id)).c === 'azul' && ml.luzNeonA >= 1 && ml.luzHaloA >= 1 && !ml.luzNeonR && am.find(a => a[0] === 'azul')[1] === 'true', 'tocar na amostra azul: tubo e clarão azuis, amostra marcada, cor guardada no deco', [ne.c, ml.luzNeonA, ml.luzHaloA]);
   const ms = []; for (let k = 0; k < 6; k++) { await p.click('#p3d-modelo'); ms.push((await um('neon_parede')).m); }
@@ -72,21 +73,23 @@ const NOVAS = ['luminaria_globo', 'lanterna_decor', 'colecao_livros', 'jiboia', 
 
   console.log('— cor da peça');
   const sofa = (await mv()).find(i => /^sofa[23]$/.test(i.k) && !i.oculto); await dep('colocar', 0, sofa.x - 1.2, sofa.y - 1.5, 50, -20); await pega(sofa.id);
-  am = await amostras(); ok(am.length === 7 && am.every(a => a[2] >= 44 && a[3] >= 44), 'sofá selecionado: 7 amostras de tecido na folha (a 7ª, caramelo, entrou com o sofá da sala de cima), alvos de 44 px', am.map(a => a[0]));
+  am = await amostras(); ok(am.length === 9 && am.every(a => a[2] >= 44 && a[3] >= 44), 'sofá selecionado: 9 amostras de tecido na folha (caramelo veio com o sofá da sala de cima; branco e azul-marinho, com o quarto da Letícia, na etapa 4 parte 2), alvos de 44 px', am.map(a => a[0]));
   const fh = await D(() => Math.round(document.getElementById('p3d-folha').getBoundingClientRect().height)); ok(fh <= Math.max(H * 0.53, 300) + 2, 'a folha com as amostras não cobre mais que o limite de sempre', [fh, H]);
   const nd0 = await D(() => window.eventos.filter(e => e.tipo === 'deco').length);
+  const tecAz0 = (await malhas()).tecAzul || 0;   /* etapa 4, parte 2: os enfeites dos quartos já usam tecido azul; conta-se o que há antes */
   await p.click('[data-corpeca="azul"]'); let sf = (await mv()).find(i => i.id === sofa.id); ml = await malhas();
-  ok(sf.c === 'azul' && (await entrada(sofa.id)).c === 'azul' && ml.tecAzul >= 1 && await D(() => window.eventos.filter(e => e.tipo === 'deco').length) === nd0 + 1, 'tocar em "azul": o sofá muda de tecido na hora, um evento deco, cor guardada', [sf.c, ml.tecAzul]);
+  ok(sf.c === 'azul' && (await entrada(sofa.id)).c === 'azul' && ml.tecAzul > tecAz0 && await D(() => window.eventos.filter(e => e.tipo === 'deco').length) === nd0 + 1, 'tocar em "azul": o sofá muda de tecido na hora, um evento deco, cor guardada', [sf.c, ml.tecAzul]);
   ok(/Modelo: (reto|retrátil|baixo)/i.test(await D(() => document.getElementById('p3d-modelo').textContent)), 'com cor escolhida, o botão de modelo fala da forma (reto, retrátil, baixo)', await D(() => document.getElementById('p3d-modelo').textContent));
   await p.click('[data-corpeca="azul"]'); sf = (await mv()).find(i => i.id === sofa.id); ml = await malhas();
-  ok(sf.c === '' && !('c' in (await entrada(sofa.id))) && !ml.tecAzul, 'tocar de novo na mesma amostra volta à cor original do modelo', [sf.c, ml.tecAzul || 0]);
+  ok(sf.c === '' && !('c' in (await entrada(sofa.id))) && (ml.tecAzul || 0) === tecAz0, 'tocar de novo na mesma amostra volta à cor original do modelo', [sf.c, ml.tecAzul || 0]);
   await p.click('#p3d-desfazer'); sf = (await mv()).find(i => i.id === sofa.id); ok(sf.c === 'azul', 'Desfazer traz a cor de volta', sf.c);
   await p.click('#p3d-refazer'); sf = (await mv()).find(i => i.id === sofa.id); ok(sf.c === '', 'Refazer tira de novo', sf.c);
   await pega(sofa.id); await p.click('[data-corpeca="terracota"]'); await solta();
   await dep('colocar', 0, 0.9, 2.2, 90, -25); await poe('mesa_centro'); let mc = await um('mesa_centro'); am = await amostras();
   ok(am.map(a => a[0]).join() === 'clara,media,escura', 'mesa de centro em madeira: amostras clara, média e escura', am.map(a => a[0]));
-  await p.click('[data-corpeca="clara"]'); ml = await malhas(); ok((await um('mesa_centro')).c === 'clara' && ml.madClara >= 1, 'madeira clara aplicada', ml.madClara);
-  await p.click('[data-corpeca="escura"]'); ml = await malhas(); ok((await um('mesa_centro')).c === 'escura' && !ml.madClara, 'trocar para escura tira a clara', (await um('mesa_centro')).c);
+  const clara0 = (await malhas()).madClara || 0;   /* etapa 4, parte 2: o espelho do Quarto Pai e Mãe já nasce com moldura de madeira clara; conta-se o que há antes */
+  await p.click('[data-corpeca="clara"]'); ml = await malhas(); ok((await um('mesa_centro')).c === 'clara' && ml.madClara > clara0, 'madeira clara aplicada', ml.madClara);
+  await p.click('[data-corpeca="escura"]'); ml = await malhas(); ok((await um('mesa_centro')).c === 'escura' && (ml.madClara || 0) === clara0, 'trocar para escura tira a clara', (await um('mesa_centro')).c);
   await p.click('#p3d-modelo'); mc = await um('mesa_centro'); am = await amostras();
   ok(mc.m === 2 && mc.c === '' && am.map(a => a[0]).join() === 'branca,preta', 'no modelo branco as amostras passam a ser de laca (branca, preta) e a cor de madeira sai', [mc.m, mc.c, am.map(a => a[0])]);
   await p.click('[data-corpeca="preta"]'); mc = await um('mesa_centro'); ok(mc.c === 'preta' && (await entrada(mc.id)).c === 'preta' && (await entrada(mc.id)).m === 2, 'laca preta aplicada e guardada junto do modelo', await entrada(mc.id));
@@ -119,7 +122,9 @@ const NOVAS = ['luminaria_globo', 'lanterna_decor', 'colecao_livros', 'jiboia', 
   await poe('jiboia'); r = await dep('moverSel', pr.x, pr.y); let jb = await um('jiboia'); await solta(); let zb = await baixo(jb.x, jb.y);
   ok(r.ok && jb.em === pr.id && zb < jb.z - 0.3 && zb > jb.z - 0.85, 'jiboia na prateleira de parede: os ramos caem de 30 a 80 cm pela frente', [jb.z, zb]);
   /* base 3: a mesa de jantar (1,4 × 1,7 m) só cabe num quarto vazio; a jiboia é posta ali e levada ao meio do tampo */
-  await pega(jb.id); await ac('movel-remover'); await solta(); await dep('colocar', 0, 4.4, 3.4, 90, -25); await poe('mesa_jantar'); const mj = await um('mesa_jantar'); await solta();
+  await pega(jb.id); await ac('movel-remover'); await solta();
+  await pega((await mv()).find(i => i.k === 'cama_ponte' && i.r === 'suite').id); await ac('movel-remover'); await solta();   /* etapa 4, parte 2: o quarto agora nasce com a cama; tira-se a cama para a mesa caber */
+  await dep('colocar', 0, 4.4, 3.4, 90, -25); await poe('mesa_jantar'); const mj = await um('mesa_jantar'); await solta();
   await poe('jiboia'); r = await dep('moverSel', mj.x, mj.y); jb = await um('jiboia'); await solta(); zb = await baixo(jb.x, jb.y);
   ok(!!mj && r.ok && jb.em === mj.id && zb >= jb.z - 0.005, 'no meio da mesa de jantar os ramos ficam curtos, em cima do tampo (não atravessam a mesa)', [jb.z, zb]);
   await pega(mj.id); await ac('movel-remover'); await solta();

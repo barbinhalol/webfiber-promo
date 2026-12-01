@@ -137,14 +137,14 @@ function criarInterface(cont, acao) {
       medirFolha(); return;
     }
     if (d.sel) {
-      cabFolha(d.sel.nome, d.sel.tipo === 'parede' ? 'Arraste ao longo da parede; as setas sobem e descem' : 'Arraste pelo chão para mudar de lugar', d.desfaz);
+      cabFolha(d.sel.nome, d.sel.tipo === 'parede' ? 'Arraste ao longo da parede; as setas sobem e descem' : d.sel.tipo === 'teto' ? 'Arraste para mudar de lugar no teto' : 'Arraste pelo chão para mudar de lugar', d.desfaz);
       var tp = d.sel.tipo, par = tp === 'parede';
       r = el('div', 'p3d-acoes', folha);
       if (!par) {
         b = item(r, 'p3d-girar-e', '↺', function () { acao('movel-girar', 15); }); b.className += ' p3d-seta'; b.setAttribute('aria-label', 'Girar 15 graus para a esquerda'); b.title = 'Girar 15°';
         b = item(r, 'p3d-girar', '↻', function () { acao('movel-girar', -15); }); b.className += ' p3d-seta'; b.setAttribute('aria-label', 'Girar 15 graus para a direita'); b.title = 'Girar 15°';
       }
-      if (tp === 'chao') item(r, 'p3d-duplicar', 'Duplicar', function () { acao('movel-duplicar'); });
+      item(r, 'p3d-duplicar', 'Duplicar', function () { acao('movel-duplicar'); });
       item(r, 'p3d-remover', 'Remover', function () { acao('movel-remover'); }); item(r, 'p3d-pronto', 'Pronto', function () { acao('movel-soltar'); });
       if (!par) {
         r = el('div', 'p3d-regua', folha); el('span', '', r).textContent = 'Giro';

@@ -149,8 +149,15 @@ function mobiliar(casa) {
       r = ret2(m.pts); cx = (r.x0 + r.x1) / 2; cy = (r.y0 + r.y1) / 2; w = r.x1 - r.x0; d = r.y1 - r.y0;
       if (m.tipo === 'pilar') { O.de('pint').caixa(r.x0, r.y0, zb, r.x1, r.y1, zb + ALT.pe, ESC.pint, 15); bloquear(r); return; }
       if (m.tipo === 'painel') {                                      // painel de madeira do chão ao teto, com a TV
-        r = encostar(i, r); lado = r.frente || ladoLivre(i, r); M = O.de('mad'); q = frenteLoc(M, r, lado, zb); M.gira = q.L < 3;      // parede inteira de madeira (fotos da sala de cima): réguas deitadas
-        M.bloco(0, 0, 0, q.L, q.D, ALT.pe - 0.002, 0.004, ESC.mad, true); M.gira = false; M.em();
+        r = encostar(i, r); lado = r.frente || ladoLivre(i, r); M = O.de('mad'); q = frenteLoc(M, r, lado, zb); M.em();
+        if (q.L >= 3) {                                                // parede inteira de madeira (fotos da sala de cima): carvalho claro em réguas largas deitadas, com as juntas desencontradas
+          var MC = O.de('madCarvalho'), JN = O.de('nogueira'), nr = Math.round((ALT.pe - 0.002) / 0.2), hr = (ALT.pe - 0.002) / nr, kr, xj;
+          frenteLoc(MC, r, lado, zb); frenteLoc(JN, r, lado, zb);
+          MC.bloco(0, 0, 0, q.L, q.D, ALT.pe - 0.002, 0.004, ESC.mad * 0.8, true);
+          for (kr = 1; kr < nr; kr++) JN.caixa(0, -0.0012, kr * hr - 0.0016, q.L, 0, kr * hr + 0.0016, ESC.mad, 4);
+          for (kr = 0; kr < nr; kr++) for (xj = 0.5 + (kr * 0.77) % 1.25; xj < q.L - 0.2; xj += 1.25) JN.caixa(xj - 0.0014, -0.0012, kr * hr, xj + 0.0014, 0, (kr + 1) * hr, ESC.mad, 4);
+          MC.em(); JN.em();
+        } else { frenteLoc(M, r, lado, zb); M.gira = true; M.bloco(0, 0, 0, q.L, q.D, ALT.pe - 0.002, 0.004, ESC.mad, true); M.gira = false; M.em(); }
         if (q.L >= 1.5) {
           var paredeToda = q.L >= 3, tw = paredeToda ? 1.12 : Math.min(1.46, q.L * 0.6), sc = q.L / 2, rk = null, B2;
           if (paredeToda) {                                             // fotos da sala de cima: a parede inteira é de madeira; a TV fica por cima do rack, com uma peça preta alta ao lado e três arandelas pequenas no alto
@@ -312,6 +319,7 @@ function mobiliar(casa) {
         if (dd < bd && (x - f.a[0]) * f.nx + (y - f.a[1]) * f.ny > -0.05) { bd = dd; best = { f: f, s: s }; }
       });
       if (!best) return;
+      if ((MOBILIA[best.f.frente.id] || []).some(function (L) { return L.peca === 'split'; })) return;   // onde a arrumação põe um split, não há ar de janela
       var f = best.f, s0 = best.s, livre = true, w = 0.31, z0 = 1.98, z1 = 2.38, px = f.a[0] + f.tx * s0, py = f.a[1] + f.ty * s0, fora = !A.comodoEm(px - f.nx * (casa.T + 0.25), py - f.ny * (casa.T + 0.25)) && !A.solido(px - f.nx * (casa.T + 0.25), py - f.ny * (casa.T + 0.25));
       f.vaos.forEach(function (o) { if (s0 + w + 0.1 > o.s0 && s0 - w - 0.1 < o.s1 && o.v.z1 > 1.9) livre = false; });
       if (!livre) return;

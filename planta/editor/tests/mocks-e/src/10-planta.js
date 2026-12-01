@@ -188,7 +188,7 @@ var ESCADA = {
   tubo: { alto: 0.70, inclinacao: 0.3, raio: 0.042 },
   forroHall: true,            // forro rebaixado e liso, com um spot, no hall depois do fim do lance (na altura em que a faixa chega lá); false = sem
   /* 2º andar (fotos da sala de cima): forro rebaixado por cima do vão e do corredor atrás dele, com uma fileira de spots */
-  forroSup: { queda: 0.2, alem: 0, spots: 4, recuo: 0.38 },   // queda = quanto desce do teto; alem = quanto passa da borda do vão para dentro da sala; recuo = distância dos spots à borda; null = sem
+  forroSup: { queda: 0.15, alem: 0, spots: 4, recuo: 0.38 },   // queda = quanto desce do teto; alem = quanto passa da borda do vão para dentro da sala; recuo = distância dos spots à borda; null = sem
   /* guarda-corpo do vão (fotos): montantes brancos com sapata preta, corrimão largo e duas barras intermediárias */
   guardaSup: { alto: 0.92, passo: 1.15, largura: 0.085, espessura: 0.04, barras: [0.34, 0.63], sobra: 0.06 },
   alturaLivre: 1.8            // debaixo do lance (banheiro e lavabo, base 3): com menos que isto de altura a pessoa não entra

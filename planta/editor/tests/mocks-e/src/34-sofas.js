@@ -69,12 +69,15 @@ function sofaFibra(A, W, D, lug) {                                    // fibra s
 }
 /* cor da peça (etapa 3B): [id, nome, cor da amostra, material]. TROCA_COR diz que materiais do desenho da peça dão lugar ao escolhido */
 var CORES_PECA = {
-  tecido: [['cinza', 'Cinza', '#868a90', 'tecCinza'], ['bege', 'Bege', '#cfc0a4', 'tecBege'], ['grafite', 'Grafite', '#3d4046', 'tecEscuro'], ['azul', 'Azul', '#4f6f95', 'tecAzul'], ['verde', 'Verde', '#6f8a63', 'tecVerde'], ['terracota', 'Terracota', '#b06a4a', 'tecTerra'], ['caramelo', 'Caramelo', '#b5814f', 'tecCaramelo']],
+  tecido: [['cinza', 'Cinza', '#868a90', 'tecCinza'], ['bege', 'Bege', '#cfc0a4', 'tecBege'], ['grafite', 'Grafite', '#3d4046', 'tecEscuro'], ['azul', 'Azul', '#4f6f95', 'tecAzul'], ['verde', 'Verde', '#6f8a63', 'tecVerde'], ['terracota', 'Terracota', '#b06a4a', 'tecTerra'], ['caramelo', 'Caramelo', '#b5814f', 'tecCaramelo'], ['branco', 'Branco', '#efede7', 'tecBranco'], ['marinho', 'Azul-marinho', '#1c2c57', 'tecMarinho']],
+  tapete: [['bege', 'Bege', '#d9c9a9', 'tapete'], ['marinho', 'Azul-marinho', '#22356a', 'tapeteAzul'], ['cinza', 'Cinza', '#a4a6a8', 'tapeteCinza']],
+  led: [['azul', 'Azul', '#5fc8ff', 'luzNeonA', 'luzHaloA'], ['rosa', 'Rosa', '#ff5fa8', 'luzNeonR', 'luzHaloR'], ['amarelo', 'Amarelo', '#ffd95f', 'luzNeonY', 'luzHaloY']],
   madeira: [['clara', 'Madeira clara', '#d9bb8c', 'madClara'], ['media', 'Madeira média', '#a9743f', 'mad'], ['escura', 'Madeira escura', '#5a3a28', 'nogueira']],
+  marcenaria: [['mel', 'Carvalho mel', '#d8a45c', 'madMel'], ['clara', 'Madeira clara', '#d9bb8c', 'madClara'], ['media', 'Madeira média', '#a9743f', 'mad'], ['escura', 'Madeira escura', '#5a3a28', 'nogueira']],   // marcenaria dos quartos: nasce em carvalho mel
   laca: [['branca', 'Laca branca', '#f3f1eb', 'laca'], ['preta', 'Laca preta', '#161618', 'preto']],
   neon: [['rosa', 'Rosa', '#ff5fa8', 'luzNeonR', 'luzHaloR'], ['azul', 'Azul', '#5fc8ff', 'luzNeonA', 'luzHaloA'], ['amarelo', 'Amarelo', '#ffd95f', 'luzNeonY', 'luzHaloY']]
 };
-var TROCA_COR = { tecido: ['tecCinza', 'tecBege', 'couro'], madeira: ['mad'], laca: ['laca', 'armario'], neon: ['luzNeonR'] };
+var TROCA_COR = { tecido: ['tecCinza', 'tecBege', 'couro'], madeira: ['mad'], marcenaria: ['madMel'], laca: ['laca', 'armario'], neon: ['luzNeonR'], tapete: ['tapete'], led: ['luzNeonA'] };
 /* a paleta de uma peça pode depender do modelo: 'tecido', ou ['madeira', 'laca'] (modelo 1 em madeira, modelo 2 em laca) */
 function paletaDe(pc, m) { var c = pc && pc.cores; return !c ? '' : typeof c === 'string' ? c : c[((m || 1) - 1) % c.length] || ''; }
 function corDaPeca(pc, m, id) { var l = CORES_PECA[paletaDe(pc, m)], k; if (id && l) for (k = 0; k < l.length; k++) if (l[k][0] === id) return l[k]; return null; }
@@ -161,15 +164,24 @@ function construirItens(casa, cfg) {
   (cfg.itens || casa.itens || []).forEach(function (it) {
     var pc = PECAS[it.k]; if (!pc || it.oculto || (pc.sofa && !FAZ_SOFA[it.m || cfg.sofa]) || it.a >= casa.an.length) return;
     if (cfg.menos && cfg.menos.indexOf(it) >= 0) return;
-    var zb = it.a * ALT.andar + (it.z || 0), g = it.g * Math.PI / 180, fx = Math.cos(g), fy = Math.sin(g), xb = [fy, -fx], ob = [it.x - xb[0] * it.w / 2 - fx * it.d / 2, it.y - xb[1] * it.w / 2 - fy * it.d / 2];
+    var zb = it.a * ALT.andar + (it.z || 0), g = it.g * Math.PI / 180, fx = Math.cos(g), fy = Math.sin(g), xb = [fy, -fx], av = 0, ob;
+    if (it.pa && !pc.fundo) (cfg.todos || cfg.itens || casa.itens || []).forEach(function (o) {      // por cima de um revestimento de parede (ripado, tijolinho): a peça sai a espessura dele para fora
+      var po = PECAS[o.k]; if (o === it || !po || !po.fundo || !o.pa || o.oculto || o.a !== it.a || o.g !== it.g || Math.abs((o.x - it.x) * fx + (o.y - it.y) * fy) > 0.3) return;
+      if (Math.abs((o.x - it.x) * xb[0] + (o.y - it.y) * xb[1]) < (o.w + it.w) / 2 && (it.z || 0) < (o.z || 0) + (o.h || po.alt) && (o.z || 0) < (it.z || 0) + (it.h || pc.alt)) av = Math.max(av, o.d);
+    });
+    ob = [it.x + fx * av - xb[0] * it.w / 2 - fx * it.d / 2, it.y + fy * av - xb[1] * it.w / 2 - fy * it.d / 2];
     var aA = Math.atan2(fx, -fy) * 180 / Math.PI, aB = Math.atan2(-fx, fy) * 180 / Math.PI, p1 = [ob[0] + xb[0] * it.w, ob[1] + xb[1] * it.w], poli = [ob, p1, [p1[0] + fx * it.d, p1[1] + fy * it.d], [ob[0] + fx * it.d, ob[1] + fy * it.d]];
     var cp = corDaPeca(pc, it.m, it.c), tr = cp ? TROCA_COR[paletaDe(pc, it.m)] : null;
-    var cor = function (ch) { return tr && tr.indexOf(ch) >= 0 ? cp[3] : cp && cp[4] && ch === 'luzHaloR' ? cp[4] : ch; };                    // cor escolhida: troca o material principal da peça
-    pc.faz(it, function (ch) { return O.de(cor(ch)).em(ob[0], ob[1], zb, aB); }, function (ch) { return O.de(cor(ch)).em(it.x, it.y, zb, aA); }, cfg, O, zb);
+    var cor = function (ch) { return tr && tr.indexOf(ch) >= 0 ? cp[3] : cp && cp[4] && /^luzHalo[RAY]$/.test(ch) ? cp[4] : ch; };                    // cor escolhida: troca o material principal da peça
+    pc.faz(it, function (ch) { return O.de(cor(ch)).em(ob[0], ob[1], zb, aB); }, function (ch) { return O.de(cor(ch)).em(it.x + fx * av, it.y + fy * av, zb, aA); }, cfg, O, zb);
     Object.keys(O.m).forEach(function (ch) { O.m[ch].em(); O.m[ch].gira = false; });
     if (pc.redondo) {                                                  // peça pequena: a barreira tem os cantos cortados, para quem esbarra escorregar em volta em vez de travar
       var cq = 0.3 * Math.min(it.w, it.d), hw = it.w / 2, hd = it.d / 2;
       poli = [[-hw + cq, -hd], [hw - cq, -hd], [hw, -hd + cq], [hw, hd - cq], [hw - cq, hd], [-hw + cq, hd], [-hw, hd - cq], [-hw, -hd + cq]].map(function (q) { return [it.x + xb[0] * q[0] + fx * q[1], it.y + xb[1] * q[0] + fy * q[1]]; });
+    }
+    if (!pc.chao && !pc.parede && !(it.z > 0)) {                       // sombra de contato: mancha escura e macia no piso, debaixo do móvel
+      var sm = O.de('sombraChao'), sq = 0.11, sc = [[-it.w / 2 - sq, -it.d / 2 - sq], [it.w / 2 + sq, -it.d / 2 - sq], [it.w / 2 + sq, it.d / 2 + sq], [-it.w / 2 - sq, it.d / 2 + sq]].map(function (q) { return [it.x + xb[0] * q[0] + fx * q[1], it.y + xb[1] * q[0] + fy * q[1], zb + 0.006]; });
+      sm.quad(sc[0], sc[1], sc[2], sc[3], [0, 0, 1], [[0, 0], [1, 0], [1, 1], [0, 1]]);
     }
     if (!pc.chao && !(it.z > 0)) poli.forEach(function (a, k) { var b = poli[(k + 1) % poli.length]; segs[it.a].push([a[0], a[1], b[0], b[1]]); });
   });

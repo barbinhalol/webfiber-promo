@@ -124,7 +124,7 @@ function* calcularCampos(casa) {
       });
     });
     /* luminárias (para a luz rebatida da noite) */
-    casa.lampadas.forEach(function (l) { if (l.andar === andar) fontes.push([l.x, l.y, l.pot / 16, 1.7, l.alc + 0.8, 0, 0, EL, false]); });
+    casa.lampadas.forEach(function (l) { if (l.andar === andar && !l.deLed) fontes.push([l.x, l.y, l.pot / 16, 1.7, l.alc + 0.8, 0, 0, EL, false]); });
     for (j = 0; j < fontes.length; j++) { fonte.apply(null, fontes[j]); if (cedeu()) yield; }
     for (k = 0; k < n; k++) E[k] += E2[k];
     M = medias(E); ML = medias(EL);
@@ -208,6 +208,7 @@ function* atlasLuminarias(casa) {
 function luminarias(casa) {
   var O = casa.obra;
   casa.lampadas.forEach(function (l) {
+    if (l.semPeca) return;                                             // a peça é desenhada pela arrumação (pendente do quarto)
     var cmd = null; if (l.tipo === 'plafon') casa.an[l.andar].comodos.forEach(function (c) { if (c.id === l.reg) cmd = c; });
     if (l.tipo === 'plafon' && cmd && cmd.piso === 30) {               // cozinha (fotos): luminária de placa de vidro quadrada com lâmpadas à vista
       var zk = l.z + 0.13, mk = O.de(l.sempre ? 'luzAuto' : 'luzTeto');
@@ -229,6 +230,10 @@ function luminarias(casa) {
     } else if (l.spot) {                                               // spot quadrado embutido no forro rebaixado do hall (foto)
       O.de(l.sempre ? 'luzAuto' : 'luzTeto').caixa(l.x - 0.055, l.y - 0.055, l.z + 0.042, l.x + 0.055, l.y + 0.055, l.z + 0.05, 1, 16);
       O.de('laca').caixa(l.x - 0.075, l.y - 0.075, l.z + 0.044, l.x + 0.075, l.y + 0.075, l.z + 0.0505, 1, 31);
+    } else if (l.tipo === 'plafon' && l.led) {                         // plafon redondo de LED (quartos): disco largo de luz com aro branco fino
+      var zl = l.z + 0.13;
+      O.de(l.sempre ? 'luzAuto' : 'luzTeto').peca(new T3.CylinderGeometry(0.2, 0.2, 0.012, 36), l.x, l.y, zl - 0.046);
+      O.de('laca').peca(new T3.CylinderGeometry(0.222, 0.222, 0.05, 36, 1, true), l.x, l.y, zl - 0.025); O.de('laca').peca(new T3.RingGeometry(0.2, 0.222, 36).rotateX(Math.PI / 2), l.x, l.y, zl - 0.0502);
     } else if (l.tipo === 'plafon') {
       var m = O.de(l.sempre ? 'luzAuto' : 'luzTeto'), zt = l.z + 0.13;
       m.peca(new T3.CylinderGeometry(0.15, 0.15, 0.03, 32), l.x, l.y, zt - 0.027);
