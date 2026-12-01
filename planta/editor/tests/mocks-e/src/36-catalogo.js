@@ -11,12 +11,17 @@ function pecaCadeira(B, cx, cy, sn) {                                 // cadeira
   B('tecCinza').almofada(cx - 0.2, cy - 0.2, 0.44, cx + 0.2, cy + 0.2, 0.49, 0.02, ESC.tec, [2, 1, 0.008]);
 }
 function pecaCama(B, W, D, m) {                                       // base de madeira, colchão, colcha, travesseiros e cabeceira
-  var md = B('mad'), tc = B(m === 2 ? 'tecCinza' : m === 3 ? 'tecEscuro' : 'tecBege'), br = B('tecBranco'), np = W > 1.2 ? 2 : 1, k, wp = (W - 0.16) / np;
+  var md = B('mad'), tc = B(m === 2 ? 'tecCinza' : m === 3 ? 'tecEscuro' : m === 4 ? 'tecMarinho' : 'tecBege'), br = B('tecBranco'), np = W > 1.2 ? 2 : 1, k, wp = (W - 0.16) / np;
   md.bloco(0, 0, 0.3, W, 0.06, 1.05, 0.008, ESC.mad); md.bloco(0.02, 0.06, 0.1, W - 0.02, D, 0.3, 0.006, ESC.mad);
   [[0.05, 0.1], [W - 0.11, 0.1], [0.05, D - 0.1], [W - 0.11, D - 0.1]].forEach(function (q) { md.caixa(q[0], q[1], 0, q[0] + 0.06, q[1] + 0.06, 0.1, 1, 15); });
   br.almofada(0.03, 0.07, 0.3, W - 0.03, D - 0.01, 0.52, 0.05, ESC.tec);
   tc.almofada(0.012, 0.62, 0.36, W - 0.012, D + 0.004, 0.555, 0.04, ESC.tec, [2, 1, 0.012]);
-  for (k = 0; k < np; k++) br.almofada(0.08 + k * wp + 0.02, 0.1, 0.5, 0.08 + (k + 1) * wp - 0.02, 0.5, 0.63, 0.06, ESC.tec, [2, 1, 0.02]);
+  for (k = 0; k < np; k++) (m === 4 ? tc : br).almofada(0.08 + k * wp + 0.02, 0.1, 0.5, 0.08 + (k + 1) * wp - 0.02, 0.5, 0.63, 0.06, ESC.tec, [2, 1, 0.02]);
+  if (m === 4) {                                                      // enxoval azul-marinho matelassê: cabeceira estofada, almofada e manta azul-claras
+    tc.almofada(0.01, 0.055, 0.3, W - 0.01, 0.13, 1.0, 0.035, ESC.tec, [1, 1, 0.012]); B('tecCeu').almofada(W * 0.28, 0.3, 0.56, W * 0.72, 0.62, 0.7, 0.06, ESC.tec, [2, 1, 0.02]);
+    B('tecCeu').almofada(-0.02, D - 0.62, 0.556, W + 0.02, D - 0.2, 0.582, 0.02, ESC.tec);
+    for (k = 1; k * 0.32 < D - 0.7; k++) tc.caixa(0.02, 0.62 + k * 0.32 - 0.004, 0.555, W - 0.02, 0.62 + k * 0.32 + 0.004, 0.5565, 1, 32);
+  }
 }
 (function () {
   var N = {
@@ -52,8 +57,8 @@ function pecaCama(B, W, D, m) {                                       // base de
       [W * 0.27, W * 0.73].forEach(function (x) { pecaCadeira(B, x, y0 - 0.14, -1); pecaCadeira(B, x, y1 + 0.14, 1); });
     } },
     cadeira: { nome: 'Cadeira', tam: [0.46, 0.46], alt: 0.92, redondo: true, faz: function (it, B) { pecaCadeira(B, it.w / 2, it.d / 2, -1); } },
-    cama_casal: { nome: 'Cama de casal', tam: [1.5, 2.0], alt: 1.05, modelos: ['Bege', 'Cinza', 'Escura'], faz: function (it, B) { pecaCama(B, it.w, it.d, it.m); } },
-    cama_solteiro: { nome: 'Cama de solteiro', tam: [0.95, 2.0], alt: 1.05, modelos: ['Bege', 'Cinza', 'Escura'], faz: function (it, B) { pecaCama(B, it.w, it.d, it.m); } },
+    cama_casal: { nome: 'Cama de casal', tam: [1.5, 2.0], alt: 1.05, modelos: ['Bege', 'Cinza', 'Escura', 'Azul-marinho'], faz: function (it, B) { pecaCama(B, it.w, it.d, it.m); } },
+    cama_solteiro: { nome: 'Cama de solteiro', tam: [0.95, 2.0], alt: 1.05, modelos: ['Bege', 'Cinza', 'Escura', 'Azul-marinho'], faz: function (it, B) { pecaCama(B, it.w, it.d, it.m); } },
     criado_mudo: { nome: 'Criado-mudo', tam: [0.45, 0.4], alt: 0.55, redondo: true, modelos: ['Madeira', 'Branco'], faz: function (it, B) {
       var W = it.w, D = it.d, m = B(it.m === 2 ? 'laca' : 'mad'), e = it.m === 2 ? 1 : ESC.mad;
       m.bloco(0, 0, 0.12, W, D - 0.018, 0.5, 0.006, e); m.bloco(-0.01, -0.01, 0.5, W + 0.01, D + 0.004, 0.525, 0.005, e);
@@ -66,9 +71,9 @@ function pecaCama(B, W, D, m) {                                       // base de
       p.caixa(0, 0.004, 0.058, 0.004, D - 0.004, 2.18, e); p.caixa(W - 0.004, 0.004, 0.058, W, D - 0.004, 2.18, e); p.caixa(0, 0.004, 2.17, W, D - 0.004, 2.18, e);
       for (k = 0; k < n; k++) { p.bloco(k * w + 0.002, D - 0.02, 0.062, (k + 1) * w - 0.002, D, 2.176, 0.003, e); B('inox').caixa(k % 2 ? k * w + 0.04 : (k + 1) * w - 0.052, D, 0.95, k % 2 ? k * w + 0.052 : (k + 1) * w - 0.04, D + 0.022, 1.25, 1); }
     } },
-    escrivaninha: { nome: 'Escrivaninha', tam: [1.1, 0.55], alt: 0.78, faz: function (it, B) {
-      var W = it.w, D = it.d, m = B('mad'), l = B('laca');
-      m.bloco(0, 0, 0.72, W, D, 0.755, 0.005, ESC.mad); l.caixa(0.03, 0.03, 0, 0.06, D - 0.03, 0.72, 1, 15); l.caixa(W - 0.4, 0.03, 0.2, W - 0.03, D - 0.03, 0.72, 1);
+    escrivaninha: { nome: 'Escrivaninha', tam: [1.1, 0.55], alt: 0.78, modelos: ['Tampo de madeira', 'Branca'], faz: function (it, B) {
+      var W = it.w, D = it.d, m = B(it.m === 2 ? 'armario' : 'mad'), l = B('laca');
+      m.bloco(0, 0, 0.72, W, D, 0.755, 0.005, it.m === 2 ? 1 : ESC.mad); l.caixa(0.03, 0.03, 0, 0.06, D - 0.03, 0.72, 1, 15); l.caixa(W - 0.4, 0.03, 0.2, W - 0.03, D - 0.03, 0.72, 1);
       l.caixa(W - 0.06, 0.03, 0, W - 0.03, D - 0.03, 0.2, 1, 15); l.caixa(W - 0.4, 0.03, 0, W - 0.37, D - 0.03, 0.2, 1, 15);
       [[0.22, 0.45], [0.47, 0.7]].forEach(function (z) { l.bloco(W - 0.395, D - 0.03, z[0], W - 0.035, D - 0.012, z[1], 0.003, 1); B('inox').caixa(W - 0.27, D - 0.012, (z[0] + z[1]) / 2 - 0.005, W - 0.16, D + 0.004, (z[0] + z[1]) / 2 + 0.005, 1); });
     } },
@@ -124,8 +129,14 @@ function pecaCama(B, W, D, m) {                                       // base de
     espelho_parede: { nome: 'Espelho de parede', tam: [0.5, 0.03], alt: 1.2, parede: 1.25, faz: function (it, B) {
       B('mad').bloco(0, 0, 0, it.w, 0.026, 1.2, 0.004, ESC.mad); B('cromo').caixa(0.035, 0.026, 0.035, it.w - 0.035, 0.028, 1.165, 1, 8);
     } },
-    tv_parede: { nome: 'TV de parede', tam: [1.1, 0.07], alt: 0.64, parede: 1.3, faz: function (it, B) {
-      B('preto').caixa(it.w / 2 - 0.15, 0, 0.22, it.w / 2 + 0.15, 0.03, 0.42, 1); B('tela').bloco(0, 0.03, 0, it.w, 0.065, 0.64, 0.006, 1);
+    tv_parede: { nome: 'TV de parede', tam: [1.1, 0.07], alt: 0.64, parede: 1.3, modelos: ['Desligada', 'Tela azul'], faz: function (it, B) {
+      var W = it.w, k;
+      B('preto').caixa(W / 2 - 0.15, 0, 0.22, W / 2 + 0.15, 0.03, 0.42, 1); B('tela').bloco(0, 0.03, 0, W, 0.065, 0.64, 0.006, 1);
+      if (it.m === 2) {                                                // tela acesa: fundo azul e faixas claras abstratas (sem imagem de ninguém)
+        B('luzTela').caixa(0.014, 0.065, 0.014, W - 0.014, 0.0655, 0.626, 1, 8);
+        for (k = 0; k < 4; k++) B('luzNeonA').quad([0.014, 0.0662, 0.08 + k * 0.13], [W - 0.014, 0.0662, 0.2 + k * 0.13], [W - 0.014, 0.0662, 0.225 + k * 0.13], [0.014, 0.0662, 0.105 + k * 0.13], [0, 1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]]);
+        B('luzHaloA').quad([-0.35, 0.004, -0.3], [W + 0.35, 0.004, -0.3], [W + 0.35, 0.004, 0.94], [-0.35, 0.004, 0.94], [0, 1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]]);
+      }
     } },
     prateleira_parede: { nome: 'Prateleira de parede', tam: [0.8, 0.22], alt: 0.035, parede: 1.4, faz: function (it, B) {
       B('mad').bloco(0, 0, 0, it.w, it.d, 0.035, 0.004, ESC.mad); B('preto').caixa(0.1, 0, -0.12, 0.115, 0.16, 0, 1); B('preto').caixa(it.w - 0.115, 0, -0.12, it.w - 0.1, 0.16, 0, 1);
@@ -204,16 +215,17 @@ function pecaCama(B, W, D, m) {                                       // base de
         l.forEach(function (v) { m.pecaLoc(new T3.SphereGeometry(0.008, 6, 5), (1 - v[0]) * W, 0.022, v[1] * H); });
       });
     } },
-    pc_mesa: { nome: 'Computador de mesa', tam: [0.95, 0.5], alt: 0.5, pequeno: true, alinha: true, faz: function (it, B) {
-      var D = it.d, p = B('preto');
+    pc_mesa: { nome: 'Computador de mesa', tam: [0.95, 0.5], alt: 0.5, pequeno: true, alinha: true, modelos: ['Preto', 'Claro com luz azul'], faz: function (it, B) {
+      var D = it.d, cl = it.m === 2, p = B(cl ? 'laca' : 'preto');
       B('tecEscuro').bloco(0.3, D - 0.27, 0, 0.92, D - 0.02, 0.004, 0.002, 1, true);                                                   // mousepad
       p.bloco(0.33, D - 0.22, 0.004, 0.7, D - 0.08, 0.022, 0.004, 1, true); B('laca').caixa(0.34, D - 0.21, 0.022, 0.69, D - 0.09, 0.0235, 1, 32);   // teclado
       p.almofada(0.78, D - 0.19, 0.004, 0.84, D - 0.09, 0.036, 0.014, 1);                                                                 // mouse
       p.bloco(0.42, 0.1, 0, 0.62, 0.24, 0.012, 0.004, 1, true); p.caixa(0.5, 0.15, 0.012, 0.54, 0.18, 0.14, 1, 15); B('tela').bloco(0.22, 0.13, 0.12, 0.82, 0.16, 0.47, 0.006, 1);   // monitor
-      p.bloco(0, 0.04, 0, 0.19, D - 0.06, 0.42, 0.008, 1, true); B('vidroMesa').caixa(0.19, 0.07, 0.03, 0.192, D - 0.09, 0.39, 1, 2); B('luzSuave').caixa(0.02, D - 0.06, 0.05, 0.03, D - 0.058, 0.37, 1, 8);   // gabinete
+      p.bloco(0, 0.04, 0, 0.19, D - 0.06, 0.42, 0.008, 1, true); B('vidroMesa').caixa(0.19, 0.07, 0.03, 0.192, D - 0.09, 0.39, 1, 2); B(cl ? 'luzNeonA' : 'luzSuave').caixa(0.02, D - 0.06, 0.05, 0.03, D - 0.058, 0.37, 1, 8);   // gabinete
+      if (cl) { B('luzNeonA').caixa(0.192, 0.09, 0.05, 0.193, D - 0.11, 0.37, 1, 2); B('luzHaloA').quad([-0.25, 0.003, -0.1], [1.2, 0.003, -0.1], [1.2, 0.003, 0.7], [-0.25, 0.003, 0.7], [0, 1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]]); B('luzTela').caixa(0.23, 0.16, 0.13, 0.81, 0.1605, 0.46, 1, 8); }   // vidro lateral aceso, clarão na parede e a tela ligada
     } },
     cadeira_gamer: { nome: 'Cadeira gamer', tam: [0.64, 0.64], alt: 1.28, redondo: true, cores: 'tecido', faz: function (it, B) {
-      var c = it.w / 2, p = B('preto'), t = B('tecEscuro'), a = B('tecCinza'), k, an;
+      var c = it.w / 2, p = B('preto'), t = B(it.c ? 'tecCinza' : 'tecEscuro'), a = B('tecCinza'), k, an;   // com cor escolhida, a cadeira inteira fica nela
       for (k = 0; k < 5; k++) { an = k * 1.2566; p.tuboLoc([c, c, 0.07], [c + Math.cos(an) * 0.29, c + Math.sin(an) * 0.29, 0.045], 0.018, 6); p.pecaLoc(new T3.SphereGeometry(0.028, 8, 6), c + Math.cos(an) * 0.29, c + Math.sin(an) * 0.29, 0.028); }
       B('cromo').tuboLoc([c, c, 0.07], [c, c, 0.4], 0.022, 10);
       t.almofada(c - 0.24, c - 0.22, 0.4, c + 0.24, c + 0.26, 0.5, 0.04, ESC.tec, [2, 1, 0.012]); a.almofada(c - 0.25, c - 0.2, 0.42, c - 0.19, c + 0.24, 0.52, 0.02, ESC.tec); a.almofada(c + 0.19, c - 0.2, 0.42, c + 0.25, c + 0.24, 0.52, 0.02, ESC.tec);

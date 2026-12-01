@@ -20,10 +20,10 @@ let falhas = 0; const ok = (c, n, x) => { if (!c) falhas++; console.log((c ? '  
       if (!cs.every(q => { const r = A.regiaoEm(q[0], q[1]); return r && r.id === it.r; })) ruins.push(it.k + '@' + it.r + ' fora do cômodo');
       pol.push({ it, cs });
     });
-    pol.forEach((a, i) => pol.forEach((b2, j) => { if (j <= i || a.it.a !== b2.it.a || a.it.k === 'tapete' || b2.it.k === 'tapete') return; if (Math.hypot(a.it.x - b2.it.x, a.it.y - b2.it.y) < 0.25) ruins.push(a.it.k + ' em cima de ' + b2.it.k); }));
+    pol.forEach((a, i) => pol.forEach((b2, j) => { if (j <= i || a.it.a !== b2.it.a || a.it.k === 'tapete' || b2.it.k === 'tapete' || a.it.pa || b2.it.pa || a.it.z > 0 || b2.it.z > 0) return;   /* etapa 4, parte 2: peça de parede ou em cima de um tampo fica, de propósito, por cima de outra (quartos.test.js confere essas) */ if (Math.hypot(a.it.x - b2.it.x, a.it.y - b2.it.y) < 0.25) ruins.push(a.it.k + ' em cima de ' + b2.it.k); }));
     return { itens: c.itens.map(i => i.k + '@' + i.r), ruins, tabela: c.mobilia.filter(m => !m.posto).map(m => m.item + '@' + m.regiao) };
   });
-  let r = await conferir(); ok(!r.ruins.length && !r.tabela.length && ['sofa3@sala', 'sofa2@sala', 'painel_tv@sala', 'mesinha@sala', 'tapete@sala', 'geladeira@cozinha', 'maquina@cozinha', 'espelho_apoiado@quarto2', 'sofa_fibra@varanda', 'mesa_fibra@varanda', 'poltrona_fibra@varanda', 'vaso_planta@varanda', 'sofa3@sala_sup', 'tapete@sala_sup', 'aparador_cafe@sala'].every(k => r.itens.includes(k)), 'arranjo padrão: todos os móveis da tabela couberam, cada um dentro do seu cômodo', { itens: r.itens, ruins: r.ruins, naoCouberam: r.tabela });
+  let r = await conferir(); ok(!r.ruins.length && !r.tabela.length && ['sofa3@sala', 'sofa2@sala', 'painel_tv@sala', 'mesinha@sala', 'tapete@sala', 'geladeira@cozinha', 'maquina@cozinha', 'cama_solteiro@quarto2', 'escrivaninha@quarto2', 'comoda@quarto2', 'cama_ponte@suite', 'cama_ponte@quarto_sup', 'roupeiro_abrir5@quarto_sup', 'sofa_fibra@varanda', 'mesa_fibra@varanda', 'poltrona_fibra@varanda', 'vaso_planta@varanda', 'sofa_chaise@sala_sup', 'tapete@sala_sup', 'aparador_cafe@sala'].every(k => r.itens.includes(k)), 'arranjo padrão: todos os móveis da tabela couberam, cada um dentro do seu cômodo', { itens: r.itens, ruins: r.ruins, naoCouberam: r.tabela });
   let al = await D(() => window.Planta.tresd.depurar.alcance()); ok(al.every(a => !a.falta.length && a.escada !== false && !a.portas.length), 'caminho livre: todos os cômodos, a escada e todas as portas', al.map(a => [a.andar, a.falta, a.portas]));
   /* coluna nova no Quarto Letícia (pedido da coordenação) */
   const col = await D(() => window.Planta.modelo.inserirColuna(window.estado, 'a1', 'quarto2', 0, { dist: 1, larg: 0.3, prof: 0.2 }));
@@ -31,10 +31,13 @@ let falhas = 0; const ok = (c, n, x) => { if (!c) falhas++; console.log((c ? '  
   await atualiza(); let e = await D(() => window.Planta.tresd.depurar.estado());
   ok(e.pronto && !e.erro && !erros.length, 'o 3D montou com a coluna, sem erro', erros);
   /* base 3: o quarto vai de x = 3,88 a 6,99 e de y = 0,23 a 2,85; a coluna (a 1 m do canto sul da parede oeste) ocupa y de 1,23 a 1,53 e chega a x = 4,08 */
+  /* etapa 4, parte 2: o quarto agora nasce mobiliado (cama, mesa, cadeira); as duas caminhadas até a parede são feitas com a casa sem móveis e, depois, a arrumação de fábrica volta */
+  await D(() => { window.estado.deco = { v: 1, sofa: 1, cores: [], moveis: [] }; window.Planta.tresd.atualizar(window.estado); });
   await D(() => window.Planta.tresd.depurar.colocar(0, 5.6, 1.38, 180)); let w = await D(() => window.Planta.tresd.depurar.andarAte(3.6, 1.38, 5));
   ok(!w.chegou && w.x > 4.23 && w.x < 4.33, 'a coluna barra a passagem na face dela (x = 4,08 + 20 cm de corpo)', w);
   await D(() => window.Planta.tresd.depurar.colocar(0, 5.6, 0.7, 180)); w = await D(() => window.Planta.tresd.depurar.andarAte(3.6, 0.7, 5));
   ok(!w.chegou && w.x > 4.03 && w.x < 4.13, 'ao lado da coluna, a parede continua onde estava (x = 3,88 + 20 cm)', w);
+  await D(() => { window.estado.deco = null; window.Planta.tresd.atualizar(window.estado); });
   r = await conferir(); ok(!r.ruins.length, 'com a coluna, os móveis continuam nos lugares', r.ruins);
   await p.screenshot({ path: path.join(__dirname, 'saida', 'moveis-coluna.png'), timeout: 300000 }).catch(() => {});
   /* sala encolhida: tenta, com o modelo de verdade, alguns apertos na sala até um ser aceito; o que não couber mais tem de sumir

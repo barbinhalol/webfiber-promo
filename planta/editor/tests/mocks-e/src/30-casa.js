@@ -457,7 +457,7 @@ function construirCasa(estado) {
       function meu(ka, kb, kc) { var p = P(ka, kb, kc); return A0.comodoEm(p[0], p[1]) === cm; }
       function quebras(a, b, f) { var o = [a], t, v = f(a + 0.004), w; for (t = a + 0.01; t < b - 0.004; t += 0.01) { w = f(t); if (w !== v) { o.push(t - 0.005); v = w; } } o.push(b); return o; }
       function unir(l1, l2, a, b) { return l1.concat(l2).filter(function (t) { return t >= a - 1e-6 && t <= b + 1e-6; }).sort(function (x, y) { return x - y; }); }
-      function unidade(reg, pA, pB, nrm, z0, ini, ch) { if (pm.n > ini || ch) casa.tintas.push({ andar: 0, reg: reg.id, a: pA, b: pB, n: nrm, comp: hyp(pB[0] - pA[0], pB[1] - pA[1]), z0: z0, z1: ALT.pe, ch: ch || 'pint', v0: ini, v1: ch ? ini : pm.n, pinta: !ch, vaos: [] }); }
+      function unidade(reg, pA, pB, nrm, z0, ini, ch, padrao) { if (pm.n > ini || ch) casa.tintas.push({ andar: 0, reg: reg.id, a: pA, b: pB, n: nrm, comp: hyp(pB[0] - pA[0], pB[1] - pA[1]), z0: z0, z1: ALT.pe, ch: ch || 'pint', v0: ini, v1: ch ? ini : pm.n, pinta: !ch, vaos: [], padrao: padrao || '' }); }
       /* parede de trás (kb = W2), do lado da escada: do leque (ka de W1 a 0) e depois do lance (kc de 0 a len2) */
       v0 = pm.n; zmin = 9;
       lim = [0]; for (j = 1; j <= nw; j++) if (angs[j] > angC + 1e-6 && angs[j] < Math.PI / 2 - 1e-6) lim.push(W2 / Math.tan(angs[j])); lim.push(W1);
@@ -474,7 +474,7 @@ function construirCasa(estado) {
         zl = (n1 + nw + Math.min(n2, Math.floor(q / r2) + 1)) * h - 0.02; zmin = Math.min(zmin, zl);
         pm.face(p3(0, W2, lim[k], zl), p3(0, W2, lim[k + 1], zl), p3(0, W2, lim[k + 1], ALT.pe), p3(0, W2, lim[k], ALT.pe), neg(nU2), ep);
       }
-      unidade(cm, P(W1, W2), P(0, W2, e.len2), [-e.u2[0], -e.u2[1]], zmin, v0);
+      unidade(cm, P(W1, W2), P(0, W2, e.len2), [-e.u2[0], -e.u2[1]], zmin, v0, '', 'preto');   // fotos: a parede atrás da escada é preta
       /* lado do leque (ka = W1), onde a parede do cômodo acaba antes do canto */
       v0 = pm.n; zmin = 9;
       lim = [0]; for (j = 1; j <= nw; j++) if (angs[j] < angC - 1e-6) lim.push(W1 * Math.tan(angs[j])); lim.push(W2);
@@ -485,7 +485,7 @@ function construirCasa(estado) {
         pm.face(p3(W1, lim[k], 0, zl), p3(W1, lim[k + 1], 0, zl), p3(W1, lim[k + 1], 0, ALT.pe), p3(W1, lim[k], 0, ALT.pe), neg(nU1), ep);
         if (pa === undefined) pa = lim[k]; pb = lim[k + 1];
       }
-      if (pa !== undefined) unidade(cm, P(W1, pa), P(W1, pb), [-e.u1[0], -e.u1[1]], zmin, v0);
+      if (pa !== undefined) unidade(cm, P(W1, pa), P(W1, pb), [-e.u1[0], -e.u1[1]], zmin, v0, '', 'preto');
       /* fim do lance: fecha o vão debaixo dele onde dá para o cômodo (o resto é parede) */
       v0 = pm.n; pa = undefined;
       lim = quebras(0, W2, function (t) { var p = P(0, t, e.len2 + 0.03); return A0.solido(p[0], p[1]); });

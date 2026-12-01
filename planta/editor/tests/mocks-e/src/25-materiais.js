@@ -6,7 +6,7 @@
    então a luz atravessa as portas e não vaza pelas paredes, sem custar mapas de sombra. */
 var UNI = null, N_LAMP = 24;
 /* luzes de enfeite (globo, lanterna, fita da estante, neon): brilho próprio, compensado pela exposição para não estourar de noite */
-var EMISSIVOS = { luzSuave: [2.4, 2.0, 1.5], luzNeonR: [2.9, 0.35, 1.3], luzNeonA: [0.2, 1.15, 2.7], luzNeonY: [2.6, 1.7, 0.2] };
+var EMISSIVOS = { luzTela: [0.22, 0.55, 1.5], luzSuave: [2.4, 2.0, 1.5], luzNeonR: [2.9, 0.35, 1.3], luzNeonA: [0.2, 1.15, 2.7], luzNeonY: [2.6, 1.7, 0.2] };
 /* o clarão que essas luzes deixam na parede e nas prateleiras (somado por cima, some no escuro): é luz da cena, não se compensa */
 var HALOS = { luzHalo: [0.8, 0.62, 0.36], luzHaloR: [1.5, 0.25, 0.75], luzHaloA: [0.22, 0.78, 1.5], luzHaloY: [1.4, 1.0, 0.18] };
 function compensarEmissivos(exp) { var k = clamp(0.85 / Math.max(exp, 0.1), 0.3, 1.4), n; if (!MAT) return; for (n in EMISSIVOS) if (MAT[n]) MAT[n].color.setRGB(EMISSIVOS[n][0] * k, EMISSIVOS[n][1] * k, EMISSIVOS[n][2] * k); }
@@ -159,17 +159,23 @@ function* fazerMateriais(S, prog) {
   t = X.tec = yield* texTecido(256, 171, 26, 1.6, 0.22);
   M.tecCinza = comRel(fis({ map: t.map, color: hex('#868a90'), roughness: 0.95, sheen: 0.5, sheenRoughness: 0.6, sheenColor: hex('#c9ccd2') }), t, 0.7);
   M.mostarda = std({ color: hex('#c9973a'), roughness: 0.8 });
-  M.tecBranco = comRel(std({ map: t.map, color: hex('#efede7'), roughness: 0.95 }), t, 0.5);                     // roupa de cama
+  M.tecBranco = comRel(fis({ map: t.map, color: new T3.Color(1.16, 1.14, 1.08), roughness: 0.93, sheen: 0.5, sheenRoughness: 0.55, sheenColor: hex('#ffffff') }), t, 0.5);                     // roupa de cama
   M.tecEscuro = comRel(fis({ map: t.map, color: hex('#3d4046'), roughness: 0.95, sheen: 0.4, sheenRoughness: 0.6, sheenColor: hex('#8d9199') }), t, 0.7);   // grafite: também com o brilho de pano
   M.tecAzul = comRel(fis({ map: t.map, color: hex('#4f6f95'), roughness: 0.93, sheen: 0.55, sheenRoughness: 0.55, sheenColor: hex('#b9cbe0') }), t, 0.7);     // cores de tecido da etapa 3B (com o brilho de pano)
   M.tecVerde = comRel(fis({ map: t.map, color: hex('#6f8a63'), roughness: 0.93, sheen: 0.55, sheenRoughness: 0.55, sheenColor: hex('#c9d8c0') }), t, 0.7);
   M.tecCaramelo = comRel(fis({ map: t.map, color: hex('#b5814f'), roughness: 0.97, sheen: 0.9, sheenRoughness: 0.45, sheenColor: hex('#edc79b') }), t, 0.3);   // camurça caramelo do sofá da sala de cima (fotos)
+  M.tecMarinho = comRel(fis({ map: t.map, color: hex('#1c2c57'), roughness: 0.9, sheen: 0.7, sheenRoughness: 0.5, sheenColor: hex('#8fa6d8') }), t, 0.9);   // colcha azul-marinho matelassê
+  M.tecGelo = comRel(fis({ map: t.map, color: hex('#c9c4ba'), roughness: 0.93, sheen: 0.6, sheenRoughness: 0.5, sheenColor: hex('#f2efe9') }), t, 0.6);      // fronhas cinza-claras
+  M.tecTrico = comRel(fis({ map: t.map, color: hex('#b4b5b6'), roughness: 1, sheen: 0.9, sheenRoughness: 0.7, sheenColor: hex('#d5d7da') }), t, 1.4);          // manta de tricô grosso
+  M.tecCeu = comRel(fis({ map: t.map, color: hex('#9dbfe6'), roughness: 0.92, sheen: 0.6, sheenRoughness: 0.5, sheenColor: hex('#e3eefb') }), t, 0.6);      // manta e almofada azul-claras
   M.tecTerra = comRel(fis({ map: t.map, color: hex('#b06a4a'), roughness: 0.92, sheen: 0.55, sheenRoughness: 0.55, sheenColor: hex('#e6c3ae') }), t, 0.7);
   M.tecBege = comRel(fis({ map: t.map, color: hex('#cfc0a4'), roughness: 0.9, sheen: 0.8, sheenRoughness: 0.5, sheenColor: hex('#f1e7d2') }), t, 0.45); yield;
   t = X.couro = yield* texCouro(256, 181);
   M.couro = comRel(fis({ map: t.map, color: hex('#a8612c'), roughnessMap: t.ro, roughness: 1, clearcoat: 0.22, clearcoatRoughness: 0.35 }), t, 0.55); yield;
   t = X.fibra = yield* texTecido(256, 191, 6, 3.2, 0.5); M.fibra = comRel(std({ map: t.map, color: hex('#55585d'), roughness: 0.62 }), t, 1.0); yield;
   t = X.felpa = yield* texFelpa(256, 201); M.tapete = comRel(fis({ map: t.map, color: hex('#d9c9a9'), roughness: 1, sheen: 1, sheenRoughness: 0.8, sheenColor: hex('#f4ead6') }), t, 1.3); yield;
+  M.tapeteAzul = comRel(fis({ map: t.map, color: hex('#22356a'), roughness: 1, sheen: 1, sheenRoughness: 0.8, sheenColor: hex('#93a8dc') }), t, 1.3);
+  M.tapeteCinza = comRel(fis({ map: t.map, color: hex('#a4a6a8'), roughness: 1, sheen: 1, sheenRoughness: 0.8, sheenColor: hex('#e6e7e8') }), t, 1.3);
   t = X.ornato = yield* texOrnato(128, 211); M.dourado = comRel(std({ map: t.map, color: hex('#c9a04a'), metalness: 0.9, roughness: 0.36 }), t, 0.8); yield;
   X.papelQ = texPapelDesenho(512, 221, 'pop'); M.papelQ = std({ map: X.papelQ, roughness: 0.85 });
   X.papelS = texPapelDesenho(512, 231, 'folhas'); M.papelS = std({ map: X.papelS, roughness: 0.85 }); yield;
@@ -181,6 +187,12 @@ function* fazerMateriais(S, prog) {
   M.agua = remendar(new T3.MeshStandardMaterial({ color: 0x000000, roughness: 0.045, metalness: 0 }), 2);
   M.pastilha = std({ map: X.past, roughness: 0.25 });
   M.rodape = fis({ color: hex('#f5f3ef'), roughness: 0.42, clearcoat: 0.25, clearcoatRoughness: 0.3 });
+  M.lacaBrilho = fis({ color: hex('#f1efe8'), roughness: 0.07, clearcoat: 1, clearcoatRoughness: 0.03, reflectivity: 0.6 });   // portas de correr laqueadas: refletem o ambiente
+  M.azulMarinho = fis({ color: hex('#1b2a52'), roughness: 0.45, clearcoat: 0.4, clearcoatRoughness: 0.25 });
+  M.tijolo = std({ color: hex('#efeee9'), roughness: 0.88 });                                    // tijolinho branco fosco (o relevo é de verdade)
+  M.pretoFosco = std({ color: hex('#18181a'), roughness: 0.92 });
+  M.madMel = comRel(fis({ map: X.mad.map, color: new T3.Color(1.7, 2.05, 2.1), roughnessMap: X.mad.ro, roughness: 1, clearcoat: 0.45, clearcoatRoughness: 0.2 }), X.mad, 0.35);   // carvalho cor de mel envernizado (marcenaria dos quartos)
+  M.madCarvalho = comRel(fis({ map: X.mad.map, color: new T3.Color(1.32, 1.4, 1.46), roughnessMap: X.mad.ro, roughness: 1, clearcoat: 0.2, clearcoatRoughness: 0.3 }), X.mad, 0.35);   // carvalho claro de réguas largas (parede da TV de cima)
   M.laca = fis({ color: hex('#f3f1eb'), roughness: 0.36, clearcoat: 0.4, clearcoatRoughness: 0.18 });
   M.louca = fis({ color: hex('#f6f6f3'), roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.04 });
   M.preto = fis({ color: hex('#161618'), roughness: 0.42, clearcoat: 0.3, clearcoatRoughness: 0.2 });
@@ -212,6 +224,7 @@ function* fazerMateriais(S, prog) {
   var hd = new Uint8Array(32 * 32 * 4), hi, hj, hv;                    // mancha redonda que some para as bordas
   for (hi = 0; hi < 32; hi++) for (hj = 0; hj < 32; hj++) { hv = Math.round(255 * Math.pow(Math.max(0, 1 - hyp(hi - 15.5, hj - 15.5) / 15.5), 2)); hd[(hi * 32 + hj) * 4] = hd[(hi * 32 + hj) * 4 + 1] = hd[(hi * 32 + hj) * 4 + 2] = hv; hd[(hi * 32 + hj) * 4 + 3] = 255; }
   X.halo = new T3.DataTexture(hd, 32, 32, T3.RGBAFormat); X.halo.magFilter = X.halo.minFilter = T3.LinearFilter; X.halo.needsUpdate = true;
+  M.sombraChao = new T3.MeshBasicMaterial({ color: 0x000000, alphaMap: X.halo, transparent: true, opacity: 0.42, depthWrite: false, fog: false });   // sombra de contato debaixo dos móveis
   Object.keys(HALOS).forEach(function (n) { M[n] = new T3.MeshBasicMaterial({ map: X.halo, color: new T3.Color(HALOS[n][0], HALOS[n][1], HALOS[n][2]), transparent: true, blending: T3.AdditiveBlending, depthWrite: false, fog: false }); });
   MAT = M; TEX = X; ok();
 }
@@ -219,3 +232,4 @@ function* fazerMateriais(S, prog) {
 var REGRA = { vidroFume: { sombra: false, camada: 1, ordem: 5 }, vidroMesa: { sombra: false, camada: 1, ordem: 5 }, tapete: { sombra: false }, papelQ: { sombra: false }, papelS: { sombra: false },
   vidro: { sombra: false, camada: 1, ordem: 5 }, vidroVerde: { sombra: false, camada: 1, ordem: 5 }, agua: { sombra: false, camada: 1 } };
 Object.keys(HALOS).forEach(function (n) { REGRA[n] = { sombra: false, camada: 1, ordem: 6 }; });
+REGRA.sombraChao = { sombra: false, camada: 1, ordem: 3 }; REGRA.tapeteAzul = REGRA.tapeteCinza = { sombra: false };

@@ -72,20 +72,38 @@ qualidade (o passeio baixa a carga sozinho quando o aparelho não dá conta).
   coordenada: cozinha com tampo amadeirado em dois níveis, aparador de vidro com o cantinho do café sob a escada, painel
   de TV, conjunto da varanda. Peça que não cabe ou cairia em porta ou escada não entra. O botão "Sofá" troca entre três
   modelos de 2 e 3 lugares, ou nenhum.
+- **Quartos decorados** (arrumação de fábrica, pelas imagens de referência; tudo é peça do catálogo e pode ser movido,
+  trocado de cor ou removido). Quarto Vovô e Vovó: cama embutida com ponte de armários, TV de frente com painel ripado,
+  prateleiras, espelho e split. Quarto Pai e Mãe: guarda-roupa de 5 portas no vão de 1,68 m entre o pilar e a porta
+  (folhas de 32 cm), cama com ponte e uma porta alta de cada lado, tijolinho branco no canto, painel ripado com TV.
+  Quarto Letícia: branco e azul-marinho, escrivaninha com computador, prateleiras com fita de LED azul (que ilumina o
+  quarto de noite), cômoda com TV, pôsteres genéricos. Split também na sala de cima, com as unidades de fora na
+  varanda e no terraço.
+- O que as referências mostram e **não cabe nas medidas da planta** ficou fora da arrumação, mas está no catálogo:
+  o guarda-roupa de correr do Quarto Vovô e Vovó (o quarto tem 2,72 m; com a cama de 2,00 m sobram 72 cm, e o
+  guarda-roupa fecharia a passagem) e o guarda-roupa de espelho e a estante do Quarto Letícia (3,11 × 2,62 m). O
+  motivo de cada um está em `notas/e.md`.
+- A parede atrás da escada nasce preta, com molduras brancas genéricas; continua pintável e volta ao preto ao tirar a cor.
 - **Pintar**: o botão liga o modo; tocar numa parede abre uma paleta própria de 24 cores ("só esta parede" ou "o cômodo
   todo", e "voltar à cor original"). Fachada e paredes da varanda também. Pintar troca só a cor, sem remontar a casa.
-- **Móveis**: catálogo por categoria (47 peças, sofás de 2 e 3 lugares em três modelos); tocar numa peça a põe no
+- **Móveis**: catálogo por categoria (66 peças, sofás de 2 e 3 lugares em três modelos); tocar numa peça a põe no
   cômodo; tocar num móvel da casa mostra Girar, Modelo, Remover; arrastar no chão muda o lugar. "Móveis originais"
   volta à arrumação das fotos. Segurar o dedo num móvel já o pega para arrastar; giro livre de 15° ou pela régua;
   setas de 1 cm; Duplicar; "Levar para…" outro cômodo (ou arrastar pela porta, se ele passar); Desfazer e Refazer da
   pintura e dos móveis (até 40 passos). Toque duplo no chão anda até lá.
 - Peças pequenas (abajur, livros, porta-retrato) encaixam em cima de criado-mudo, mesas, rack, aparador, estante e
   bancada da cozinha, e andam junto com o apoio; peças de parede (quadro, espelho, TV de parede, prateleira) deslizam
-  ao longo da parede. O catálogo mostra uma miniatura de cada peça.
+  ao longo da parede. O catálogo mostra uma miniatura de cada peça. Duplicar vale para qualquer peça (de chão, de
+  parede, de teto ou em cima de um tampo).
+- Peças de quarto e de parede: cama com ponte (2 modelos), guarda-roupas de correr (2 e 3 portas, e de espelho) e de
+  abrir (4 e 5 portas), cômoda, sofá com chaise, split, painel ripado, tijolinho (relevo de verdade, com largura e
+  altura próprias), prateleira com porta-retratos, prateleira com fita de LED, pôster (5 desenhos), espelho de corpo
+  inteiro, plafon de LED, pendente de cúpula (3 cores), pelúcia e luminária de estrela.
 - Peças genéricas, sem marca: luminária globo, lanterna, coleção de livros, jiboia pendente, espada-de-são-jorge, pufe,
   tapete redondo, caixa de som, videogame, estante iluminada, computador de mesa (sobe na escrivaninha), cadeira gamer
-  e neon de parede (6 desenhos, 3 cores). Elas têm brilho próprio, mas não iluminam o cômodo.
-- **Cor da peça**: amostras na folha do móvel selecionado. Tecido (6 cores) em sofás, poltrona, pufe e cadeira gamer;
+  e neon de parede (6 desenhos, 3 cores). Elas têm brilho próprio, mas não iluminam o cômodo (a exceção é a fita de
+  LED das prateleiras do Quarto Letícia).
+- **Cor da peça**: amostras na folha do móvel selecionado. Tecido (9 cores) em sofás, poltrona, pufe e cadeira gamer;
   madeira (3 tons) ou laca (branca, preta) nos móveis, conforme o modelo. Tocar de novo na amostra volta ao original.
   Fica no campo `c` de cada móvel do `deco`.
 - Cores e móveis ficam em `estado.deco` (formato no `notas/e.md`) e são salvos junto com as anotações, na nuvem quando
@@ -93,7 +111,7 @@ qualidade (o passeio baixa a carga sozinho quando o aparelho não dá conta).
   nova, parede esticada e Reiniciar.
 - Tela cheia (`Planta.tresd.foco`): só a imagem e o controle de andar. Celular deitado: botões em grade de ícones à direita.
 - O arquivo é a concatenação de `tests/mocks-e/src/*.js` (`bash tests/mocks-e/juntar.sh`); também dá para editar direto.
-- Testes em `editor/tests/mocks-e/` (`passeio.test.js`, `moveis.test.js`, `deco.test.js`, `mover.test.js`, `apoio.test.js`, `pecas.test.js`, `foco.test.js`,
+- Testes em `editor/tests/mocks-e/` (`passeio.test.js`, `moveis.test.js`, `deco.test.js`, `mover.test.js`, `apoio.test.js`, `pecas.test.js`, `quartos.test.js`, `foco.test.js`,
   `coluna.test.js`, `robustez.test.js`, `integra.js`, `resposta.js`) e, no editor inteiro, `tests/decoracao.e2e.js`. Eles e o
   `tests/e2e.js` atendem o three.js por uma cópia local que não fica no repositório: baixe
   `three@0.147.0/build/three.min.js` para `tests/mocks-d/vendor/` e `tests/mocks-e/vendor/`.

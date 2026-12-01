@@ -198,7 +198,7 @@ Planta.tresd = {
       var P = S3.passeio, M = S3.motor;
       return { pronto: S3.pronto, aberto: S3.aberto, carregando: S3.carregando, erro: S3.erro, noite: S3.noite, pedido: S3.pedido, sofa: S3.sofa,
         mobilia: S3.casa ? S3.casa.mobilia : [], itens: S3.casa ? S3.casa.itens : [], modo: S3.modo, foco: !!S3.foco, minis: Object.keys(S3.minis).filter(function (k) { return S3.minis[k]; }).length, desfaz: [S3.hist.length, S3.refaz.length], destino: P && P.destino ? [P.destino.x, P.destino.y] : null,
-        moveis: S3.itens.map(function (it) { return { k: it.k, a: it.a, r: it.r, x: +it.x.toFixed(3), y: +it.y.toFixed(3), g: it.g, w: it.w, d: it.d, m: it.m || 0, c: it.c || '', oculto: !!it.oculto, sel: it === S3.sel, id: it.id, z: +(it.z || 0).toFixed(3), em: it.em || '', pa: it.pa ? 1 : 0 }; }),
+        moveis: S3.itens.map(function (it) { return { k: it.k, a: it.a, r: it.r, x: +it.x.toFixed(3), y: +it.y.toFixed(3), g: it.g, w: it.w, d: it.d, m: it.m || 0, c: it.c || '', oculto: !!it.oculto, sel: it === S3.sel, id: it.id, z: +(it.z || 0).toFixed(3), em: it.em || '', pa: it.pa ? 1 : 0, h: it.h || 0 }; }),
         fatias: S3.fatias, calibre: M ? M.calibre : '', nivel: M ? M.nivel : null, grau: M ? M.grau : -1, custo: M ? Math.round(M.custo) : 0, tela: M ? M.tela() : null, atualizando: !!S3.refazendo,
         ativo: M ? M.ativo() : false, amostra: M ? M.amostra : 0, refinado: M ? M.pronto() : false, quadros: M ? M.quadros : 0, exposicao: M ? M.exposicao : 0, ms: M ? M.emaMs : 0,
         pos: P ? { x: P.x, y: P.y, z: P.z, h: P.h, andar: P.andar, escada: P.escada, yaw: P.yaw, pitch: P.pitch, regiao: P.regiao } : null,
@@ -220,6 +220,34 @@ Planta.tresd = {
     paraTela: function (x, y, z) { var M = S3.motor, r = S3.ui.tela.getBoundingClientRect(), v = new T3.Vector3(x, z, -y).project(M.camera); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height, frente: v.z < 1 }; },
     pegar: function (id) { var it = S3.itens.filter(function (i) { return i.id === id && !i.oculto; })[0]; if (!it) return false; if (S3.modo !== 'moveis') trocarModo('moveis'); S3.sel = it; aplicarItens(); folhaDoModo(); return true; },   // o mesmo que tocar na peça
     moverSel: function (x, y) { var ok = S3.sel ? moverSel(x, y) : false; if (ok) { desenharSel(); mudouItem(S3.sel); } return { ok: ok, motivo: S3.motivo, x: S3.sel && S3.sel.x, y: S3.sel && S3.sel.y, r: S3.sel && S3.sel.r }; },
+    /* conferência para os testes: peça de parede fora da parede, passando do teto ou em cima de porta/janela; peça de apoio no ar;
+       móvel de chão na frente de janela mais baixa que ele. Devolve a lista dos problemas (vazia = tudo certo) */
+    conferir: function () {
+      var casa = S3.casa, out = [];
+      S3.itens.forEach(function (it) {
+        var pc = PECAS[it.k], A = casa.an[it.a], h = it.h || (pc && pc.alt) || 0, zb = it.a * ALT.andar, u, q, e, P = [], i, j, nu, nv, reg;
+        if (it.oculto || !pc || !A) return;
+        if (it.pa) {
+          u = faceDaParede(casa, it.a, it.x - it.pn[0] * it.d / 2, it.y - it.pn[1] * it.d / 2, it.pn);
+          if (!u) { out.push([it.id, it.k, 'sem parede']); return; }
+          q = (it.x - u.a[0]) * u.t[0] + (it.y - u.a[1]) * u.t[1];
+          if (q - it.w / 2 < -0.005 || q + it.w / 2 > u.comp + 0.005) out.push([it.id, it.k, 'passa da ponta da parede']);
+          if (it.z < 0 || zb + it.z + h > u.z1 + 0.005) out.push([it.id, it.k, 'passa do teto']);
+          if (u.vaos.some(function (v) { return q + it.w / 2 > v[0] + 0.005 && q - it.w / 2 < v[1] - 0.005 && zb + it.z + h > v[2] + 0.005 && zb + it.z < v[3] - 0.005; })) out.push([it.id, it.k, 'em cima de porta ou janela']);
+          return;
+        }
+        if (pc.teto) { reg = A.regiaoEm(it.x, it.y); if (!reg || !reg.comodo || Math.abs(it.z + pc.alt - ALT.pe) > 0.01) out.push([it.id, it.k, 'fora do teto']); return; }
+        if ((it.z || 0) > 0) { if (!it.em && !topoDe(casa, it, it.x, it.y, true)) out.push([it.id, it.k, 'no ar']); return; }
+        if (pc.chao) return;
+        e = eixosItem(it); nu = Math.max(2, Math.ceil(it.w / 0.1)); nv = Math.max(2, Math.ceil(it.d / 0.1));
+        for (i = 0; i <= nu; i++) for (j = 0; j <= nv; j++) P.push([it.x + e.l[0] * (i / nu - 0.5) * it.w + e.f[0] * (j / nv - 0.5) * it.d, it.y + e.l[1] * (i / nu - 0.5) * it.w + e.f[1] * (j / nv - 0.5) * it.d]);
+        A.vaos.forEach(function (v) {
+          if (v.tipo === 'porta' || v.tipo === 'correr' || v.z0 === undefined || v.z0 >= Math.min(pc.alt - 0.02, 1.5)) return;      // portas: quem confere é podeFicar; a regra é para janela baixa (peitoril a menos de 1,5 m) e mais baixa que o móvel
+          if (P.some(function (p) { var s = (p[0] - v.a[0]) * v.tx + (p[1] - v.a[1]) * v.ty, d = (p[0] - v.a[0]) * v.nx + (p[1] - v.a[1]) * v.ny; return s > 0.02 && s < v.larg - 0.02 && Math.abs(d) < 0.5; })) out.push([it.id, it.k, 'na frente da janela ' + v.id]);
+        });
+      });
+      return out;
+    },
     cabem: function () { return S3.itens.map(function (it) { return [it.k, it.r, podeFicar(S3.casa, it, null), podeFicar(S3.casa, it, S3.itens)]; }); },
     /* sobe para a placa tudo o que existe na cena (para contar geometrias e texturas sem depender do que está à vista) */
     subirTudo: function () { var M = S3.motor, f = M.forcar, g, r, n = 0; M.forcar = true; g = M.aquecer(); do { r = g.next(); n++; } while (!r.done && n < 200000); M.forcar = f; M.sujar(true); return M.renderer.info.memory; },
