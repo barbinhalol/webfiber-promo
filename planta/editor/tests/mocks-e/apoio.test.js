@@ -34,7 +34,8 @@ let falhas = 0; const ok = (c, n, x) => { if (!c) falhas++; console.log((c ? '  
   await D(() => window.Planta.tresd.depurar.acao('movel-remover')); ab = await um('abajur');
   ok(ab && ab.z === 0 && ab.em === '' && !ab.oculto && !(await um('criado_mudo')), 'remover o apoio põe o que estava em cima no chão, ali perto', [ab.x, ab.y, ab.z]);
   await D(() => window.Planta.tresd.depurar.acao('deco-desfazer')); ab = await um('abajur'); ok(ab.z > 0.5 && !!(await um('criado_mudo')), 'Desfazer traz o apoio e o abajur de volta para cima dele', [ab.z]);
-  await dep('colocar', 0, -2.0, 2.2, 180, -20); await D(() => { const Dp = window.Planta.tresd.depurar; Dp.acao('modo', null); }); await poe('livros'); r = await dep('moverSel', -2.95, 2.6); let lv = await um('livros');
+  await dep('colocar', 0, -1.6, 2.0, 180, -20); await D(() => { const Dp = window.Planta.tresd.depurar; Dp.acao('modo', null); }); await poe('livros'); r = await dep('moverSel', -2.4, 2.0);   // base 3: a bancada vai de x = -2,70 a -2,10 e de y = 1,40 a 3,75
+  let lv = await um('livros');
   ok(r.ok && lv.z > 0.8 && lv.em === '', 'peça pequena também assenta na bancada da cozinha', [lv.x, lv.y, lv.z]);
 
   console.log('— peças de parede');
@@ -49,10 +50,11 @@ let falhas = 0; const ok = (c, n, x) => { if (!c) falhas++; console.log((c ? '  
   ok(Math.abs(q3.y - q2.y - 0.8) < 0.12 && Math.abs(q3.x - q2.x) < 0.001 && Math.abs(q3.z - q2.z) < 0.001, 'arrastar leva o quadro ao longo da parede, na mesma altura', [q3.y - q2.y]);
   await dep('colocar', 0, 1.6, q3.y, 0, 6); a = await dep('paraTela', q3.x, q3.y + 4, q3.z + 0.25); q = await dep('paraTela', q3.x, q3.y, q3.z + 0.25);
   await p.mouse.move(q.x, q.y); await p.mouse.down(); await p.mouse.move(Math.max(4, Math.min(W - 4, a.x)), a.y, { steps: 8 }); await p.mouse.up(); let q4 = await um('quadro');
-  ok(q4.y <= 7.2 - 0.35 - 0.015 && q4.y > q3.y, 'no fim da parede ele para no canto', [q4.y]);
+  ok(q4.y <= 6.31 - 0.35 - 0.015 && q4.y > q3.y, 'no fim da parede (base 3: o pilar em y = 6,31) ele para no canto', [q4.y]);
   await D(() => window.Planta.tresd.depurar.acao('movel-soltar')); await dep('colocar', 0, 2.0, 6.2, 90, 0); await poe('tv_parede'); let tv = await um('tv_parede');
   ok(!tv && /parede/.test(await D(() => document.querySelector('.p3d-dica').textContent)), 'na parede da porta de correr e da janelinha não sobra 1,10 m livre: a TV não é posta em cima do vão (aviso)', tv || null);
-  await dep('colocar', 0, 1.6, 2.0, 0, 6); await poe('tv_parede'); tv = await um('tv_parede'); ok(tv && tv.pa === 1 && tv.r === 'sala', 'numa parede livre a TV de parede entra', tv && [tv.x, tv.y, tv.z]);
+  await dep('colocar', 0, 1.0, 2.8, 180, 6); await poe('tv_parede'); tv = await um('tv_parede');   // base 3: a parede oeste da sala, entre a porta da cozinha e o canto
+  ok(tv && tv.pa === 1 && tv.r === 'sala', 'numa parede livre a TV de parede entra', tv && [tv.x, tv.y, tv.z]);
   const alc = await dep('alcance'); ok(alc.every(x => x.falta.length === 0), 'peças de parede e em cima de móveis não barram o caminho', alc.map(x => x.falta));
 
   console.log('— guardar e reabrir (v: 2), planta mudando, v: 1 antigo');
@@ -66,9 +68,9 @@ let falhas = 0; const ok = (c, n, x) => { if (!c) falhas++; console.log((c ? '  
   ok(e.pronto && !e.erro && qd && (qd.oculto || Math.abs(qd.x - 2.98) < 0.03) && ab && (cm.oculto || (Math.abs(ab.x - cm.x) < 0.3 && ab.z > 0.5)), 'parede esticada e coluna nova: o quadro continua na parede dele e o abajur em cima do criado-mudo', [qd && [qd.x, qd.y, qd.oculto], ab && [ab.x, ab.y, ab.z]]);
   await D(() => { window.Planta.modelo.reiniciar(window.estado, window.Planta.BASE); }); await atualiza();
   ok(JSON.stringify((await mv()).map(i => [i.k, i.r, i.x, i.y, i.z, i.em, i.pa, i.g])) === JSON.stringify(l2), 'depois de Reiniciar a planta, tudo no lugar guardado');
-  const v1 = { v: 1, sofa: 2, cores: [{ a: 'a1', r: 'sala', n: [0, 1], p: [2.05, 0], L: 4.1, c: 'grafite' }], moveis: [{ k: 'sofa2', a: 'a1', r: 'sala', x: 2.0, y: 3.2, g: 270 }, { k: 'mesa_centro', a: 'a1', r: 'sala', x: 2.0, y: 4.6, g: 0, m: 2 }] };
+  const v1 = { v: 1, sofa: 2, cores: [{ a: 'a1', r: 'sala', n: [0, 1], p: [0.485, 0], L: 0.97, c: 'grafite' }], moveis: [{ k: 'sofa2', a: 'a1', r: 'sala', x: 2.0, y: 3.2, g: 270 }, { k: 'mesa_centro', a: 'a1', r: 'sala', x: 2.0, y: 4.6, g: 0, m: 2 }] };
   await D(d => { window.estado.deco = d; window.Planta.tresd.atualizar(window.estado); }, v1); let l1 = await mv();
-  ok(l1.length === 2 && l1[0].k === 'sofa2' && Math.abs(l1[0].x - 0.9) < 0.01 && l1[1].m === 2 && (await dep('estado')).sofa === 2 && (await dep('paredes')).filter(g => g.cor === 'grafite').length === 1, 'um deco v: 1 salvo antes continua sendo lido (móveis, modelo, sofás e cor)', l1.map(i => [i.k, i.x, i.y, i.id]));
+  ok(l1.length === 2 && l1[0].k === 'sofa2' && Math.abs(l1[0].x - 1.48) < 0.01 && l1[1].m === 2 && (await dep('estado')).sofa === 2 && (await dep('paredes')).filter(g => g.cor === 'grafite').length === 1, 'um deco v: 1 salvo antes continua sendo lido (móveis, modelo, sofás e cor)', l1.map(i => [i.k, i.x, i.y, i.id]));
   const grande = { v: 2, sofa: 1, cores: [], moveis: [] }; for (let k = 0; k < 150; k++) grande.moveis.push({ k: 'porta_retrato', a: 'a1', r: 'quarto_servico', x: 0.123 + (k % 10) * 0.151, y: 0.456 + Math.floor(k / 10) * 0.137, g: 345, id: 'm' + (k + 1), z: 0.525, em: 'm999999', w: 0.191, d: 0.071, m: 3 });
   for (let k = 0; k < 300; k++) grande.cores.push({ a: 'a1', r: 'quarto_servico', n: [-0.71, 0.71], p: [123.45, 123.45], L: 123.45, c: 'cinza_claro' });
   await D(d => { window.estado.deco = d; window.Planta.tresd.atualizar(window.estado); }, grande); await D(() => { const Dp = window.Planta.tresd.depurar; Dp.acao('sofa'); });

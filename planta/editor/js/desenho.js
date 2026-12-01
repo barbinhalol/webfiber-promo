@@ -14,6 +14,9 @@ window.Planta = window.Planta || {};
    tamanho fixo na tela (textos, etiquetas, alça, rejuntes). Só definir()/previa() refazem os elementos.
    Acabamento: pisos com material (padrões <pattern>), sombras por cópias deslocadas, nenhum filtro SVG.
    Cores: só variáveis CSS --pl-* com valor reserva. Textos do estado entram por textContent.
+   Parede livre: com um cômodo escolhido (modos 'ver' e 'medidas'), cada lado em que porta, vão ou folha de porta
+   tira parede ganha um fio verde nos trechos livres e, onde couber, a etiqueta pequena "livre 1,82" (grupos
+   .pl-livre; a conta é do Planta.modelo.livres). Não respondem ao toque.
    O que foi assumido fora do contrato e as variáveis de cor novas estão em notas/b.md. */
 (function (Planta) {
   'use strict';
@@ -27,6 +30,7 @@ window.Planta = window.Planta || {};
     agua: 'var(--pl-agua, #8fd0c0)', sel: 'var(--pl-sel, #e2622b)', chipBg: 'var(--pl-chip-bg, #ffffff)',
     chipFg: 'var(--pl-chip-fg, #1d1d22)', chipBorda: 'var(--pl-chip-borda, #b9b9c6)', ok: 'var(--pl-ok, #1f9d55)',
     alca: 'var(--pl-alca, #e2622b)',
+    livre: 'var(--pl-livre, var(--pl-ok, #1f9d55))',                      // trecho de parede livre para encostar móvel
     alerta: 'var(--pl-alerta, #b26a00)',                                  // medida anotada que deixou de bater com o desenho (mesma variável de aviso da interface)
     /* acabamento de "planta humanizada": variáveis NOVAS e opcionais (lista e uso em notas/b.md) */
     sombra: 'var(--pl-sombra, rgba(20, 20, 28, 0.2))',                    // cor da sombra JÁ com a transparência (paredes a 100 %, o resto a 40–90 % dela)
@@ -54,6 +58,8 @@ window.Planta = window.Planta || {};
   var ETQ_FONTE = 9;           // tamanho do número da etiqueta (px)
   var MOSTRAR_AREA = false;    // o dono não quer metros quadrados na planta; o que vale são as medidas das paredes
   var ETQ_TOQUE_L = 40, ETQ_TOQUE_A = 28;   // área de toque mínima (px)
+  var LIV_ALT = 12, LIV_FONTE = 8;          // etiqueta "livre 1,82": menor e mais discreta que a de medida
+  var LIV_FIO = 4;                          // px: distância do fio do trecho livre até a face da parede
   var ALCA_R = 24;             // raio visível da alça (px) -> 48 px de diâmetro; toque: 56 px
   var S_MAX = 600;             // px por metro
   var seq = 0;
@@ -262,7 +268,7 @@ window.Planta = window.Planta || {};
     var destruido = false;
     var rafVista = 0, rafDes = 0, contDes = 0;
 
-    var finos = [], finosSel = [], fixos = [], nomes = [], etqs = [], padroes = [], dicas = [];
+    var finos = [], finosSel = [], fixos = [], nomes = [], etqs = [], livs = [], padroes = [], dicas = [];
     var alca = null, arrasto = null;
     var cacheLarg = {};
     var ponteiros = {}, gesto = null, ultimoTipo = null, ultimoToque = null;
@@ -445,6 +451,7 @@ window.Planta = window.Planta || {};
        móveis e louças (cada um com a sua sombra) → sombra das paredes → paredes em cheio → guardas → janelas e portas.
        Sombras = cópias deslocadas e semitransparentes (luz de cima à esquerda). Nenhum filtro SVG. */
     var SOMBRA = 0.045;                    // m: sombra curta das paredes
+    var SEL_M = Math.min(0.05, T / 3), SEL_PX = 2.5;   // contorno do cômodo escolhido: um terço da parede (5 cm no máximo), nunca menos de 2,5 px
     var ladosParede = [];                  // lados de todos os cômodos (para saber o que encosta em parede)
     /* traço fino de largura constante na tela, sem precisar mexer nele no zoom */
     function hl(px, extra) {
@@ -684,7 +691,21 @@ window.Planta = window.Planta || {};
           if (ab.tipo !== 'janela' && !paredes.casou[k]) {      // abertura fora de qualquer parede conhecida: vão por cima, como no croqui
             poe(g, 'polygon', { points: faixa(p0, p1, -T / 2 - 0.025, T / 2 + 0.025) }, { fill: COR.piso });
           }
-          if (ab.tipo === 'porta') {
+          if (ab.tipo === 'porta' && ab.vao === true) {
+            /* vão sem folha (passagem aberta): a soleira (camada 3), um tracinho em cada ombreira, que passa um pouco
+               das duas faces da parede, e as duas faces da parede seguindo por cima, tracejadas (a viga). Nada de folha
+               nem de arco: é o que diz que ali se passa sem abrir porta. */
+            var gv = poe(g, 'g', { 'class': 'pl-vao', 'data-id': ab.id, fill: 'none', 'stroke-linecap': 'round' }, { stroke: COR.tinta });
+            var sob = T / 2 + 0.055;
+            [0, L].forEach(function (c) {
+              var bx = p0[0] + u.x * c, by = p0[1] + u.y * c;
+              linha(gv, [bx - u.y * sob, by + u.x * sob], [bx + u.y * sob, by - u.x * sob], hl(1.4, { 'class': 'pl-vao-ombreira' }));
+            });
+            [-T / 2, T / 2].forEach(function (d) {
+              linha(gv, [p0[0] + u.x * 0.03 - u.y * d, p0[1] + u.y * 0.03 + u.x * d], [p1[0] - u.x * 0.03 - u.y * d, p1[1] - u.y * 0.03 + u.x * d],
+                hl(1, { 'stroke-dasharray': '3 4', 'stroke-opacity': 0.6, 'class': 'pl-vao-viga' }), { stroke: COR.apagado });
+            });
+          } else if (ab.tipo === 'porta') {
             var h = ab.dob === 'b' ? p1 : p0, e = ab.dob === 'b' ? p0 : p1, lado = ab.lado === -1 ? -1 : 1, ux, uy;
             if (Math.abs(u.y) < 1e-6) { ux = 0; uy = lado; }            // parede horizontal: folha para y + lado*L
             else if (Math.abs(u.x) < 1e-6) { ux = lado; uy = 0; }       // parede vertical: folha para x + lado*L
@@ -739,10 +760,21 @@ window.Planta = window.Planta || {};
       var gB = poe(g, 'g', { 'fill-opacity': 0.2 }, { fill: COR.apagado });
       var gL = poe(g, 'g', null, { stroke: COR.apagado });
       var gT = poe(g, 'g', { 'stroke-opacity': 0.7, 'stroke-dasharray': '4 4' }, { stroke: COR.apagado });
+      /* degrau tracejado que passa POR CIMA de outro cômodo (fora das caixas da escada: o lance sobre o banheiro e o
+         lavabo): bem mais leve, para não se confundir com o que há dentro do cômodo de baixo */
+      var gTL = poe(g, 'g', { 'stroke-opacity': 0.3, 'stroke-dasharray': '2 5', 'class': 'pl-escada-por-cima' }, { stroke: COR.apagado });
+      function foraDasCaixas(x, y) {
+        var cs = e.caixas || [], i, c;
+        for (i = 0; i < cs.length; i++) {
+          c = cs[i] && cs[i].pts;
+          if (okPts(c, 2) && x >= Math.min(c[0][0], c[1][0]) - 0.01 && x <= Math.max(c[0][0], c[1][0]) + 0.01 && y >= Math.min(c[0][1], c[1][1]) - 0.01 && y <= Math.max(c[0][1], c[1][1]) + 0.01) { return false; }
+        }
+        return true;
+      }
       (e.linhas || []).forEach(function (l) {
         if (!l || !okPts(l.pts, 2)) { return; }
         var a = l.pts[0], b = l.pts[1], w, sg, s;
-        if (l.trac) { linha(gT, a, b, hl(1)); return; }
+        if (l.trac) { linha(foraDasCaixas((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) && regiaoEm((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) ? gTL : gT, a, b, hl(1)); return; }
         sg = segDe((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
         if (sg) {
           /* sombra do espelho: cai no degrau de baixo (contra a seta quando ela sobe) */
@@ -960,8 +992,9 @@ window.Planta = window.Planta || {};
           }
           if (ok) { lista.push([cx, cy]); }
         }
-        if (!ok) { if (e.vis !== false) { e.el.style.display = 'none'; e.vis = false; } continue; }
-        postos.push([cx - ex, cy - ey, cx + ex, cy + ey]);
+        if (!ok) { if (e.vis !== false) { e.el.style.display = 'none'; e.vis = false; } e.caixa = null; continue; }
+        e.caixa = [cx - ex, cy - ey, cx + ex, cy + ey];
+        postos.push(e.caixa);
         if (e.vis !== true) { e.el.style.display = ''; e.vis = true; }
         e.el.setAttribute('transform', 'translate(' + f(e.x) + ' ' + f(-e.y) + ')' + (e.giro ? ' rotate(' + e.giro + ')' : '') + ' scale(' + (kk / s).toPrecision(6) + ')');
       }
@@ -995,7 +1028,8 @@ window.Planta = window.Planta || {};
 
     /* nome do cômodo (em --pl-fonte, negrito, caixa alta com leve espaçamento) + área (em --pl-fonte-num) + selo de
        observações, no centro(). A cada zoom o nome escolhe, nesta ordem, o que cabe dentro do polígono:
-       uma linha → duas (ou uma palavra por linha) → fonte menor, até 9 px → sem a linha da área → sigla → escondido. */
+       uma linha → duas (ou uma palavra por linha) → fonte menor, até 9 px → sem a linha da área → o nome inteiro em pé
+       (lido de baixo para cima: é o que cabe em cômodo estreito, como a circulação e o corredor) → sigla → escondido. */
     function desenharNomes(a) {
       var gN = poe(gTextos, 'g', { 'class': 'pl-nomes', 'text-anchor': 'middle' }, HALO);
       regioesDe(a).forEach(function (r) {
@@ -1045,12 +1079,13 @@ window.Planta = window.Planta || {};
         /* a caixa do texto (em px de tela) com o nome em `lug`, ou null se ela encosta em alguma borda.
            `faixas`: guarda também a faixa junto às paredes de cima e de baixo, onde ficam as etiquetas de medida */
         var nProprias = r.pts.length;
-        function cabe(lug, vv, q, comArea, selo, s, faixas) {
-          var W = Math.max(vv.w, comArea ? wA : 0) * q, H = (vv.n * 15 + (comArea ? 13 : 0)) * q, m = 2.5, my, k, b;
+        function cabe(lug, vv, q, comArea, selo, s, faixas, giro) {
+          var W = Math.max(vv.w, comArea ? wA : 0) * q, H = (vv.n * 15 + (comArea ? 13 : 0)) * q, m = 2.5, my, k, b, t0;
           var x0 = -W / 2, x1 = W / 2, y0 = -H / 2 + 1.5 * q, y1 = H / 2 - 2 * q, cx = lug[0] * s, cy = -lug[1] * s;
           if (vv === V_SELO) { x0 = -wS * q / 2; x1 = wS * q / 2; y0 = -8 * q; y1 = 9.5 * q; }                           // só o selo
           else if (selo === 1) { x1 = Math.max(x1, (vv.w1 / 2 + 4 + wS) * q); y0 = Math.min(y0, -H / 2 - 2 * q); }  // selo à direita da 1ª linha
           else if (selo === 2) { y0 -= 19 * q; x0 = Math.min(x0, -wS * q / 2); x1 = Math.max(x1, wS * q / 2); }      // selo em cima
+          if (giro) { t0 = x0; x0 = y0; y0 = -x1; x1 = y1; y1 = -t0; }                                               // em pé (-90°): (x, y) vai para (y, -x)
           x0 += cx; x1 += cx; y0 += cy; y1 += cy;
           for (k = 0; k < bs.length; k++) {
             b = bs[k]; my = faixas && k < nProprias && Math.abs(b[1] - b[3]) < 1e-6 ? ETQ_ALT + 9 : m;
@@ -1063,24 +1098,24 @@ window.Planta = window.Planta || {};
           for (q = q0; q > Q_MIN + 0.005; q *= 0.955) { passos.push(q); }
           passos.push(Q_MIN);
           /* o maior tamanho (acima de `piso`) em que esta variante cabe neste lugar */
-          function maiorQ(lug, vv, comArea, piso, faixas) {
+          function maiorQ(lug, vv, comArea, piso, faixas, giro) {
             var iq, is, cx, qq;
             for (iq = 0; iq < passos.length; iq++) {
               qq = passos[iq];
               if (qq <= piso || (comArea && qq < Q_MIN_AREA - 1e-9)) { return null; }
               for (is = gS ? 1 : 0; is <= (gS ? 2 : 0); is++) {
-                cx = cabe(lug, vv, qq, comArea, is, s, faixas);
-                if (cx) { return { v: vv, q: qq, lug: lug, selo: is, area: comArea, caixa: cx }; }
+                cx = cabe(lug, vv, qq, comArea, is, s, faixas, giro);
+                if (cx) { return { v: vv, q: qq, lug: lug, selo: is, area: comArea, caixa: cx, giro: !!giro }; }
               }
             }
             return null;
           }
           /* entre as variantes: primeiro no centro(); menos linhas ganha no empate; mudar de lugar só se render ≥ 8 % */
-          function tenta(vars, comArea, faixas) {
+          function tenta(vars, comArea, faixas, giro) {
             var melhor = null, il, iv;
             for (il = 0; il < lugares.length; il++) {
               for (iv = 0; iv < vars.length; iv++) {
-                t = maiorQ(lugares[il], vars[iv], comArea, melhor ? melhor.q * (il ? 1.08 : 1) : 0, faixas);
+                t = maiorQ(lugares[il], vars[iv], comArea, melhor ? melhor.q * (il ? 1.08 : 1) : 0, faixas, giro);
                 if (t) { melhor = t; }
               }
               if (melhor && melhor.q >= q0 - 1e-9) { break; }
@@ -1089,10 +1124,14 @@ window.Planta = window.Planta || {};
           }
           /* onde há etiquetas de medida, o nome primeiro tenta caber sem ocupar a faixa delas (em cima e embaixo) */
           var faixas = modoAtual === 'medidas' || (modoAtual === 'paredes' && (r.id === selReg || (selLado && selLado.regiaoId === r.id)));
+          /* o nome inteiro vale mais que a sigla ("CIR.", "B.SUÍ" não dizem nada a quem não desenhou a planta): deitado,
+             depois em pé; com a faixa das etiquetas livre, depois sem ela (a etiqueta que topar com o nome desliza ou vira
+             bolinha); a sigla só entra quando o nome inteiro não cabe de jeito nenhum */
           res = MOSTRAR_AREA ? tenta(vs, true, faixas) : null;
           if (!res) { res = tenta(vs, false, faixas); }
-          if (!res && vSig) { res = tenta([vSig], false, faixas); }
-          if (!res && faixas) { res = tenta(vs, false, false); if (!res && vSig) { res = tenta([vSig], false, false); } }
+          if (!res) { res = tenta(vs, false, faixas, true); }
+          if (!res && faixas) { res = tenta(vs, false, false) || tenta(vs, false, false, true); }
+          if (!res && vSig) { res = tenta([vSig], false, faixas) || (faixas ? tenta([vSig], false, false) : null); }
           if (!res && gS) { res = tenta([V_SELO], false, false); }                 // nem a sigla coube: fica só o selo das observações
           if (!res) {
             if (item.vis !== false) { g.style.display = 'none'; item.vis = false; }
@@ -1106,7 +1145,8 @@ window.Planta = window.Planta || {};
           tA.style.display = res.area ? '' : 'none';
           tA.setAttribute('y', f2(y0 + (vv.n - 1) * 15 + 13.5));
           if (gS) { gS.setAttribute('transform', vv === V_SELO ? 'translate(' + f2(-wS / 2) + ' -8)' : (res.selo === 2 ? 'translate(' + f2(-wS / 2) + ' ' + f2(y0 - 28.5) + ')' : 'translate(' + f2(vv.w1 / 2 + 4) + ' ' + f2(y0 - 13.5) + ')')); }
-          g.setAttribute('transform', 'translate(' + f(res.lug[0]) + ' ' + f(-res.lug[1]) + ') scale(' + (res.q / s).toPrecision(6) + ')');
+          g.setAttribute('transform', 'translate(' + f(res.lug[0]) + ' ' + f(-res.lug[1]) + ')' + (res.giro ? ' rotate(-90)' : '') + ' scale(' + (res.q / s).toPrecision(6) + ')');
+          if (res.giro) { g.setAttribute('data-giro', '1'); } else { g.removeAttribute('data-giro'); }
           item.caixa = res.caixa;
         };
         nomes.push(item);
@@ -1119,14 +1159,15 @@ window.Planta = window.Planta || {};
       var a = andarVisivel(), r = a && selReg !== null ? regiaoPorId(a, selReg) : null;
       if (!r) { return; }
       poe(gSel, 'polygon', { points: pontos(r.pts), 'fill-opacity': 0.1, 'class': 'pl-sel-veu' }, { fill: COR.sel });
-      fino(finosSel, poe(gSel, 'polygon', { points: pontos(r.pts), fill: 'none', 'stroke-linejoin': 'round', 'class': 'pl-sel-contorno' }, { stroke: COR.sel }), 0.05, 2.5);
+      fino(finosSel, poe(gSel, 'polygon', { points: pontos(r.pts), fill: 'none', 'stroke-linejoin': 'round', 'class': 'pl-sel-contorno' }, { stroke: COR.sel }), SEL_M, SEL_PX);
     }
 
     /* ================================================================ etiquetas de medida */
     function construirEtiquetas() {
-      limpar(gEtq); etqs = [];
+      limpar(gEtq); etqs = []; livs = [];
       var a = andarVisivel();
       if (!a) { return; }
+      var gLiv = poe(gEtq, 'g', { 'class': 'pl-livres' }, { 'pointer-events': 'none' });      // por baixo das etiquetas de medida; nunca recebe toque
       /* 'medidas': todas as regiões; 'ver' e 'paredes': só a região escolhida. Em 'paredes' o toque escolhe parede,
          então a etiqueta não responde; nos outros modos, tocar nela abre a medida. */
       var interativo = modoAtual !== 'paredes';
@@ -1213,12 +1254,58 @@ window.Planta = window.Planta || {};
       etqs.sort(function (p, q) {
         return (q.sel - p.sel) || (q.conf - p.conf) || (q.desat - p.desat) || (q.comp - p.comp) || (p.ordem - q.ordem);
       });
+      tentar(function () { construirLivres(a, gLiv); });
+    }
+
+    /* Parede livre (medida útil para encostar móvel): só no cômodo escolhido, nos modos 'ver' e 'medidas', e só nos
+       lados em que porta, porta de correr, vão ou folha de porta tira parede (lado inteiro livre = a própria medida).
+       Cada trecho livre ganha um fio ao longo da parede, por dentro, e a etiqueta pequena "livre 1,82". */
+    function construirLivres(a, gLiv) {
+      var m = Planta.modelo, r;
+      if (previaAndar || selReg === null || (modoAtual !== 'medidas' && modoAtual !== 'ver') || !m || typeof m.livres !== 'function') { return; }
+      r = regiaoPorId(a, selReg);
+      if (!r) { return; }
+      G.lados(r).forEach(function (L) {
+        var inf = null, corta = false, k;
+        if (!L || !(L.comp > 0)) { return; }
+        try { inf = m.livres(estado, andarId, r.id, L.i); } catch (e) { inf = null; }
+        if (!inf || !inf.trechos || !inf.trechos.length) { return; }
+        for (k = 0; k < (inf.vaos || []).length; k++) { if (inf.vaos[k].tipo !== 'janela') { corta = true; } }
+        if ((inf.folhas || []).length) { corta = true; }
+        if (!corta) { return; }
+        var nf = G.normalFora(r, L.i), tx = (L.b[0] - L.a[0]) / L.comp, ty = (L.b[1] - L.a[1]) / L.comp;
+        var ang = Math.atan2(-ty, tx) * 180 / Math.PI, rad;
+        if (ang >= 90 - 1e-6) { ang -= 180; } else if (ang < -90 - 1e-6) { ang += 180; }
+        rad = ang * Math.PI / 180;
+        inf.trechos.forEach(function (t) {
+          var sf = String(G.formatar(t.tam)), partes = /^(.*\d)(\D*)$/.exec(sf), txt = 'livre ' + (partes ? partes[1] : sf);   // mesmo número das medidas, sem a unidade
+          var w = Math.ceil(largTexto(txt, FONTE_NUM, LIV_FONTE, 600) + 8), h = LIV_ALT, sm = (t.de + t.ate) / 2;
+          var mx = L.a[0] + tx * sm, my = L.a[1] + ty * sm;
+          var g = poe(gLiv, 'g', { 'class': 'pl-livre', 'data-regiao': r.id, 'data-lado': L.i, 'data-de': t.de, 'data-tam': t.tam, 'data-texto': txt });
+          var fio = poe(g, 'path', hl(1.8, { fill: 'none', 'stroke-linecap': 'round', 'stroke-opacity': 0.85, 'class': 'pl-livre-fio' }), { stroke: COR.livre });
+          var ET = { 'font-family': FONTE_NUM, 'font-size': LIV_FONTE + 'px', 'font-weight': '600', fill: COR.livre };
+          /* duas formas da mesma etiqueta: numa linha ("livre 1,82") e, para trecho curto, em duas ("livre" em cima do número) */
+          function pilula(larg, alt, linhas) {
+            var ge = poe(g, 'g', { 'class': 'pl-livre-etq', 'data-texto': txt }, { display: 'none' });
+            var gi = poe(ge, 'g', { transform: 'rotate(' + f(ang) + ')' });
+            poe(gi, 'rect', { x: -larg / 2, y: -alt / 2, width: larg, height: alt, rx: Math.min(alt / 2, 6), 'fill-opacity': 0.94, 'stroke-width': 0.8, 'stroke-opacity': 0.55 }, { fill: COR.chipBg, stroke: COR.livre });
+            linhas.forEach(function (ln, k) { poe(gi, 'text', { x: 0, y: f2(2.8 - (linhas.length - 1) * 4.2 + k * 8.4), 'text-anchor': 'middle' }, ET).textContent = ln; });
+            return { el: ge, w: larg, h: alt, vis: null };
+          }
+          var num = partes ? partes[1] : sf;
+          var w2 = Math.ceil(Math.max(largTexto('livre', FONTE_NUM, LIV_FONTE, 600), largTexto(num, FONTE_NUM, LIV_FONTE, 600)) + 7);
+          livs.push({ g: g, fio: fio, formas: [pilula(w, h, [txt]), pilula(w2, 20, ['livre', num])],
+            ax: L.a[0] + tx * t.de, ay: L.a[1] + ty * t.de, bx: L.a[0] + tx * t.ate, by: L.a[1] + ty * t.ate, mx: mx, my: my,
+            nix: -nf[0], niy: -nf[1], tx: tx, ty: ty, tam: t.tam, prof: raio(r.pts, mx, my, -nf[0], -nf[1], L.i),
+            ca: Math.abs(Math.cos(rad)), sa: Math.abs(Math.sin(rad)), vis: null });
+        });
+      });
     }
 
     /* escolhe, para o zoom atual, onde cada etiqueta fica (do lado de dentro, deslizando ao longo do lado para não
        encostar em outra) ou se some até a pessoa aproximar. Coordenadas em px de tela, sem o deslocamento do arraste. */
     function arranjarEtiquetas(s) {
-      if (!etqs.length) { return; }
+      if (!etqs.length && !livs.length) { return; }
       var postos = [], i, k, e, ok, bx, by, hx, hy, maxD, d, cx, cy, pos, n;
       for (i = 0; i < nomes.length; i++) {
         n = nomes[i].caixa;
@@ -1229,9 +1316,21 @@ window.Planta = window.Planta || {};
         cx = (alca.mx + alca.nf[0] * d) * s; cy = -(alca.my + alca.nf[1] * d) * s;
         postos.push([cx - ALCA_R - 3, cy - ALCA_R - 3, cx + ALCA_R + 3, cy + ALCA_R + 3]);
       }
-      function livre(x0, y0, x1, y1) {
-        for (var j = 0; j < postos.length; j++) {
+      /* `soltos`: caixas dos textos soltos do croqui que estão à vista ([..., forte]). A etiqueta procura lugar sem pisar
+         em nenhum; depois, sem pisar nos de destaque ("ESCADA", "HALL"); por fim fica onde couber e o texto solto é que
+         sai (no fim desta função). `nivel`: 0 = desvia de todos, 1 = só dos de destaque, 2 = de nenhum.
+         `pilulas`: as etiquetas postas aqui. */
+      var soltos = [], pilulas = [], volta;
+      for (i = 0; i < rots.length; i++) { if (rots[i].vis === true && rots[i].caixa) { soltos.push(rots[i].caixa.concat([rots[i].forte])); } }
+      function livre(x0, y0, x1, y1, nivel) {
+        var j;
+        for (j = 0; j < postos.length; j++) {
           if (x0 < postos[j][2] && x1 > postos[j][0] && y0 < postos[j][3] && y1 > postos[j][1]) { return false; }
+        }
+        if (nivel >= 2) { return true; }
+        for (j = 0; j < soltos.length; j++) {
+          if (nivel === 1 && !soltos[j][4]) { continue; }
+          if (x0 < soltos[j][2] && x1 > soltos[j][0] && y0 < soltos[j][3] && y1 > soltos[j][1]) { return false; }
         }
         return true;
       }
@@ -1242,11 +1341,13 @@ window.Planta = window.Planta || {};
           hx = (e.ca * e.w + e.sa * e.h) / 2 + 1.5; hy = (e.sa * e.w + e.ca * e.h) / 2 + 1.5;
           bx = e.mx * s + e.nix * (e.h / 2 + 3); by = -e.my * s - e.niy * (e.h / 2 + 3);
           maxD = Math.max(0, (e.comp * s - e.w) / 2 - 2);
-          for (k = 0; k < 60; k++) {
-            d = k === 0 ? 0 : (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 9;
-            if (Math.abs(d) > maxD) { if (k % 2 === 0) { break; } continue; }
-            cx = bx + e.tx * d; cy = by - e.ty * d;
-            if (livre(cx - hx, cy - hy, cx + hx, cy + hy)) { pos = [cx, cy]; postos.push([cx - hx, cy - hy, cx + hx, cy + hy]); break; }
+          for (volta = soltos.length ? 0 : 2; volta < 3 && !pos; volta++) {
+            for (k = 0; k < 60; k++) {
+              d = k === 0 ? 0 : (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 9;
+              if (Math.abs(d) > maxD) { if (k % 2 === 0) { break; } continue; }
+              cx = bx + e.tx * d; cy = by - e.ty * d;
+              if (livre(cx - hx, cy - hy, cx + hx, cy + hy, volta)) { pos = [cx, cy]; postos.push([cx - hx, cy - hy, cx + hx, cy + hy]); pilulas.push(postos[postos.length - 1]); break; }
+            }
           }
         }
         if (pos) {
@@ -1258,12 +1359,61 @@ window.Planta = window.Planta || {};
           var pp = null;
           if (!pos) {
             cx = e.mx * s + e.nix * 3; cy = -e.my * s - e.niy * 3;
-            if (livre(cx - 3.5, cy - 3.5, cx + 3.5, cy + 3.5)) { pp = [cx, cy]; postos.push([cx - 4.5, cy - 4.5, cx + 4.5, cy + 4.5]); }
+            if (livre(cx - 3.5, cy - 3.5, cx + 3.5, cy + 3.5, 2)) { pp = [cx, cy]; postos.push([cx - 4.5, cy - 4.5, cx + 4.5, cy + 4.5]); }
           }
           if (pp) {
             if (e.pvis !== true) { e.gp.style.display = ''; e.pvis = true; }
             e.gp.setAttribute('transform', 'translate(' + (pp[0] / s).toFixed(4) + ' ' + (pp[1] / s).toFixed(4) + ') scale(' + (1 / s).toPrecision(6) + ')');
           } else if (e.pvis !== false) { e.gp.style.display = 'none'; e.pvis = false; }
+        }
+      }
+      /* trechos livres, depois de todas as medidas (que têm a preferência): o fio acompanha a parede a LIV_FIO px dela,
+         com um tracinho em cada ponta; a etiqueta fica no meio do trecho, na fileira das medidas ou na de trás, e desliza
+         ao longo do trecho para não encostar em medida, nome ou outra etiqueta. Se não couber, fica só o fio. */
+      var cpx, off, tk, fl, fileiras, x0, y0, x1, y1, fm, jf, desl;
+      for (i = 0; i < livs.length; i++) {
+        e = livs[i]; cpx = e.tam * s;
+        if (cpx < 7) { if (e.vis !== false) { e.g.style.display = 'none'; e.vis = false; } continue; }
+        if (e.vis !== true) { e.g.style.display = ''; e.vis = true; }
+        off = Math.max(LIV_FIO, Math.max(SEL_M * s, SEL_PX) / 2 + 2.5) / s; tk = 2.5 / s;     // logo depois do contorno da seleção
+        x0 = e.ax + e.nix * off; y0 = e.ay + e.niy * off; x1 = e.bx + e.nix * off; y1 = e.by + e.niy * off;
+        e.fio.setAttribute('d', 'M' + f(x0 - e.nix * tk) + ' ' + f(-(y0 - e.niy * tk)) + 'L' + f(x0 + e.nix * tk) + ' ' + f(-(y0 + e.niy * tk)) +
+          'M' + f(x0) + ' ' + f(-y0) + 'L' + f(x1) + ' ' + f(-y1) +
+          'M' + f(x1 - e.nix * tk) + ' ' + f(-(y1 - e.niy * tk)) + 'L' + f(x1 + e.nix * tk) + ' ' + f(-(y1 + e.niy * tk)));
+        pos = null; fm = null;
+        for (jf = 0; jf < e.formas.length && !pos; jf++) {
+          fm = e.formas[jf];
+          if (cpx < fm.w * 0.7) { continue; }
+          hx = (e.ca * fm.w + e.sa * fm.h) / 2 + 1; hy = (e.sa * fm.w + e.ca * fm.h) / 2 + 1;
+          maxD = Math.max(0, (cpx - fm.w) / 2 - 1);
+          fileiras = [off * s + 2.5 + fm.h / 2, Math.max(3 + ETQ_ALT, off * s) + 2.5 + fm.h / 2];
+          /* ao longo do trecho: o meio, depois de 7 em 7 px para os dois lados e, por fim, as duas pontas */
+          desl = [0];
+          for (k = 7; k <= maxD; k += 7) { desl.push(k, -k); }
+          if (maxD > 0.5 && maxD % 7 > 0.5) { desl.push(maxD, -maxD); }
+          for (fl = 0; fl < fileiras.length && !pos; fl++) {
+            if (e.prof * s < fileiras[fl] + fm.h / 2 + 3) { break; }
+            bx = e.mx * s + e.nix * fileiras[fl]; by = -e.my * s - e.niy * fileiras[fl];
+            for (k = 0; k < desl.length; k++) {
+              d = desl[k];
+              cx = bx + e.tx * d; cy = by - e.ty * d;
+              if (livre(cx - hx, cy - hy, cx + hx, cy + hy, 0)) { pos = [cx, cy]; postos.push([cx - hx, cy - hy, cx + hx, cy + hy]); pilulas.push(postos[postos.length - 1]); break; }
+            }
+          }
+        }
+        for (jf = 0; jf < e.formas.length; jf++) {
+          if (pos && e.formas[jf] === fm) {
+            if (fm.vis !== true) { fm.el.style.display = ''; fm.vis = true; }
+            fm.el.setAttribute('transform', 'translate(' + (pos[0] / s).toFixed(4) + ' ' + (pos[1] / s).toFixed(4) + ') scale(' + (1 / s).toPrecision(6) + ')');
+          } else if (e.formas[jf].vis !== false) { e.formas[jf].el.style.display = 'none'; e.formas[jf].vis = false; }
+        }
+      }
+      /* texto solto do croqui ("ESCADA", "HALL", "bancada"...) que ficou debaixo de uma etiqueta sai da frente */
+      for (i = 0; i < rots.length; i++) {
+        e = rots[i];
+        if (e.vis !== true || !e.caixa) { continue; }
+        for (k = 0; k < pilulas.length; k++) {
+          if (e.caixa[0] < pilulas[k][2] && e.caixa[2] > pilulas[k][0] && e.caixa[1] < pilulas[k][3] && e.caixa[3] > pilulas[k][1]) { e.el.style.display = 'none'; e.vis = false; break; }
         }
       }
     }

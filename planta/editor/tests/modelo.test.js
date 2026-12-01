@@ -127,9 +127,12 @@ function corteEsperado(estado, andarId, regiaoId, i, delta, ponta) {
   const pt = ponta || (da > db ? 'a' : 'b');
   const movel = pt === 'a' ? L.a : L.b, fixa = pt === 'a' ? L.b : L.a;
   const s = movel[q] >= fixa[q] ? 1 : -1;
-  // canto reentrante (a parede vizinha da ponta fica atrás dela): o corte passa pela outra face dessa parede
+  // canto reentrante (a parede vizinha da ponta fica atrás dela): o corte passa pela outra face dessa parede.
+  // Exceção (dente de pilar): se o lado é tão curto que esse corte recuado pegaria também a ponta parada (lado <= T + tolerância),
+  // não há parede atrás para levar e o corte fica na própria ponta.
   const reg = M.regiao(M.andar(estado, andarId), regiaoId), n = reg.pts.length, j = pt === 'b' ? (i + 1) % n : (i - 1 + n) % n;
-  const Lj = M.lados(reg)[j], reentrante = Lj.eixo && Lj.eixo !== L.eixo && M.normalFora(reg, j)[q] * s < 0;
+  const Lj = M.lados(reg)[j], atras = Lj.eixo && Lj.eixo !== L.eixo && M.normalFora(reg, j)[q] * s < 0;
+  const reentrante = atras && !alem(fixa[q], movel[q] - s * estado.T, s);
   return { q, c: r3(movel[q] - (reentrante ? s * estado.T : 0)), s, D: r3(s * delta), ponta: pt, reentrante: !!reentrante };
 }
 
@@ -419,25 +422,36 @@ teste("móvel encostado acompanha a parede também em 'empurrar'; móvel no cami
   assert.deepStrictEqual(item(e, 'a1', 'moveis', 'mesa').pts, [[2.7, 2], [3.5, 2.8]], 'empurrada 10 cm, fica encostada na parede nova');
   assert.deepStrictEqual(item(e, 'a1', 'moveis', 'sofa').pts, [[0.3, 0.3], [2.2, 1.1]], 'quem não está no caminho fica');
 });
-teste('porta numa parede perpendicular: fica no lugar, mas é empurrada se a parede que avança passaria por cima dela', () => {
-  // hall de 80 cm com uma porta de 70 cm na parede de cima (como o hall do 2º andar de verdade)
-  const base = { versao: 1, T: 0.15, ancora: [0, 0], andares: [{ id: 'a1', nome: 'x', comodos: [
+teste('porta numa parede perpendicular: longe do canto fica no lugar e só é empurrada se a parede passaria por cima dela; a de canto acompanha a parede e volta com ela', () => {
+  // hall de 80 cm com uma porta de 55 cm na parede de cima, a 10 cm de um canto e a 15 cm da parede da sala
+  const fazer = (x0, x1) => ({ versao: 1, T: 0.15, ancora: [0, 0], andares: [{ id: 'a1', nome: 'x', comodos: [
     { id: 'hall', nome: 'Hall', piso: 40, pts: [[0, 0], [0, 1.5], [0.8, 1.5], [0.8, 0]] },
     { id: 'sala', nome: 'Sala', piso: 40, pts: [[0.95, 0], [0.95, 4], [4, 4], [4, 0]] },
     { id: 'quarto', nome: 'Quarto', piso: 40, pts: [[-2, 1.65], [-2, 4], [0.8, 4], [0.8, 1.65]] }], areas: [],
-    aberturas: [{ id: 'porta', tipo: 'porta', pts: [[0.05, 1.575], [0.75, 1.575]], dob: 'a', lado: 1, nome: 'quarto' }], guardas: [], escadas: [], moveis: [], rotulos: [] }] };
+    aberturas: [{ id: 'porta', tipo: 'porta', pts: [[x0, 1.575], [x1, 1.575]], dob: 'a', lado: 1, nome: 'quarto' }], guardas: [], escadas: [], moveis: [], rotulos: [] }] });
+  const base = fazer(0.1, 0.65);
   const e = M.novoEstado(base), porta = () => item(e, 'a1', 'aberturas', 'porta').pts;
-  assert.ok(M.moverParede(e, 'a1', 'sala', 0, 0.05, { modo: 'so-parede' }).ok);            // a parede encosta na ponta da porta
-  assert.deepStrictEqual(porta(), [[0.05, 1.575], [0.75, 1.575]]);
+  assert.ok(M.moverParede(e, 'a1', 'sala', 0, 0.05, { modo: 'so-parede' }).ok);            // a parede chega 5 cm mais perto da porta
+  assert.deepStrictEqual(porta(), [[0.1, 1.575], [0.65, 1.575]]);
   assert.ok(M.moverParede(e, 'a1', 'sala', 0, -0.05, { modo: 'so-parede' }).ok);           // e volta: a porta não é arrastada
-  assert.deepStrictEqual(porta(), [[0.05, 1.575], [0.75, 1.575]]);
+  assert.deepStrictEqual(porta(), [[0.1, 1.575], [0.65, 1.575]]);
   assert.strictEqual(J(e.andares), J(M.novoEstado(base).andares));
-  assert.ok(M.moverParede(e, 'a1', 'sala', 0, 0.2, { modo: 'so-parede' }).ok);             // 20 cm: passaria 15 cm por cima da porta
+  assert.ok(M.moverParede(e, 'a1', 'sala', 0, 0.2, { modo: 'so-parede' }).ok);             // 20 cm: passaria 5 cm por cima da porta
   assert.deepStrictEqual(M.regiao(M.andar(e, 'a1'), 'hall').pts, [[0, 0], [0, 1.5], [0.6, 1.5], [0.6, 0]]);
-  assert.deepStrictEqual(porta(), [[-0.1, 1.575], [0.6, 1.575]], 'empurrada 15 cm, mesma largura');
+  assert.deepStrictEqual(porta(), [[0.05, 1.575], [0.6, 1.575]], 'empurrada 5 cm, mesma largura');
   const f = M.novoEstado(base);                                                            // o mesmo em 'empurrar', encolhendo o hall
   assert.ok(M.esticar(f, 'a1', 'hall', 1, 0.6).ok);
-  assert.deepStrictEqual(item(f, 'a1', 'aberturas', 'porta').pts, [[-0.1, 1.575], [0.6, 1.575]]);
+  assert.deepStrictEqual(item(f, 'a1', 'aberturas', 'porta').pts, [[0.05, 1.575], [0.6, 1.575]]);
+  // porta de canto (como o corredor do 2º andar de verdade: 77 cm de porta em 80 cm de corredor): a ponta está encostada
+  // na parede que anda (a 2 cm dela), então acompanha a parede na ida e na volta, nos dois sentidos, e nunca fica para trás
+  for (const d of [0.05, -0.05, 0.2]) {
+    const canto = fazer(0.01, 0.78), g = M.novoEstado(canto), pg = () => item(g, 'a1', 'aberturas', 'porta').pts;
+    assert.ok(M.moverParede(g, 'a1', 'sala', 0, d, { modo: 'so-parede' }).ok);
+    assert.deepStrictEqual(pg(), [[r3(0.01 - d), 1.575], [r3(0.78 - d), 1.575]], 'a porta de canto vai com a parede (' + d + ')');
+    assert.strictEqual(M.regiao(M.andar(g, 'a1'), 'hall').pts[2][0], r3(0.8 - d));
+    assert.ok(M.moverParede(g, 'a1', 'sala', 0, -d, { modo: 'so-parede' }).ok);
+    assert.strictEqual(J(g.andares), J(M.novoEstado(canto).andares), 'ida e volta fecha (' + d + ')');
+  }
 });
 teste('esticar so-parede atinge a medida movendo só a parede da ponta (igual a moverParede nela)', () => {
   const e = novo(), f = novo();
@@ -787,27 +801,39 @@ teste('restaurar só com anotações (geometria perdida) mantém as observaçõe
   assert.deepStrictEqual(v.medidas['a1:sala:5'], { valor: 4.6, confirmada: false, desatualizada: true }, 'o desenho voltou a 4,00: a medida fica guardada mas sem o ✓');
   assert.deepStrictEqual(v.medidas['a1:banho:2'], { valor: 1.45, confirmada: true }, 'anotação de lado inclinado continua');
 });
-teste('restaurar com versão de base diferente usa a base nova e mantém as anotações', () => {
-  const e = estadoMexido(), s = M.serializar(e);
+teste('restaurar com versão de base diferente usa a base nova, mantém as observações e descarta medidas e decoração da outra base', () => {
+  const e = estadoMexido(); e.deco = { v: 1, cores: { sala: '#fff' } };
+  const s = M.serializar(e);
+  assert.deepStrictEqual(Object.keys(s.anotacoes.medidas).sort(), ['a1:banho:2', 'a1:quarto:1', 'a1:sala:5']); assert.ok(Object.values(s.anotacoes.medidas).every((m) => m.b === 1), 'cada medida salva leva a versão da base');
+  assert.strictEqual(s.anotacoes.deco.base, 1, 'a decoração salva leva a versão da base');
   const base2 = M.clonar(BASE); base2.versao = 2; base2.andares[0].comodos[0].pts[4][0] = 4.1; base2.andares[0].comodos[0].pts[5][0] = 4.1;
   const v = M.restaurar(base2, s.geometria, s.anotacoes);
   assert.strictEqual(v.versaoBase, 2);
   assert.deepStrictEqual(v.andares, base2.andares);
   assert.deepStrictEqual(v.ancora, [0, 0]);
-  assert.deepStrictEqual(v.obs, e.obs);
-  assert.strictEqual(v.medidas['a1:sala:5'].valor, 4.6); assert.strictEqual(v.medidas['a1:sala:5'].confirmada, false);
+  assert.deepStrictEqual(v.obs, e.obs, 'as observações são por cômodo: ficam todas');
+  assert.deepStrictEqual(v.medidas, {}, 'medida anotada em outra base não vale: o lado de mesmo número já não é a mesma parede');
+  assert.strictEqual(v.deco, null, 'decoração de outra base não serve');
+  // na MESMA base tudo volta (medidas e decoração), e o que for salvo de novo leva a marca da base atual
+  const mesma = M.restaurar(BASE, s.geometria, s.anotacoes);
+  assert.deepStrictEqual(mesma.medidas, e.medidas); assert.deepStrictEqual(mesma.deco, e.deco);
+  const s2 = M.serializar(v);
+  assert.deepStrictEqual(s2.anotacoes.medidas, {}); assert.strictEqual(s2.anotacoes.deco, undefined);
+  // medida já com a marca da base nova entra; sem marca nenhuma (documento de antes das marcas) fica de fora
+  const w = M.restaurar(base2, null, { medidas: { 'a1:sala:0': { valor: 5, confirmada: true, b: 2 }, 'a1:sala:1': { valor: 2, confirmada: true, so: true, b: 2 }, 'a1:sala:2': { valor: 2, confirmada: true }, 'a1:sala:3': { valor: 2, confirmada: true, b: 1 } }, obs: {} });
+  assert.deepStrictEqual(w.medidas, { 'a1:sala:0': { valor: 5, confirmada: true }, 'a1:sala:1': { valor: 2, confirmada: true, so: true } });
 });
 teste('restaurar aguenta lixo e nunca perde observações', () => {
   const obs = { 'a1:sala': [{ id: 'n1', texto: 'uma', criada: '2026-01-01T00:00:00.000Z', editada: null }], 'a1:comodo_que_sumiu': [{ id: 'n2', texto: 'órfã', criada: '2026-01-02T00:00:00.000Z', editada: null }],
     'a2:terraco': 'nota antiga em texto puro', 'a1:quarto': [{ texto: 'sem id' }, null, { id: 'n9' }, 7] };
   for (const geo of [undefined, null, 'lixo', 42, [], {}, { versaoBase: 1 }, { versaoBase: 1, andares: 'x' }, { versaoBase: 1, andares: [] }, { versaoBase: 1, andares: [{ id: 'a1' }, { id: 'a2' }] },
     { versaoBase: 1, andares: [{ id: 'a2', comodos: [] }, { id: 'a1', comodos: [] }] }, { versaoBase: 1, andares: [{ id: 'a1', comodos: [{ id: 'sala', pts: [[0, 0], ['a', 1]] }] }, { id: 'a2', comodos: [] }] }]) {
-    const v = M.restaurar(BASE, geo, { medidas: { 'a1:sala:0': { valor: 5, confirmada: true }, 'ruim': 3, 'a1:sala:1': { valor: 'x' } }, obs });
+    const v = M.restaurar(BASE, geo, { medidas: { 'a1:sala:0': { valor: 5, confirmada: true, b: BASE.versao }, 'ruim': 3, 'a1:sala:1': { valor: 'x', b: BASE.versao }, 'a1:sala:2': { valor: 2, confirmada: true }, 'a1:sala:3': { valor: 2, confirmada: true, b: 'x' } }, obs });
     assert.deepStrictEqual(v.andares, BASE.andares, 'geometria ruim → base: ' + J(geo));
     assert.deepStrictEqual(M.obsListar(v).map((x) => x.nota.texto).sort(), ['nota antiga em texto puro', 'sem id', 'uma', 'órfã']);
     assert.strictEqual(M.obsListar(v, 'a1', 'comodo_que_sumiu')[0].nomeRegiao, 'comodo_que_sumiu');
     assert.ok(M.obsListar(v).every((x) => typeof x.nota.id === 'string' && x.nota.id.length > 1));
-    assert.deepStrictEqual(v.medidas, { 'a1:sala:0': { valor: 5, confirmada: true } });
+    assert.deepStrictEqual(v.medidas, { 'a1:sala:0': { valor: 5, confirmada: true } }, 'só entra a medida boa e marcada com esta base');
   }
   for (const an of [undefined, null, 'lixo', 3, [], { medidas: null, obs: null }, { medidas: 'x', obs: 7 }]) {
     const v = M.restaurar(BASE, null, an);
@@ -1033,13 +1059,13 @@ else {
   teste('digitar a medida verdadeira de todos os lados leva à planta verdadeira (correções no 1º andar)', () => {
     const r1 = digitarTudo([['a1', 'sala', 3, 0.42]]);
     console.log('         sala 42 cm mais larga: ' + resumo(r1));
-    const r2 = digitarTudo([['a1', 'sala', 3, 0.42], ['a1', 'suite', 4, -0.25], ['a1', 'quarto2', 1, 0.3], ['a1', 'cozinha', 0, 0.5], ['a1', 'sala', 0, -0.2], ['a1', 'banho_social', 1, 0.1]]);
+    const r2 = digitarTudo([['a1', 'sala', 3, 0.42], ['a1', 'suite', 4, -0.25], ['a1', 'quarto2', 1, 0.3], ['a1', 'cozinha', 2, 0.5], ['a1', 'sala', 0, -0.1], ['a1', 'banho_social', 1, 0.1]]);
     console.log('         seis correções de 10 a 50 cm: ' + resumo(r2));
     for (const r of [r1, r2]) { assert.deepStrictEqual(r.faltam, []); assert.strictEqual(r.recusas, 0); assert.strictEqual(r.desmentidas, 0); assert.strictEqual(r.confirmadas, retos.length); assert.ok(r.passadas <= 2); }
   });
-  const DIFICIL_1 = [['a1', 'sala', 1, 0.15], ['a1', 'quarto_servico', 0, 0.2], ['a2', 'quarto_sup', 1, -0.3], ['a2', 'sala_sup', 0, 0.25], ['a1', 'lavabo', 1, 0.2, { modo: 'so-parede' }]];
-  const DIFICIL_2 = [['a2', 'sala_sup', 1, -0.3, { ponta: 'a', ambos: false }], ['a2', 'quarto_sup', 0, 0.2, { ambos: false }], ['a1', 'suite', 0, 0.3], ['a1', 'quarto2', 0, -0.2, { modo: 'so-parede' }]];
-  const DIFICIL_3 = [['a1', 'banho_social', 0, 0.15, { modo: 'so-parede' }], ['a1', 'lavabo', 0, 0.1, { modo: 'so-parede' }], ['a1', 'suite', 1, 0.2, { modo: 'so-parede' }], ['a2', 'hall_sup', 1, 0.1, { modo: 'so-parede' }], ['a2', 'banho_sup', 0, -0.2, { modo: 'so-parede', ambos: false }]];
+  const DIFICIL_1 = [['a1', 'sala', 1, 0.15], ['a1', 'quarto_servico', 0, 0.2], ['a2', 'quarto_sup', 3, -0.1], ['a2', 'sala_sup', 0, 0.25], ['a1', 'lavabo', 1, 0.2, { modo: 'so-parede' }]];
+  const DIFICIL_2 = [['a2', 'sala_sup', 1, -0.3, { ponta: 'a', ambos: false }], ['a2', 'quarto_sup', 2, 0.2, { ambos: false }], ['a1', 'suite', 0, 0.3], ['a1', 'quarto2', 0, -0.2, { modo: 'so-parede' }]];
+  const DIFICIL_3 = [['a1', 'banho_social', 0, 0.15, { modo: 'so-parede' }], ['a1', 'lavabo', 0, 0.1, { modo: 'so-parede' }], ['a1', 'suite', 4, 0.2, { modo: 'so-parede' }], ['a2', 'hall_sup', 1, 0.1, { modo: 'so-parede' }], ['a2', 'banho_sup', 0, -0.2, { modo: 'so-parede', ambos: false }]];
   teste('casos difíceis só com o padrão (2º andar diferente do 1º, paredes internas): nada quebra; informa se fecha', () => {
     console.log('         2º andar + canto reentrante + lavabo: ' + resumo(digitarTudo(DIFICIL_1)));
     console.log('         andares que não acompanham um ao outro: ' + resumo(digitarTudo(DIFICIL_2)));

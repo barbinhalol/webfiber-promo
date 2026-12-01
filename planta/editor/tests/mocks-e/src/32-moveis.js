@@ -149,10 +149,21 @@ function mobiliar(casa) {
       r = ret2(m.pts); cx = (r.x0 + r.x1) / 2; cy = (r.y0 + r.y1) / 2; w = r.x1 - r.x0; d = r.y1 - r.y0;
       if (m.tipo === 'pilar') { O.de('pint').caixa(r.x0, r.y0, zb, r.x1, r.y1, zb + ALT.pe, ESC.pint, 15); bloquear(r); return; }
       if (m.tipo === 'painel') {                                      // painel de madeira do chão ao teto, com a TV
-        r = encostar(i, r); lado = r.frente || ladoLivre(i, r); M = O.de('mad'); M.gira = true; q = frenteLoc(M, r, lado, zb);
+        r = encostar(i, r); lado = r.frente || ladoLivre(i, r); M = O.de('mad'); q = frenteLoc(M, r, lado, zb); M.gira = q.L < 3;      // parede inteira de madeira (fotos da sala de cima): réguas deitadas
         M.bloco(0, 0, 0, q.L, q.D, ALT.pe - 0.002, 0.004, ESC.mad, true); M.gira = false; M.em();
-        if (q.L >= 1.5) { M = O.de('tela'); frenteLoc(M, r, lado, zb); var tw = Math.min(1.46, q.L * 0.6); M.bloco(q.L / 2 - tw / 2, -0.05, 1.0, q.L / 2 + tw / 2, -0.012, 1.0 + tw * 0.575, 0.006, 1); M.em();
-          M = O.de('borracha'); frenteLoc(M, r, lado, zb); M.caixa(q.L / 2 - 0.2, -0.014, 1.2, q.L / 2 + 0.2, 0, 1.55, 1); M.em(); }
+        if (q.L >= 1.5) {
+          var paredeToda = q.L >= 3, tw = paredeToda ? 1.12 : Math.min(1.46, q.L * 0.6), sc = q.L / 2, rk = null, B2;
+          if (paredeToda) {                                             // fotos da sala de cima: a parede inteira é de madeira; a TV fica por cima do rack, com uma peça preta alta ao lado e três arandelas pequenas no alto
+            mv.forEach(function (o) { if (!rk && o.estilo === 'escuro' && o.pts && o.pts.length > 1) { var rr = ret2(o.pts); if (Math.abs((lado === 'x0' || lado === 'x1' ? (rr.x0 + rr.x1) / 2 - (r.x0 + r.x1) / 2 : (rr.y0 + rr.y1) / 2 - (r.y0 + r.y1) / 2)) < 0.9) rk = rr; } });
+            if (rk) sc = lado === 'x1' ? (rk.y0 + rk.y1) / 2 - r.y0 : lado === 'x0' ? r.y1 - (rk.y0 + rk.y1) / 2 : lado === 'y0' ? (rk.x0 + rk.x1) / 2 - r.x0 : r.x1 - (rk.x0 + rk.x1) / 2;
+            sc = clamp(sc + (lado === 'x1' || lado === 'y0' ? 0.35 : -0.35), tw / 2 + 0.9, q.L - tw / 2 - 0.2);
+            B2 = O.de('tela'); frenteLoc(B2, r, lado, zb); var sp = sc + (lado === 'x1' || lado === 'y0' ? -1 : 1) * (tw / 2 + 0.42); B2.bloco(sp - 0.23, -0.045, 0.98, sp + 0.23, 0, 1.86, 0.008, 1); B2.em();
+            var Cr = O.de('cromo'), Lz = O.de('luzTeto'); frenteLoc(Cr, r, lado, zb); frenteLoc(Lz, r, lado, zb);
+            [0.08, 0.4, 0.92].forEach(function (fr) { var sx = q.L * fr; Cr.caixa(sx - 0.02, -0.05, 2.2, sx + 0.02, 0, 2.24, 1); Cr.pecaLoc(new T3.CylinderGeometry(0.032, 0.026, 0.07, 14), sx, -0.075, 2.2); Lz.pecaLoc(new T3.CylinderGeometry(0.022, 0.022, 0.004, 12), sx, -0.075, 2.163); });
+            Cr.em(); Lz.em();
+          }
+          M = O.de('tela'); frenteLoc(M, r, lado, zb); M.bloco(sc - tw / 2, -0.05, paredeToda ? 1.08 : 1.0, sc + tw / 2, -0.012, (paredeToda ? 1.08 : 1.0) + tw * 0.575, 0.006, 1); M.em();
+          M = O.de('borracha'); frenteLoc(M, r, lado, zb); M.caixa(sc - 0.2, -0.014, 1.2, sc + 0.2, 0, 1.55, 1); M.em(); }
         return;
       }
       if (m.tipo === 'pia') {
@@ -214,7 +225,9 @@ function mobiliar(casa) {
         var tq = ptLoc(r, lado, q.L / 2, q.D + 0.0); torneira(O.de('cromo'), angFrente(lado), tq[0], tq[1], zb + 1.02, 0.03, 0.14);
         bloquear(r); return;
       }
-      if (est === 'escuro') { M = O.de('preto'); M.bloco(r.x0, r.y0, zb + 0.1, r.x1, r.y1, zb + 0.52, 0.006, 1); O.de('borracha').caixa(r.x0 + 0.04, r.y0 + 0.04, zb, r.x1 - 0.04, r.y1 - 0.04, zb + 0.1, 1, 15); bloquear(r); return; }
+      if (est === 'escuro') {                                          // rack preto baixo e comprido (fotos da sala de cima), com um friso claro
+        M = O.de('preto'); M.bloco(r.x0, r.y0, zb + 0.07, r.x1, r.y1, zb + 0.4, 0.006, 1); O.de('borracha').caixa(r.x0 + 0.04, r.y0 + 0.04, zb, r.x1 - 0.04, r.y1 - 0.04, zb + 0.07, 1, 15);
+        O.de('inox').caixa(r.x0 - 0.002, r.y0 - 0.002, zb + 0.225, r.x1 + 0.002, r.y1 + 0.002, zb + 0.24, 1, 15); bloquear(r); return; }
       if (/bancada/i.test(id) || (/arm/i.test(id) && A.comodoEm(cx, cy) && A.comodoEm(cx, cy).piso === 30)) {
         /* cozinha (fotos): armário de baixo branco com tampo de madeira escura; no trecho da pia, bancada de granito com cuba de inox,
            aberta por baixo; em cima, armários aéreos brancos com nichos de madeira */
@@ -278,6 +291,7 @@ function mobiliar(casa) {
         [Gk, Nk, Ak, Ik].forEach(function (mm) { mm.em(); });
         bloquear(r); return;
       }
+      if (/console/i.test(id) && (MOBILIA[(A.comodoEm(cx, cy) || {}).id] || []).some(function (L) { return L.item === 'aparador_cafe'; })) return;   // base 3: o console do croqui É o aparador do café (peça solta da arrumação padrão)
       if (/console/i.test(id)) {                                       // console do croqui (junto à porta da varanda): tampo e pés de madeira
         M = O.de('mad'); lado = ladoLivre(i, r); q = frenteLoc(M, r, lado, zb);
         M.bloco(0, 0, 0.76, q.L, q.D, 0.8, 0.004, ESC.mad); M.bloco(0.02, 0.02, 0, 0.06, q.D - 0.02, 0.76, 0.004, ESC.mad, true); M.bloco(q.L - 0.06, 0.02, 0, q.L - 0.02, q.D - 0.02, 0.76, 0.004, ESC.mad, true); M.em();

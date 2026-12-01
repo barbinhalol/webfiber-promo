@@ -30,21 +30,21 @@ let falhas = 0; const ok = (c, n, x) => { if (!c) falhas++; console.log((c ? '  
   console.log('— pintar: só no modo Pintar');
   await dep('colocar', 0, 2.3, 3.0, -90, 8);
   let n0 = await nDeco();
-  await tocar(2.6, -0.25, 1.9);
+  await tocar(1.9, 0.54, 2.45);   // base 3: a parede atrás do lance fica em y = 0,54
   ok(await nDeco() === n0 && await D(() => document.getElementById('p3d-folha').hidden), 'fora do modo Pintar, tocar numa parede não faz nada');
   await p.click('#p3d-pintar');
   ok(await D(() => !document.getElementById('p3d-folha').hidden && !document.querySelector('.p3d-cor')), 'botão Pintar liga o modo e pede para tocar numa parede');
   await p.mouse.move(W / 2, H * 0.3); await p.mouse.down(); await p.mouse.move(W / 2 + 60, H * 0.3, { steps: 4 }); await p.mouse.up();
   ok(await D(() => !document.querySelector('.p3d-cor')) && await nDeco() === n0, 'arrastar no modo Pintar continua sendo olhar (não escolhe parede)');
   await dep('colocar', 0, 2.3, 3.0, -90, 8);
-  await tocar(2.6, -0.25, 1.9);
+  await tocar(1.9, 0.54, 2.45);
   const cores = await D(() => [...document.querySelectorAll('.p3d-cor')].map(c => { const r = c.getBoundingClientRect(); return [c.getAttribute('data-cor'), Math.round(r.width), Math.round(r.height), c.getAttribute('aria-label')]; }));
   ok(cores.length === 24 && cores.every(c => c[1] >= 44 && c[2] >= 44 && c[3]) && cores.some(c => c[0] === 'grafite') && cores.some(c => c[0] === 'preto'), 'toque na parede abre a paleta: 24 cores com nome, 44 px ou mais, com grafite e preto', cores.length);
   await p.click('.p3d-cor[data-cor="grafite"]');
   let fundo = await parede('sala', 0, 1), d1 = await dep('deco');
   ok(await nDeco() === n0 + 1 && d1.cores.length === 1 && d1.cores[0].c === 'grafite' && !d1.cores[0].t, 'escolher a cor avisa o app com um evento deco (uma entrada, por parede)', d1.cores);
   const gF = fundo.find(g => g.cor === 'grafite');
-  ok(gF && gF.faces >= 2 && gF.rgb[0] < 0.2 && fundo.filter(g => g.cor).length === 1, 'a parede do fundo da escada ficou grafite, junto com o trecho por cima do lance; as outras paredes do mesmo lado não', fundo.map(g => [g.p, g.L, g.cor, g.faces]));
+  ok(gF && gF.faces >= 1 && Math.abs(gF.p[1] - 0.54) < 0.02 && gF.L > 2.4 && gF.rgb[0] < 0.2 && fundo.filter(g => g.cor).length === 1, 'a parede atrás do lance (base 3: um plano só, de 2,54 m, em y = 0,54) ficou grafite; as outras paredes do mesmo lado não', fundo.map(g => [g.p, g.L, g.cor, g.faces]));
   ok((await dep('paredes')).filter(g => g.cor).length === 1, 'só essa parede mudou');
   const casaAntes = await D(() => { window.casa0 = window.Planta.tresd.depurar.interno.S3.casa; return true; });
   await p.click('#p3d-comodo-todo'); await p.click('.p3d-cor[data-cor="areia"]');
@@ -55,12 +55,12 @@ let falhas = 0; const ok = (c, n, x) => { if (!c) falhas++; console.log((c ? '  
   ok(sala.filter(g => g.cor === 'grafite').length === 1 && sala.filter(g => g.cor === 'areia').length === sala.length - 1, 'depois, "só esta parede" troca só a do fundo');
   ok(await D(() => window.casa0 === window.Planta.tresd.depurar.interno.S3.casa), 'pintar não remonta a casa');
   /* fachada */
-  await dep('colocar', 0, 1.0, 8.2, -90, 15); await tocar(1.0, 7.35, 2.25);
+  await dep('colocar', 0, 0.6, 7.42, -90, 20); await tocar(0.6, 7.03, 1.9);   // base 3: trecho cego da fachada, entre a janelinha da sala e as do quarto de serviço
   ok(await D(() => /Fachada/.test(document.querySelector('.p3d-tit span').textContent) && /fachada toda/.test(document.getElementById('p3d-comodo-todo').textContent)), 'da varanda, a parede de fora também é pintável ("Fachada")', await D(() => document.querySelector('.p3d-tit span').textContent));
   await p.click('.p3d-cor[data-cor="salvia"]');
   ok((await dep('paredes')).filter(g => g.reg === '#fora' && g.cor === 'salvia').length === 1, 'pintou só essa parede da fachada');
   /* azulejo */
-  await dep('colocar', 0, -2.2, 2.0, 180, 15); await tocar(-3.2, 2.0, 2.35);
+  await dep('colocar', 0, -1.6, 2.0, 180, 15); await tocar(-2.7, 2.0, 2.35);
   ok(await D(() => document.getElementById('p3d-folha').hidden || !document.querySelector('.p3d-cor')), 'azulejo da cozinha não abre paleta');
   await D(() => window.Planta.tresd.depurar.acao('modo', null));
 
@@ -77,7 +77,7 @@ let falhas = 0; const ok = (c, n, x) => { if (!c) falhas++; console.log((c ? '  
   ok(await D(() => window.casa0 === window.Planta.tresd.depurar.interno.S3.casa) && (await dep('paredes')).filter(g => g.reg === 'suite' && g.cor === 'ceu').length > 3, 'atualizar com deco diferente (outro aparelho) aplica as cores sem remontar a casa');
 
   console.log('— a planta muda com o deco presente');
-  await D(() => window.Planta.tresd.depurar.acao('modo', 'pintar')); await dep('colocar', 0, 6.3, 2.0, 180, 12); await tocar(4.6, 1.7, 2.2); await p.click('.p3d-cor[data-cor="azul"]');
+  await D(() => window.Planta.tresd.depurar.acao('modo', 'pintar')); await dep('colocar', 0, 5.6, 1.4, 180, 12); await tocar(3.88, 1.2, 2.2); await p.click('.p3d-cor[data-cor="azul"]');
   await D(() => window.Planta.tresd.depurar.acao('modo', null));
   let q2 = (await dep('paredes')).filter(g => g.reg === 'quarto2');
   ok(q2.filter(g => g.cor === 'azul').length === 1 && q2.find(g => g.cor === 'azul').n[0] > 0.9, 'parede oeste do Quarto Letícia (o lado 0, onde vai entrar a coluna) pintada de azul', q2.map(g => [g.n, g.L, g.cor, g.faces]));
@@ -95,7 +95,7 @@ let falhas = 0; const ok = (c, n, x) => { if (!c) falhas++; console.log((c ? '  
   console.log('— móveis: catálogo, pôr, selecionar, arrastar, girar, modelo, remover');
   const mv = async () => (await dep('estado')).moveis;
   const baixa = H < 700;                                             // tela baixa: olha mais para o chão, para o móvel aparecer acima da folha
-  await dep('colocar', 0, 1.0, 3.0, 90, baixa ? -38 : -20);
+  await dep('colocar', 0, 1.5, 1.95, 90, baixa ? -38 : -20);
   let m0 = await mv(); n0 = await nDeco();
   await p.click('#p3d-moveis');
   const cat = await D(() => ({ cats: [...document.querySelectorAll('[data-cat]')].map(c => c.textContent), pecas: [...document.querySelectorAll('[data-peca]')].map(c => { const r = c.getBoundingClientRect(); return [c.getAttribute('data-peca'), Math.round(r.height)]; }), h: document.getElementById('p3d-folha').getBoundingClientRect().height }));
@@ -117,7 +117,7 @@ let falhas = 0; const ok = (c, n, x) => { if (!c) falhas++; console.log((c ? '  
   let m3 = (await mv()).find(i => i.k === 'mesa_centro');
   const dentro = await D(m => { const S = window.Planta.tresd.depurar.interno.S3, A = S.casa.an[0]; return [[-1, -1], [1, -1], [1, 1], [-1, 1]].every(c => { const x = m.x + c[0] * (m.w / 2 - 0.02), y = m.y + c[1] * (m.d / 2 - 0.02), r = A.regiaoEm(x, y); return r && r.id === 'sala' && !A.solido(x, y); }); }, m3);
   ok(dentro && m3.x < 3.0, 'arrastado contra a parede, o móvel para nela (não atravessa nem sai do cômodo)', [m3.x, m3.y]);
-  await dep('moverSel', 1.4, 4.5); m3 = (await mv()).find(i => i.k === 'mesa_centro');
+  await dep('moverSel', 1.5, 3.0); m3 = (await mv()).find(i => i.k === 'mesa_centro');
   await p.click('#p3d-girar'); let m4 = (await mv()).find(i => i.k === 'mesa_centro');
   ok(m4.g === (m3.g + 345) % 360, 'girar vira 15° (etapa 3: giro livre)', [m3.g, m4.g]);
   await p.click('#p3d-modelo'); ok((await mv()).find(i => i.k === 'mesa_centro').m === 2, 'trocar modelo (madeira → branca)');
@@ -125,7 +125,7 @@ let falhas = 0; const ok = (c, n, x) => { if (!c) falhas++; console.log((c ? '  
   ok(await D(() => !!document.querySelector('[data-peca]')) && !(await mv()).some(i => i.sel), '"Pronto" solta o móvel e volta ao catálogo');
   /* móvel original: selecionar pelo toque e remover */
   const sofa = (await mv()).find(i => i.k === 'sofa2' && i.r === 'sala');
-  await dep('colocar', 0, 1.0, 4.4, 97, baixa ? -32 : -20); q = await dep('paraTela', sofa.x, sofa.y, 0.45); await p.mouse.click(q.x, q.y);
+  await dep('colocar', 0, 1.6, 4.4, 97, baixa ? -32 : -20); q = await dep('paraTela', sofa.x, sofa.y, 0.45); await p.mouse.click(q.x, q.y);
   ok(((await mv()).find(i => i.sel) || {}).k === 'sofa2', 'tocar num móvel da casa (o sofá de 2 lugares) seleciona', (await mv()).filter(i => i.sel));
   const antesRem = (await mv()).length; await p.click('#p3d-remover');
   ok((await mv()).length === antesRem - 1 && !(await mv()).some(i => i.k === 'sofa2' && i.r === 'sala'), 'remover tira o móvel original também');

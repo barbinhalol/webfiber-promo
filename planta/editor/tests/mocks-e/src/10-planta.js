@@ -186,10 +186,16 @@ var ESCADA = {
   barra: { alto: 0.80, inclinacao: 0.42, sobra: 0.2, poste2: 0.56, largura: 0.09, espessura: 0.035, fina: 0.34 },
   /* corrimão do 1º lance: peça separada — montante no piso ao lado do 1º degrau (sapata preta) e um tubo grosso e curto até o canto */
   tubo: { alto: 0.70, inclinacao: 0.3, raio: 0.042 },
-  forroHall: true             // forro rebaixado e liso, com um spot, no hall depois do fim do lance (na altura em que a faixa chega lá); false = sem
+  forroHall: true,            // forro rebaixado e liso, com um spot, no hall depois do fim do lance (na altura em que a faixa chega lá); false = sem
+  /* 2º andar (fotos da sala de cima): forro rebaixado por cima do vão e do corredor atrás dele, com uma fileira de spots */
+  forroSup: { queda: 0.2, alem: 0, spots: 4, recuo: 0.38 },   // queda = quanto desce do teto; alem = quanto passa da borda do vão para dentro da sala; recuo = distância dos spots à borda; null = sem
+  /* guarda-corpo do vão (fotos): montantes brancos com sapata preta, corrimão largo e duas barras intermediárias */
+  guardaSup: { alto: 0.92, passo: 1.15, largura: 0.085, espessura: 0.04, barras: [0.34, 0.63], sobra: 0.06 },
+  alturaLivre: 1.8            // debaixo do lance (banheiro e lavabo, base 3): com menos que isto de altura a pessoa não entra
 };
 function analisarEscada(a1, a2, an1, an2) {
   var e1 = a1 && a1.escadas && a1.escadas[0], e2 = a2 && a2.escadas && a2.escadas[0];
+  if (e1 && e1.inteira && e1.inteira.length >= 2) e1 = { caixas: e1.inteira, linhas: e1.linhas };       // base 3: `caixas` é só o que aparece no croqui; `inteira` é a escada toda (1º lance, leque, 2º lance)
   if (!e1 || !e2 || !e1.caixas || e1.caixas.length < 2 || !e2.caixas || !e2.caixas.length) return null;
   var xs = [], ys = [], r0 = ret2(e1.caixas[1].pts), T2 = an1.T;
   [an1, an2].forEach(function (an) {
@@ -254,7 +260,33 @@ function analisarEscada(a1, a2, an1, an2) {
   e.poli = [eA, jA, piv, inB, inT, exT, exJ, cF, eB];
   e.corredor = [sg(eA, jA), sg(jA, piv), sg(piv, inB), sg(inB, inT), sg(exT, exJ), sg(exJ, cF), sg(cF, eB)];
   e.dentro = function (x, y) { return pontoEmPoli(e.poli, x, y); };
-  e.barra1 = [sg(e.pt.gA, piv), sg(e.pt.gA, eA), sg(piv, topo0)];                  // 1º andar: guarda-corpo do 1º lance e parede sob o 2º
+  e.barra1 = [sg(e.pt.gA, piv), sg(e.pt.gA, eA), sg(piv, topo0), sg(topo0, exT)];  // 1º andar: guarda-corpo do 1º lance, parede sob o 2º e o fecho no fim dele
+  /* base 3: a escada não encosta na parede do fundo; o cômodo DELA é o do lado aberto do 2º lance, e outros cômodos (banheiro, lavabo)
+     passam por baixo do lance e do leque. e.sob.lance = trechos do lance com cômodo embaixo { reg, kc0, kc1, kb (até onde o cômodo entra) };
+     e.sob.leque = idem para o canto. Debaixo do lance o cômodo ganha forro inclinado; debaixo do leque (baixo demais) fica fechado. */
+  e.cm = null; e.sob = { lance: [], leque: null };
+  (function () {
+    if (!an1 || !an1.comodoEm) return;
+    var q = P(0, -0.15, len2 * 0.5), k, r, cur = null, N = Math.round(len2 / 0.02), kbE = W2 - 0.03;
+    e.cm = an1.comodoEm(q[0], q[1]) || an1.comodoEm((C.x0 + C.x1) / 2, (C.y0 + C.y1) / 2);
+    function reg(ka, kb, kc) { var p = P(ka, kb, kc), o = an1.comodoEm(p[0], p[1]); return o && o !== e.cm ? o : null; }
+    function corte(f, a, b) { var lo = a, hi = b, i, m; for (i = 0; i < 9; i++) { m = (lo + hi) / 2; if (f(m)) lo = m; else hi = m; } return (lo + hi) / 2; }   // f vale em a e não vale em b
+    function fundo(ka, kc, o) { var kb = kbE; while (kb > 0.02 && reg(ka, kb - 0.02, kc) === o) kb -= 0.02; return kb > 0.02 ? corte(function (v) { return reg(ka, v, kc) === o; }, kb, kb - 0.02) : 0; }
+    for (k = 0; k <= N; k++) {
+      r = k < N ? reg(0, kbE, (k + 0.5) * 0.02) : null;
+      if (cur && r !== cur.reg) { cur.kc1 = corte(function (v) { return reg(0, kbE, v) === cur.reg; }, (k - 0.5) * 0.02, Math.min(len2, (k + 0.5) * 0.02)); cur.kb = fundo(0, (cur.kc0 + cur.kc1) / 2, cur.reg); e.sob.lance.push(cur); cur = null; }
+      if (r && !cur) cur = { reg: r, kc0: k ? corte(function (v) { return reg(0, kbE, v) === r; }, (k + 0.5) * 0.02, (k - 0.5) * 0.02) : 0 };
+    }
+    r = reg(W1 * 0.5, kbE, 0);
+    if (r) e.sob.leque = { reg: r, kb: fundo(W1 * 0.5, 0, r) };
+    /* onde a pessoa não cabe debaixo da escada: o leque inteiro e o trecho baixo de cada cômodo sob o lance */
+    if (e.sob.leque) e.barra1.push(sg(P(0, W2), P(W1, W2)), sg(P(W1, W2), P(W1, e.sob.leque.kb)), sg(P(0, W2), P(0, e.sob.leque.kb)));
+    e.sob.lance.forEach(function (o) {
+      var alto = (ESCADA.alturaLivre - ((n1 + nw) * h - 0.14)) / (h / (len2 / n2));          // a partir de que ponto do lance o forro passa da altura livre
+      o.kcAlto = clamp(alto, o.kc0, o.kc1);
+      if (o.kcAlto > o.kc0 + 0.01) { e.barra1.push(sg(P(0, W2, o.kc0), P(0, W2, o.kcAlto))); if (o.kcAlto < o.kc1 - 0.01) e.barra1.push(sg(P(0, W2, o.kcAlto), P(0, o.kb, o.kcAlto))); }
+    });
+  })();
   e.barra2 = [];                                                                  // 2º andar: borda do vão, menos a saída da escada
   vao.forEach(function (r, k) {
     retPts(r).forEach(function (p, i, arr) {
@@ -269,7 +301,7 @@ function analisarEscada(a1, a2, an1, an2) {
      Ganha forro rebaixado na altura em que a faixa lateral chega ao fim do lance. Só vale se for mesmo um recanto (até 1,8 m). */
   e.hall = null; e.zFaixa = function (s2) { return (n1 + nw + 1) * h + (s2 / (len2 / n2)) * h - ESCADA.faixa; };
   (function () {
-    var cm = an1 && an1.comodoEm && an1.solido ? an1.comodoEm((C.x0 + C.x1) / 2, (C.y0 + C.y1) / 2) : null, s, s0 = null, s1, D, k, lo, hi, md;
+    var cm = an1 && an1.comodoEm && an1.solido ? e.cm : null, s, s0 = null, s1, D, k, lo, hi, md;
     function livre(kb, kc) { var q = P(0, kb, kc); return an1.comodoEm(q[0], q[1]) === cm && !an1.solido(q[0], q[1]); }
     function fio(kc) { return livre(W2 * 0.5, kc) && livre(W2 * 0.2, kc) && livre(W2 * 0.8, kc); }
     if (!cm || !ESCADA.forroHall) return;
@@ -278,11 +310,24 @@ function analisarEscada(a1, a2, an1, an2) {
     if (s0 > len2 - 0.3) { lo = s0 - 0.025; hi = s0; for (k = 0; k < 8; k++) { md = (lo + hi) / 2; if (fio(md)) hi = md; else lo = md; } s0 = hi; }
     for (s1 = s0; s1 < s0 + 2.0 && fio(s1 + 0.025); s1 += 0.025);
     lo = s1; hi = s1 + 0.025; for (k = 0; k < 8; k++) { md = (lo + hi) / 2; if (fio(md)) lo = md; else hi = md; } s1 = lo;
-    for (D = W2 * 0.5; D < W2 + 1.0 && livre(D + 0.025, (s0 + s1) / 2); D += 0.025);
+    for (D = W2 * 0.5; D < W2 + 1.3 && livre(D + 0.025, (s0 + s1) / 2); D += 0.025);
     lo = D; hi = D + 0.025; for (k = 0; k < 8; k++) { md = (lo + hi) / 2; if (livre(md, (s0 + s1) / 2)) lo = md; else hi = md; } D = lo;
-    if (s1 - s0 < 0.6 || s1 - s0 > 1.8 || D < 0.6 || D > W2 + 0.6) return;
+    if (s1 - s0 < 0.6 || s1 - s0 > 1.8 || D < 0.6 || D > W2 + 1.1) return;                       // base 3: o recanto da entrada passa 0,79 m da largura do lance
     e.hall = { s0: s0, s1: s1, D: D, z: Math.min(e.zFaixa(len2), ALT.pe - 0.12), reg: cm.id, centro: P(0, D / 2, (s0 + s1) / 2), poli: [P(0, 0, s0), P(0, 0, s1), P(0, D, s1), P(0, D, s0)] };
     if (e.hall.z < ALT.porta + 0.06) e.hall = null;                  // não pode ficar abaixo das portas
+  })();
+  /* 2º andar: forro rebaixado por cima do vão e do corredor atrás dele (do lado de lá do 2º lance), na largura toda do cômodo */
+  e.forroSup = null;
+  (function () {
+    var F = ESCADA.forroSup, q = P(0, -0.2, len2 * 0.5), R = F && an2 && an2.comodoEm ? an2.comodoEm(q[0], q[1]) : null, r, a, b, n, k, sp = [];
+    if (!R) return;
+    r = { x0: R.cx.x0, y0: R.cx.y0, x1: R.cx.x1, y1: R.cx.y1 };
+    if (u2[1] < -0.5) r.y1 = Math.min(r.y1, piv[1] + F.alem); else if (u2[1] > 0.5) r.y0 = Math.max(r.y0, piv[1] - F.alem); else if (u2[0] < -0.5) r.x1 = Math.min(r.x1, piv[0] + F.alem); else r.x0 = Math.max(r.x0, piv[0] - F.alem);
+    if (r.x1 - r.x0 < 0.6 || r.y1 - r.y0 < 0.6) return;
+    if (u2[1]) { a = [r.x0, u2[1] < 0 ? r.y1 : r.y0]; b = [r.x1, a[1]]; } else { a = [u2[0] < 0 ? r.x1 : r.x0, r.y0]; b = [a[0], r.y1]; }                 // a borda (testeira) do rebaixo
+    n = Math.max(1, F.spots | 0);
+    for (k = 0; k < n; k++) sp.push([a[0] + (b[0] - a[0]) * (k + 0.5) / n + u2[0] * F.recuo, a[1] + (b[1] - a[1]) * (k + 0.5) / n + u2[1] * F.recuo]);
+    e.forroSup = { ret: r, z: ALT.pe - F.queda, reg: R.id, borda: [a, b], spots: sp };
   })();
   /* caminho pelo meio (patamar de baixo -> patamar de cima), para subir e descer sozinho */
   var c1 = (g1 + W1) / 2, c2 = (g2 + W2) / 2;

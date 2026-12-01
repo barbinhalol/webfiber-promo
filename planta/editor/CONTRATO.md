@@ -273,3 +273,31 @@ Mudanças feitas depois da primeira publicação. Onde este adendo contradiz o t
   aba Croqui aparece.
 - `Planta.app.situacao()` ganhou `entrando` (verdadeiro enquanto espera o passeio).
 - Os testes que partem do croqui abrem `index.html?aba=croqui`. Teste da entrada: `node tests/entrada.e2e.js`.
+
+## ADENDO 5 — base 3 (plantas oficiais)
+
+- `Planta.BASE.versao = 3`, `T = 0.1`. Geometria salva de outra versão é descartada (já era assim); **medidas anotadas e
+  decoração de outra base também** (`medidas[k].b` e `deco.base` guardam a versão; `Planta.modelo.restaurar` filtra).
+- Ids novos ou mudados: `circulacao` (cômodo novo no 1º andar); `lavabo` e `banho_social` são cômodos comuns (nada de
+  `interno`); `hall_sup` chama-se "Corredor"; `sala_sup` chama-se "Sala 2º andar".
+- `aberturas[].vao === true` (numa `porta`): passagem sem folha. O croqui desenha só a soleira; o 3D não põe folha.
+- `escadas[0].inteira` no 1º andar: as caixas completas da escada (1º lance, leque, 2º lance); `caixas` é só o que aparece
+  no croqui. No 2º andar `caixas` = [2º lance, leque] (o vão) e `corrimao` contorna três lados.
+- De onde saiu cada número e o que foi suposto: `notas/base3.md`.
+
+## ADENDO 6 — parede livre (medida útil)
+
+- `Planta.modelo.livres(estado, andarId, regiaoId, i)` → `{ total, livre, maior, trechos, vaos, folhas, escadas }`, com
+  distâncias ao longo do lado a partir de `pts[i]`. Tiram parede: portas, portas de correr e vãos que estão naquela parede;
+  a folha de porta de outra parede que abre encostada nela; e a escada encostada por dentro do cômodo. Janela aparece em
+  `vaos` mas não tira (móvel baixo cabe debaixo). Trecho com menos de 5 cm não conta. A conta sai do DESENHO.
+- Croqui: com o cômodo escolhido (modos Ver e Medidas), cada trecho livre ganha um fio verde por dentro da parede e a
+  etiqueta `livre 2,50`; não recebe toque e some se não couber. No modo Paredes não aparece.
+- Folha do cômodo e diálogo de medida: uma linha por lado, por exemplo `Livre: 2,50 m · porta do banho suíte (0,67 m)`,
+  `Livre: 2,31 m · a porta do quarto Letícia abre encostada aqui (0,80 m)`, `Sem parede livre · a escada encosta aqui
+  (2,51 m)`. Se a medida anotada difere do desenho: `Livre pelo desenho: …`. Lado só com janela: `Tem janela (0,50 m)`.
+- Vão sem porta: tracinho em cada ombreira e as faces tracejadas; sem folha nem arco.
+- Edição de paredes (modo Paredes): abertura a até 6 cm do canto acompanha a parede que anda; a mesma parede no outro
+  andar só anda junto se a sobreposição passar da metade da espessura; num dente de pilar o corte não recua além da ponta.
+- Com mouse, a aproximação da planta no primeiro clique espera 460 ms, para o duplo clique cair no mesmo cômodo.
+- Testes: `node tests/livres.test.js`, `node tests/livres.e2e.js`. Notas: `notas/f.md`.

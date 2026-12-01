@@ -1,7 +1,12 @@
 # Planta do apartamento (croquis)
 
-Croquis dos dois andares, montados a partir de vídeos e fotos. As medidas são estimativas pela contagem das
-lajotas (40 cm; 30 cm na cozinha) e por uma foto aérea; as medidas reais entram depois pelo editor.
+Croquis dos dois andares. A planta atual é a do editor (`editor/js/dados.js`, **base 3**): as medidas das paredes vêm
+das duas plantas oficiais do apartamento (com cotas, paredes de 10 cm) e o formato do que as fotos e o vídeo mostram
+diferente da planta (piscina, deck, banho da suíte, escada) segue as fotos. Como cada número foi tirado, o que foi suposto
+e as cotas oficiais que não fecham estão em `editor/notas/base3.md`. As medidas conferidas na trena entram depois pelo
+editor, como anotação.
+
+Os arquivos de `croquis/` são a versão anterior, feita só por vídeo e foto (contagem de lajotas e uma foto aérea).
 
 | Arquivo | O que é |
 |---|---|
@@ -21,6 +26,13 @@ Página para corrigir as medidas, ajustar paredes e anotar observações por cô
 - A versão publicada como Artifact no claude.ai guarda tudo na nuvem; ela é gerada por `python3 build.py`.
 - `editor/CONTRATO.md` descreve os módulos: `js/dados.js` (as duas plantas), `js/modelo.js` (medidas e paredes),
   `js/desenho.js` (desenho em SVG e gestos), `js/armazenamento.js` e `js/app.js` (interface e salvamento).
+- **Parede livre** (medida útil para encostar móvel): com um cômodo escolhido, cada parede que perde espaço ganha um
+  fio verde nos trechos livres e a etiqueta "livre 2,31". Tiram parede: porta, porta de correr, vão sem porta, folha de
+  porta que abre encostada na parede vizinha e escada encostada; janela aparece na conta mas não tira. A folha do cômodo
+  explica em uma frase ("Livre: 2,31 m · a porta do quarto Letícia abre encostada aqui (0,80 m)"). A conta é do
+  `Planta.modelo.livres` e sai sempre do desenho.
+- Medidas anotadas e decoração do 3D valem para a base em que foram feitas: ao trocar de base (como da 2 para a 3) o que
+  era da base antiga fica de fora; as observações por cômodo continuam.
 - **A medida que a pessoa digita é uma anotação**: fica na etiqueta da parede (com um texto curto opcional, como "com a
   porta aberta perde 80 cm") e o desenho não muda. Só muda se ela marcar "Mudar também o desenho para esta medida".
   A planta e a folha do cômodo não mostram metros quadrados.
@@ -37,9 +49,10 @@ Página para corrigir as medidas, ajustar paredes e anotar observações por cô
 - "Tela cheia" (botão no topo, nas duas abas) esconde tudo e deixa só a planta, ou no 3D só a imagem e o controle de
   andar; "Mostrar botões" volta. Deitar o celular liga sozinho e ficar de pé desliga. Onde o navegador deixa, vira tela
   cheia de verdade. Deitado, a barra de baixo fica numa linha e a planta usa a altura toda.
-- Testes: `node tests/modelo.test.js`, `node tests/coluna.test.js`, `node tests/anotada.test.js`, `node tests/e2e.js` (Playwright; `--sem-3d` pula a
-  aba 3D), `node tests/novidades.e2e.js` (etiquetas e pontos, coluna, Reiniciar), `node tests/tela-cheia.e2e.js` e
-  `node tests/entrada.e2e.js` (abertura direto no 3D).
+- Testes: `node tests/modelo.test.js`, `node tests/coluna.test.js`, `node tests/anotada.test.js`, `node tests/livres.test.js`
+  (parede livre), `node tests/e2e.js` (Playwright; `--sem-3d` pula a aba 3D), `node tests/novidades.e2e.js` (etiquetas e
+  pontos, coluna, Reiniciar), `node tests/tela-cheia.e2e.js`, `node tests/entrada.e2e.js` (abertura direto no 3D) e
+  `node tests/livres.e2e.js` (parede livre na tela, celular em pé, deitado e computador).
 
 ### Aba "Croqui 3D" (`editor/js/tresd.js`)
 
@@ -51,7 +64,10 @@ qualidade (o passeio baixa a carga sozinho quando o aparelho não dá conta).
 - `editor/notas/e.md` explica o que foi assumido (alturas, escada, portas, luminárias, entorno), como o visual é feito e
   os limites conhecidos.
 - Escada com o 2º lance aberto para a sala (lateral em dente de serra, corrimão de barra chata, hall com forro
-  rebaixado); as medidas dela ficam no objeto `ESCADA` do `tresd.js`.
+  rebaixado); as medidas dela ficam no objeto `ESCADA` do `tresd.js`. Na base 3 ela vem de `escadas[0].inteira`: o lance
+  passa por cima de 40 cm do banheiro e do lavabo (forro inclinado lá dentro) e tem parede atrás, do degrau ao teto. No
+  2º andar o vão tem guarda-corpo branco em três lados e forro rebaixado com spots; a sala de cima é uma peça só, com a
+  parede de madeira da TV a oeste. Passagem sem porta (`vao: true`) ganha requadro e soleira, sem folha.
 - Móveis como lista de itens (`MOBILIA` → `casa.itens` → catálogo `PECAS`), colocados por regra de cômodo e não por
   coordenada: cozinha com tampo amadeirado em dois níveis, aparador de vidro com o cantinho do café sob a escada, painel
   de TV, conjunto da varanda. Peça que não cabe ou cairia em porta ou escada não entra. O botão "Sofá" troca entre três

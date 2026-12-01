@@ -27,6 +27,7 @@
   --pl-chip-fg: #131b26;
   --pl-chip-borda: #7b8996;
   --pl-ok: #0f6a3a;
+  --pl-livre: #0f6a3a;                  /* trecho de parede livre (fio e etiqueta "livre" na planta, frase na folha) */
   --pl-alca: #d4460c;
   /* planta humanizada (variáveis extras pedidas pelo desenho) */
   --pl-sombra: rgba(19, 27, 38, .20);   /* sombra das paredes, já com a transparência */
@@ -90,6 +91,7 @@
     --pl-chip-fg: #eef4fb;
     --pl-chip-borda: #8ea5c0;
     --pl-ok: #62d596;
+    --pl-livre: #62d596;
     --pl-alca: #ff9a52;
     --pl-sombra: rgba(0, 0, 0, .45);
     --pl-piso-2: #1d3f66;
@@ -144,6 +146,7 @@
   --pl-chip-fg: #eef4fb;
   --pl-chip-borda: #8ea5c0;
   --pl-ok: #62d596;
+  --pl-livre: #62d596;
   --pl-alca: #ff9a52;
   --pl-sombra: rgba(0, 0, 0, .45);
   --pl-piso-2: #1d3f66;
@@ -488,6 +491,10 @@ fieldset { border: 0; min-width: 0; }
 .campo-texto:focus { outline: none; border-color: var(--pl-foco); box-shadow: 0 0 0 2.5px var(--pl-foco); }
 .campo-texto--linha { min-height: 48px; resize: none; }
 .lado-nota { display: block; margin-top: 2px; font-size: 13.5px; font-weight: 500; color: var(--pl-tinta); }
+/* parede livre (medida útil): quanto sobra para encostar móvel e o que tira parede daquele lado */
+.lado-livre { display: block; margin-top: 3px; font-size: 13.5px; font-weight: 400; line-height: 1.3; color: var(--pl-tinta); overflow-wrap: anywhere; }
+.lado-livre strong, .ajuda--livre strong { font-weight: 600; color: var(--pl-livre); }
+.ajuda--livre { margin-top: -4px; color: var(--pl-tinta); overflow-wrap: anywhere; }
 .campo-texto::placeholder { color: var(--pl-apagado); opacity: 1; }
 .notas { border-top: 1px solid var(--pl-linha); }
 .notas:empty { display: none; }

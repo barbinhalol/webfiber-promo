@@ -446,7 +446,7 @@ async function passada(nav, cfg) {
 
   /* =============================== toque num cômodo =============================== */
   etapa = 'toque';
-  const LIVRE = { quarto2: [5.5, 1.5], sala: [1.2, 5.5], suite: [4.2, 4.6], cozinha: [-1.9, 2.2] };     // pontos de piso livre (sem móvel nem rótulo)
+  const LIVRE = { quarto2: [5.5, 0.9], sala: [1.2, 5.5], suite: [4.2, 3.9], cozinha: [-1.5, 1.9] };     // pontos de piso livre na base 3 (sem móvel, nome nem rótulo)
   async function pontoLivre(m, ids) {
     for (const id of ids) {
       const r = regiaoDe(m.andar, id), base = regiaoDe(BASE.andares[0], id);
@@ -481,7 +481,9 @@ async function passada(nav, cfg) {
     await modo('medidas');
     await espera(300);
     const m = await medir('a1');
-    const candidatos = [['quarto2', 1], ['quarto2', 3], ['suite', 0], ['sala', 9], ['cozinha', 0], ['sala', 0], ['quarto_servico', 1], ['quarto2', 0]];
+    /* paredes compridas e retas da base 3: norte e sul do quarto Letícia, oeste da suíte, sul da sala (debaixo da escada),
+       oeste da cozinha, oeste da sala, norte do quarto de serviço, oeste do quarto Letícia */
+    const candidatos = [['quarto2', 1], ['quarto2', 3], ['suite', 0], ['sala', 7], ['cozinha', 2], ['sala', 0], ['quarto_servico', 3], ['quarto2', 0]];
     let achou = null;
     for (const [id, i] of candidatos) {
       const r = regiaoDe(m.andar, id), L = ladoDe(r, i);
@@ -532,20 +534,25 @@ async function passada(nav, cfg) {
       await modo('medidas'); await espera(300);
       const etqs = await page.evaluate(() => Array.from(document.querySelectorAll('#planta [data-lado][class*="etq"]')).map((g) => { const b = g.getBoundingClientRect(); const x = b.left + b.width / 2, y = b.top + b.height / 2; const e = document.elementFromPoint(x, y); return { id: g.getAttribute('data-regiao') + ':' + g.getAttribute('data-lado'), x, y, ok: b.width > 2 && getComputedStyle(g).display !== 'none' && !!(e && e.closest('#planta')) }; }).filter((e) => e.ok).slice(0, 10));
       exige(etqs.length, 'nenhuma etiqueta marcada com data-regiao/data-lado à vista (sonda não se aplica)');
-      const ruins = [];
+      const ruins = [], m = await medir('a1');
       for (const e of etqs) {
+        /* o padrão de "O que acompanha" depende da parede: a planta toda, menos em parede pequena (menos de 60 cm: dente de
+           pilar, coluna) e em cômodo interno, onde o padrão é "Só esta parede". A base 3 tem pilares nos cômodos. */
+        const reg = regiaoDe(m.andar, e.id.split(':')[0]), L = reg ? ladoDe(reg, +e.id.split(':')[1]) : null;
+        exige(L, 'etiqueta de um lado que não existe: ' + e.id);
+        const pequena = !!reg.interno || L.comp < 0.6;
         const cliques = await tocar([e.x, e.y], 'toque na etiqueta ' + e.id);
         if (!(await page.evaluate(() => !!document.querySelector('#dialogo-medida[open]')))) { ruins.push(e.id + ': o diálogo não ficou aberto' + (cliques.length ? ' (o mesmo toque clicou em ' + cliques.join(', ') + ')' : '')); await arrumar(); continue; }
         const st = await page.evaluate(() => { const q = (s) => document.querySelector(s); return { empurrar: q('#medida-modo-empurrar').checked, ambos: q('#medida-ambos').checked, auto: !q('#medida-ponta-auto') || q('#medida-ponta-auto').checked || q('#medida-ponta').hidden || q('#medida-opcoes').hidden }; });
         const mudou = [];
-        if (!st.empurrar) mudou.push('"O que acompanha" saiu de "A planta toda acompanha"');
+        if (st.empurrar === pequena) mudou.push(pequena ? '"O que acompanha" saiu de "Só esta parede" (padrão de parede com ' + fmt(L.comp) + ' m)' : '"O que acompanha" saiu de "A planta toda acompanha"');
         if (!st.ambos) mudou.push('desmarcou "Aplicar nos dois andares"');
         if (!st.auto) mudou.push('"Para que lado cresce" saiu de "Automático"');
         if (mudou.length) ruins.push(e.id + ' em (' + Math.round(e.x) + ', ' + Math.round(e.y) + '): ' + mudou.join('; ') + ' [click em ' + cliques.join(', ') + ']');
         await acionar('#btn-medida-cancelar'); await espera(200);
       }
       exige(!ruins.length, ruins.length + ' de ' + etqs.length + ' etiquetas:\n            ' + ruins.join('\n            '));
-      return etqs.length + ' etiquetas tocadas, o diálogo sempre abriu com os padrões';
+      return etqs.length + ' etiquetas tocadas, o diálogo sempre abriu com os padrões (' + etqs.filter((e) => ladoDe(regiaoDe(m.andar, e.id.split(':')[0]), +e.id.split(':')[1]).comp < 0.6).length + ' delas em parede pequena)';
     });
   }
 
@@ -629,7 +636,7 @@ async function passada(nav, cfg) {
     await modo('paredes');
     await espera(300);
     const m = await medir('a1');
-    let candidatos = [['quarto2', 2], ['suite', 1], ['sala', 3], ['quarto_servico', 1], ['cozinha', 0], ['sala', 0], ['quarto2', 1]];
+    let candidatos = [['quarto2', 2], ['suite', 1], ['sala', 3], ['quarto_servico', 3], ['cozinha', 2], ['sala', 0], ['quarto2', 1]];     // na base 3: norte do quarto de serviço = lado 3; oeste da cozinha = lado 2
     if (medida) {
       const Lm = ladoDe(regiaoDe(m.andar, medida.regiaoId), medida.i), horiz = Math.abs(Lm.b[1] - Lm.a[1]) < 1e-6;
       const paralelo = (c) => { const L = ladoDe(regiaoDe(m.andar, c[0]), c[1]); return (Math.abs(L.b[1] - L.a[1]) < 1e-6) === horiz; };
@@ -718,7 +725,7 @@ async function passada(nav, cfg) {
   await P.passo('parede inclinada não se move (aviso em vez de controles)', async () => {
     await modo('paredes'); await espera(300);
     const m = await medir('a1');
-    const r = regiaoDe(m.andar, 'suite'), L = ladoDe(r, 2), n = normalFora(r, 2);        // (5,0; 7,2) -> (5,95; 6,25): a parede a 45° da suíte
+    const r = regiaoDe(m.andar, 'suite'), L = ladoDe(r, 2), n = normalFora(r, 2);        // (5,04; 6,93) -> (5,82; 6,12): a parede inclinada da suíte
     const t = m.tela(L.meio[0] - n[0] * 0.1, L.meio[1] - n[1] * 0.1);
     exige(await page.evaluate(naPaginaLivre, t), 'o lado inclinado da suíte está coberto');
     const antes = JSON.stringify((await salvo()).geometria);
